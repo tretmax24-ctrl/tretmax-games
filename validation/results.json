@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "initial": {
+    "title": "TRETMAX / Design & Motion Field Notes",
+    "demos": 6,
+    "images": [
+      {
+        "src": "assets/original/arena-poster.svg",
+        "loaded": true
+      },
+      {
+        "src": "assets/photos/gaming-setup.jpg",
+        "loaded": true
+      },
+      {
+        "src": "assets/photos/gaming-flatlay.jpg",
+        "loaded": true
+      }
+    ],
+    "overflow": false
+  },
+  "toggles": [
+    {
+      "id": "layer-demo",
+      "pressed": "true"
+    },
+    {
+      "id": "spring-demo",
+      "pressed": "true"
+    },
+    {
+      "id": "reach-demo",
+      "pressed": "true"
+    },
+    {
+      "id": "card-demo",
+      "pressed": "true"
+    },
+    {
+      "id": "feedback-demo",
+      "pressed": "true"
+    }
+  ],
+  "reducedMotionToggle": true,
+  "dialogFocusRestored": true,
+  "escapeClosed": true,
+  "replay": true,
+  "mobile": {
+    "width": 390,
+    "scrollWidth": 375,
+    "overflow": false
+  },
+  "remoteRequestsBlocked": true,
+  "errors": []
+}

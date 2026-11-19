@@ -1,0 +1,32 @@
+/* Original proposed TRETMAX tokens. Not Apple, Google or Samsung code. */
+:root {
+  --tm-ink: #11120f;
+  --tm-paper: #f0efe8;
+  --tm-signal: #d5ff38;
+  --tm-surface: #1d2119;
+  --tm-muted-light: #b9bcae;
+  --tm-muted-dark: #565b4e;
+  --tm-danger: #a91f36;
+  --tm-danger-light: #ffb0be;
+  --tm-border: #3c4333;
+  --tm-radius-control: 12px;
+  --tm-radius-card: 20px;
+  --tm-radius-modal: 28px;
+  --tm-motion-fast: 100ms;
+  --tm-motion-feedback: 160ms;
+  --tm-motion-navigation: 220ms;
+  --tm-motion-panel: 280ms;
+  --tm-ease-in: cubic-bezier(.2,.8,.2,1);
+  --tm-ease-out: cubic-bezier(.4,0,1,1);
+  --tm-spring-approx: cubic-bezier(.2,1.2,.3,1);
+}
+/* Opt-in example classes, never a blanket animation on all app elements. */
+.tm-interactive-study { transition: transform var(--tm-motion-feedback) var(--tm-ease-in), border-color var(--tm-motion-feedback) linear; }
+@media (hover: hover) and (pointer: fine) {
+  .tm-interactive-study:hover { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tm-interactive-study { transition: none; }
+  .tm-interactive-study:hover { transform: none; }
+}
+[data-tm-reduced-motion='true'] .tm-interactive-study { transition: none; transform: none; }

@@ -1,0 +1,18 @@
+ID,Publisher,Title,URL,Use,CheckedLocalDate
+A1,Apple,Materials,https://developer.apple.com/design/human-interface-guidelines/materials,Layer separation and restrained translucency,2026-11-20
+A2,Apple,Motion,https://developer.apple.com/design/human-interface-guidelines/motion,Purposeful brief optional motion,2026-11-20
+A3,Apple,Liquid Glass overview,https://developer.apple.com/documentation/technologyoverviews/liquid-glass,Native Apple material context not a web implementation,2026-11-20
+A4,Apple,Layout,https://developer.apple.com/design/human-interface-guidelines/layout,Adaptive hierarchy and progressive disclosure,2026-11-20
+G1,Google,Material 3 motion,https://m3.material.io/styles/motion,Expressive and standard motion schemes,2026-11-20
+G2,Google,Expressive design research,https://design.google/library/expressive-material-design-google-research,Emphasis grouping and usability tradeoffs,2026-11-20
+G3,Google,Material 3 get started,https://m3.material.io/get-started,Design system scope and resource licensing guidance,2026-11-20
+G4,Google,Usability Has Not Peaked,https://research.google/pubs/usability-hasnt-peaked-exploring-how-expressive-design-overcomes-the-usability-plateau/,Primary empirical study context not a Tretmax outcome guarantee,2026-11-20
+S1,Samsung,One UI overview,https://developer.samsung.com/one-ui/index.html,Reachability comfort task focus adaptive design,2026-11-20
+S2,Samsung,Motion basics and usage,https://developer.samsung.com/one-ui/motion/basic.html,Spatial continuity and controlled feedback,2026-11-20
+W1,W3C,Animation from Interactions,https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions,WCAG 2.3.3 AAA motion-control guidance,2026-11-20
+P1,Unsplash,License,https://unsplash.com/license,Photo copyright license and restrictions,2026-11-20
+P2,Unsplash,Third-party rights,https://help.unsplash.com/en/articles/2646379-what-if-there-s-a-brand-or-identifiable-person-depicted-in-an-image-that-i-download,Brands people and other permissions may be separate,2026-11-20
+P3,YASH18 on Unsplash,Gaming setup with controller and monitor,https://unsplash.com/photos/a-gaming-setup-with-a-controller-and-monitor-YG-tFMFyw84,Local gaming-setup.jpg reference photograph,2026-11-20
+P4,Mockuuups on Unsplash,Gaming flatlay,https://unsplash.com/photos/a-table-topped-with-a-laptop-computer-next-to-a-game-controller-t4WDIdZ1C44,Local gaming-flatlay.jpg reference photograph,2026-11-20
+V1,Apple Developer,Get to know the new design system,https://www.youtube.com/watch?v=DS2ildqCrB0,Official video reference link only,2026-11-20
+V2,Google Design,Introducing Material 3 Expressive,https://www.youtube.com/watch?v=n17dnMChX14,Official video reference link only,2026-11-20
