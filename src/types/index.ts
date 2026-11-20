@@ -1,0 +1,286 @@
+export type GameId =
+  | 'codm'
+  | 'pubgm'
+  | 'freefire'
+  | 'fc-mobile'
+  | 'efootball'
+  | '8ball'
+  | 'chess'
+
+export type TournamentFormat =
+  | 'single-elimination'
+  | 'double-elimination'
+  | 'round-robin'
+  | 'battle-royale'
+  | 'league'
+  | 'squad'
+  | 'team-deathmatch'
+
+export type TournamentStatus =
+  | 'registering'
+  | 'check-in'
+  | 'upcoming'
+  | 'live'
+  | 'completed'
+
+export type CompetitionScope = 'solo' | 'team' | 'both'
+
+export interface Game {
+  id: GameId
+  name: string
+  shortName: string
+  tagline: string
+  description: string
+  genre: string
+  scope: CompetitionScope
+  platforms: string[]
+  playerIdLabel: string
+  icon: string
+  formats: TournamentFormat[]
+  gradient: string
+  accent: string
+  accentSoft: string
+  activeTournaments: number
+  totalPlayers: number
+  rules: string[]
+  statLabels: [string, string, string]
+}
+
+export interface Achievement {
+  id: string
+  title: string
+  description: string
+  icon: string
+  rarity: 'common' | 'rare' | 'epic' | 'legendary'
+  unlockedAt?: string
+}
+
+export interface PlayerGameId {
+  gameId: GameId
+  identifier: string
+}
+
+export interface PlayerStats {
+  wins: number
+  losses: number
+  tournaments: number
+  earnings: number
+  rankPoints: number
+  winRate: number
+}
+
+export interface Player {
+  id: string
+  handle: string
+  displayName: string
+  avatarGradient: string
+  country: string
+  city: string
+  joinedAt: string
+  bio: string
+  verified: boolean
+  gameIds: PlayerGameId[]
+  stats: PlayerStats
+  achievements: Achievement[]
+  teamIds: string[]
+  mainGame: GameId
+}
+
+export interface Team {
+  id: string
+  name: string
+  tag: string
+  gameId: GameId
+  captainId: string
+  memberIds: string[]
+  region: string
+  createdAt: string
+  rankPoints: number
+  wins: number
+  losses: number
+  gradient: string
+}
+
+export interface BracketParticipant {
+  id: string
+  label: string
+  seed: number
+  score?: number
+}
+
+export interface BracketMatch {
+  id: string
+  round: number
+  position: number
+  a: BracketParticipant
+  b: BracketParticipant
+  status: 'scheduled' | 'live' | 'completed'
+  scheduledAt: string
+}
+
+export interface Standing {
+  rank: number
+  participantId: string
+  label: string
+  points: number
+  wins: number
+  losses: number
+  prize?: string
+}
+
+export interface Tournament {
+  id: string
+  gameId: GameId
+  title: string
+  description: string
+  format: TournamentFormat
+  scope: CompetitionScope
+  entryType: 'free' | 'paid'
+  entryFee: number
+  prizePool: number
+  currency: string
+  region: string
+  maxParticipants: number
+  currentParticipants: number
+  registrationDeadline: string
+  startDate: string
+  endDate: string
+  status: TournamentStatus
+  checkInRequired: boolean
+  featured: boolean
+  rules: string[]
+  eligibility: string[]
+  gradient: string
+  coverPattern: string
+  registeredPlayerIds: string[]
+  checkedInPlayerIds: string[]
+  bracket: BracketMatch[]
+  standings: Standing[]
+}
+
+export interface LeaderboardEntry {
+  rank: number
+  playerId: string
+  gameId: GameId
+  rankPoints: number
+  wins: number
+  losses: number
+  winRate: number
+  trend: number
+}
+
+export type NotificationType =
+  | 'tournament'
+  | 'registration'
+  | 'match'
+  | 'checkin'
+  | 'bracket'
+  | 'result'
+  | 'team'
+  | 'announcement'
+
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  createdAt: string
+  read: boolean
+}
+
+export interface ActivityItem {
+  id: string
+  type: 'registration' | 'result' | 'achievement' | 'team' | 'rank'
+  title: string
+  detail: string
+  at: string
+}
+
+export interface TournamentFilters {
+  gameId?: GameId
+  format?: TournamentFormat
+  status?: TournamentStatus
+  entryType?: 'free' | 'paid'
+  search?: string
+}
+
+/* ---------------- Admin command center (local demo) ---------------- */
+
+export type ReviewStatus = 'pending' | 'approved' | 'rejected'
+
+export interface ResultSubmission {
+  id: string
+  tournamentId: string
+  tournamentTitle: string
+  gameId: GameId
+  matchLabel: string
+  submittedBy: string
+  opponent: string
+  submittedScore: string
+  submittedAt: string
+  status: ReviewStatus
+  evidenceNote: string
+  reviewedAt?: string
+  reviewNote?: string
+}
+
+export type DisputeStatus = 'open' | 'in-review' | 'resolved' | 'dismissed'
+
+export interface Dispute {
+  id: string
+  tournamentId: string
+  tournamentTitle: string
+  openedBy: string
+  against: string
+  reason: string
+  detail: string
+  status: DisputeStatus
+  createdAt: string
+  updatedAt: string
+  resolutionNote?: string
+}
+
+export interface AuditEntry {
+  id: string
+  at: string
+  actor: string
+  action: string
+  target: string
+  detail: string
+  tone: 'volt' | 'aqua' | 'violet' | 'ember' | 'neutral'
+}
+
+export interface AdminTrendPoint {
+  day: string
+  registrations: number
+  submissions: number
+  disputes: number
+}
+
+export interface AdminMetrics {
+  totalPlayers: number
+  activeTournaments: number
+  pendingResults: number
+  openDisputes: number
+  registrationsToday: number
+  checkedInToday: number
+  resolutionRate: number
+  avgReviewMinutes: number
+}
+
+export interface CreateTournamentInput {
+  title: string
+  gameId: GameId
+  description: string
+  format: TournamentFormat
+  scope: CompetitionScope
+  entryType: 'free' | 'paid'
+  entryFee: number
+  prizePool: number
+  maxParticipants: number
+  region: string
+  registrationDeadline: string
+  startDate: string
+  endDate: string
+  checkInRequired: boolean
+}

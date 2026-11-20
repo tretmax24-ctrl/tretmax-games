@@ -1,0 +1,413 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Ink ramp */
+  --ink-950: #05040a;
+  --ink-900: #0b0916;
+  --ink-800: #131024;
+  --ink-700: #1b1634;
+  --ink-600: #27214a;
+
+  /* Brand accents */
+  --volt: #c6ff4a;
+  --aqua: #35e0ff;
+  --violet: #8b5cf6;
+  --ember: #ff5e3a;
+  --magenta: #ff2e7e;
+  --text: #f5f3ff;
+  --text-strong: #faf9ff;
+  --text-muted: #bcb7d8;
+
+  /* Gradient ramps */
+  --aurora: linear-gradient(135deg, #c6ff4a 0%, #35e0ff 52%, #8b5cf6 100%);
+  --aurora-soft: linear-gradient(135deg, rgba(198, 255, 74, 0.2), rgba(53, 224, 255, 0.16) 52%, rgba(139, 92, 246, 0.22));
+  --ember-grad: linear-gradient(120deg, #ff5e3a 0%, #ff2e7e 55%, #8b5cf6 100%);
+  --ice-grad: linear-gradient(120deg, #35e0ff, #8b5cf6);
+  --mint-grad: linear-gradient(120deg, #c6ff4a, #22c55e);
+
+  /* Surfaces & borders */
+  --surface-1: rgba(27, 22, 52, 0.88);
+  --surface-2: rgba(11, 9, 22, 0.94);
+  --glass-border: linear-gradient(135deg, rgba(198, 255, 74, 0.5), rgba(139, 92, 246, 0.1) 45%, rgba(53, 224, 255, 0.42));
+  --glass-border-soft: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.12));
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --shadow-panel: 0 24px 70px -40px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ink-950);
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgba(198, 255, 74, 0.9);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgba(198, 255, 74, 0.3);
+  color: #fff;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--ink-950);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #3a2f68, #1d1838);
+  border-radius: 999px;
+  border: 2px solid var(--ink-950);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #5b4a9c, #2b2352);
+}
+
+@layer components {
+  /* ---- Accessible keyboard shortcut ---- */
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -5rem;
+    z-index: 100;
+    border-radius: 12px;
+    background: var(--aurora);
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: #07110a;
+    transition: top 0.2s ease;
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+
+  /* ---- Gradient mesh backdrop ---- */
+  .aurora-mesh {
+    position: relative;
+    isolation: isolate;
+    /* The ::before glow extends past the viewport for the drift animation.
+       clip (not hidden) avoids creating a scroll container, so sticky header
+       positioning keeps working. */
+    overflow-x: clip;
+  }
+  .aurora-mesh::before {
+    content: '';
+    position: absolute;
+    inset: -20%;
+    z-index: -2;
+    background:
+      radial-gradient(38% 42% at 12% 8%, rgba(198, 255, 74, 0.18), transparent 70%),
+      radial-gradient(44% 46% at 88% 12%, rgba(139, 92, 246, 0.24), transparent 72%),
+      radial-gradient(46% 50% at 62% 92%, rgba(53, 224, 255, 0.18), transparent 70%),
+      radial-gradient(30% 34% at 20% 78%, rgba(255, 46, 126, 0.12), transparent 70%);
+    filter: blur(30px);
+    animation: mesh-drift 18s ease-in-out infinite alternate;
+  }
+  .aurora-mesh::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+    mix-blend-mode: overlay;
+  }
+
+  /* ---- Glass surfaces with gradient borders ---- */
+  .glass {
+    position: relative;
+    background: linear-gradient(160deg, var(--surface-1), var(--surface-2));
+    border: 1px solid var(--border-hairline);
+    border-radius: 20px;
+    backdrop-filter: blur(18px);
+    box-shadow: var(--shadow-panel);
+  }
+  .glass-gradient {
+    position: relative;
+    background: linear-gradient(160deg, var(--surface-1), var(--surface-2));
+    border-radius: 20px;
+    backdrop-filter: blur(18px);
+    box-shadow: var(--shadow-panel);
+  }
+  .glass-gradient::before,
+  .gradient-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--glass-border);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .gradient-border-soft::before {
+    background: var(--glass-border-soft);
+  }
+
+  /* ---- Lightweight secondary surface ---- */
+  .surface {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+  }
+
+  /* ---- Hover lift for interactive surfaces ---- */
+  .interactive {
+    transition:
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.28s ease,
+      box-shadow 0.28s ease,
+      background-color 0.28s ease;
+  }
+  .interactive:hover {
+    transform: translateY(-4px);
+    border-color: rgba(198, 255, 74, 0.28);
+    box-shadow: 0 22px 55px -30px rgba(198, 255, 74, 0.4), var(--shadow-panel);
+  }
+  .interactive:active {
+    transform: translateY(-1px);
+  }
+
+  /* ---- Holographic cursor-tracking card ---- */
+  .holo::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(198, 255, 74, 0.16),
+      rgba(53, 224, 255, 0.09) 35%,
+      transparent 65%
+    );
+  }
+  .holo:hover::after {
+    opacity: 1;
+  }
+
+  /* ---- Gradient text ---- */
+  .gradient-text {
+    background: var(--aurora);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gradient-text-ember {
+    background: var(--ember-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gradient-text-ice {
+    background: var(--ice-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gradient-text-mint {
+    background: var(--mint-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* ---- Eyebrow / section accents ---- */
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(198, 255, 74, 0.85);
+  }
+  .eyebrow::before {
+    content: '';
+    width: 1.5rem;
+    height: 1px;
+    background: var(--aurora);
+  }
+  .gradient-rule {
+    height: 2px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--aurora);
+  }
+
+  /* ---- Buttons ---- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-volt/70 disabled:cursor-not-allowed disabled:opacity-50;
+    will-change: transform;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+  }
+  .btn-aurora {
+    color: #07110a;
+    background: var(--aurora);
+    background-size: 180% 180%;
+    box-shadow: 0 10px 34px -12px rgba(198, 255, 74, 0.6);
+  }
+  .btn-aurora:hover {
+    background-position: 100% 0;
+    transform: translateY(-2px);
+    box-shadow: 0 16px 42px -12px rgba(53, 224, 255, 0.6);
+  }
+  .btn-ghost {
+    color: var(--text-strong);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(198, 255, 74, 0.35);
+  }
+
+  /* ---- Inputs ---- */
+  .field {
+    @apply w-full rounded-xl border border-white/10 bg-ink-900/70 px-4 py-3 text-sm text-white placeholder:text-white/30 transition focus:border-volt/50 focus:outline-none focus:ring-2 focus:ring-volt/20;
+  }
+  .field:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+  .field:focus {
+    background: rgba(11, 9, 22, 0.92);
+    box-shadow: 0 0 0 4px rgba(198, 255, 74, 0.08);
+  }
+
+  /* ---- Chips / badges ---- */
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-white/70;
+  }
+  .chip:hover {
+    border-color: rgba(198, 255, 74, 0.3);
+    color: var(--text-strong);
+  }
+
+  /* ---- Live conic ring ---- */
+  .live-ring {
+    position: relative;
+  }
+  .live-ring::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: conic-gradient(from 0deg, var(--ember), var(--magenta), var(--violet), var(--ember));
+    animation: spin-slow 4s linear infinite;
+    z-index: -1;
+  }
+
+  /* ---- Skeleton shimmer ---- */
+  .skeleton {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.04) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.8s linear infinite;
+  }
+
+  /* ---- Scanline overlay ---- */
+  .scanlines::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0px, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 4px);
+  }
+
+  /* ---- Angular clip ---- */
+  .clip-angle {
+    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  }
+
+  .divider-gradient {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(198, 255, 74, 0.4), rgba(53, 224, 255, 0.3), transparent);
+  }
+
+  /* ---- Numeric display ---- */
+  .numeric {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Minimum-contrast ramp for muted white text on the obsidian surfaces.
+   These intentionally override Tailwind's literal opacity values (so /30
+   renders at 52%, not 30%) to keep helper copy above WCAG AA. The real-browser
+   axe audit in e2e/accessibility.spec.ts enforces this — do not lower these
+   values without re-running it. Centralised here rather than per-component so
+   the contrast floor cannot drift between screens. */
+@layer utilities {
+  .text-white\/25 { color: rgb(255 255 255 / 0.5); }
+  .text-white\/30 { color: rgb(255 255 255 / 0.52); }
+  .text-white\/35 { color: rgb(255 255 255 / 0.56); }
+  .text-white\/40 { color: rgb(255 255 255 / 0.6); }
+  .text-white\/45 { color: rgb(255 255 255 / 0.64); }
+  .text-white\/50 { color: rgb(255 255 255 / 0.68); }
+  .text-white\/55 { color: rgb(255 255 255 / 0.72); }
+}
+
+@keyframes mesh-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(2%, -2%, 0) scale(1.06); }
+  100% { transform: translate3d(-2%, 2%, 0) scale(1.02); }
+}
+
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+@keyframes aurora-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

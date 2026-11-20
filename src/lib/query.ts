@@ -1,0 +1,29 @@
+import { QueryClient } from '@tanstack/react-query'
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
+
+export const queryKeys = {
+  games: ['games'] as const,
+  game: (id: string) => ['game', id] as const,
+  tournaments: (filters?: object) => ['tournaments', filters] as const,
+  tournament: (id: string) => ['tournament', id] as const,
+  players: ['players'] as const,
+  player: (id: string) => ['player', id] as const,
+  teams: ['teams'] as const,
+  leaderboards: (gameId?: string) => ['leaderboards', gameId] as const,
+  notifications: ['notifications'] as const,
+  activity: ['activity'] as const,
+  adminMetrics: ['admin', 'metrics'] as const,
+  adminTrend: ['admin', 'trend'] as const,
+  adminAudit: ['admin', 'audit'] as const,
+  submissions: ['admin', 'submissions'] as const,
+  disputes: ['admin', 'disputes'] as const,
+}
