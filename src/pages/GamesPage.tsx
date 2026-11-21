@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Gamepad2, ListFilter, Users } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { gameIcons } from '@/lib/gameIcons'
@@ -14,7 +14,7 @@ import { useState } from 'react'
 import type { CompetitionScope, Game } from '@/types'
 
 export function GamesPage() {
-  const { data: games, isLoading } = useQuery({ queryKey: queryKeys.games, queryFn: mockRepository.getGames })
+  const { data: games, isLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
   const [scope, setScope] = useState<CompetitionScope | 'all'>('all')
   const filtered = games?.filter((game) => scope === 'all' || game.scope === scope || game.scope === 'both') ?? []
 
@@ -77,17 +77,17 @@ export function GamesPage() {
 
 export function GameDetailPage() {
   const { gameId = '' } = useParams()
-  const { data: game, isLoading: gameLoading } = useQuery({ queryKey: queryKeys.game(gameId), queryFn: () => mockRepository.getGame(gameId) })
+  const { data: game, isLoading: gameLoading } = useQuery({ queryKey: queryKeys.game(gameId), queryFn: () => repository.getGame(gameId) })
   const { data: tournaments, isLoading: tournamentsLoading } = useQuery({
     queryKey: queryKeys.tournaments({ gameId }),
-    queryFn: () => mockRepository.getTournaments({ gameId: gameId as Game['id'] }),
+    queryFn: () => repository.getTournaments({ gameId: gameId as Game['id'] }),
   })
   const { data: leaderboard } = useQuery({
     queryKey: queryKeys.leaderboards(gameId),
-    queryFn: () => mockRepository.getLeaderboards(gameId),
+    queryFn: () => repository.getLeaderboards(gameId),
   })
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: mockRepository.getPlayers })
-  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: mockRepository.getTeams })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
 
   if (gameLoading) {
     return (

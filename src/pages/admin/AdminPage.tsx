@@ -25,8 +25,9 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
+import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime, formatNumber } from '@/lib/utils'
 import { Badge, Button, EmptyState, StatTile } from '@/components/ui/primitives'
@@ -97,13 +98,16 @@ export function AdminPage() {
             <div>
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Badge tone="violet" dot>Command center</Badge>
-                <Badge tone="ember">Local demo · no server RBAC</Badge>
+                <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
               </div>
               <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
                 Operations <span className="gradient-text">overview</span>
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/50">
-                Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is local to your browser.
+                {modeNote(
+                  'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is local to your browser.',
+                  'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is written to Supabase with a server-side audit trail.',
+                )}
               </p>
             </div>
             <Link to="/dashboard">
@@ -150,11 +154,11 @@ export function AdminPage() {
 /* -------------------------------------------------------------------------- */
 
 function OverviewScreen() {
-  const { data: metrics } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: mockRepository.getAdminMetrics })
-  const { data: trend } = useQuery({ queryKey: queryKeys.adminTrend, queryFn: mockRepository.getAdminTrend })
-  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: mockRepository.getAdminAudit })
-  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: mockRepository.getResultSubmissions })
-  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: mockRepository.getDisputes })
+  const { data: metrics } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
+  const { data: trend } = useQuery({ queryKey: queryKeys.adminTrend, queryFn: repository.getAdminTrend })
+  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
+  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
+  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: repository.getDisputes })
 
   const pending = submissions?.filter((item) => item.status === 'pending') ?? []
   const openDisputes = disputes?.filter((item) => item.status === 'open' || item.status === 'in-review') ?? []
@@ -162,7 +166,10 @@ function OverviewScreen() {
   return (
     <div className="space-y-8">
       <DemoNote>
-        Operational counters combine sample fixtures with your local demo actions. They are not live platform statistics.
+        {modeNote(
+          'Operational counters combine sample fixtures with your local demo actions. They are not live platform statistics.',
+          'Operational counters are computed from Supabase rows. Seeded content is sample data; no payments are processed.',
+        )}
       </DemoNote>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -305,7 +312,7 @@ const emptyDraft = (): TournamentDraft => ({
 
 function TournamentsScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => mockRepository.getTournaments() })
+  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
   const [showForm, setShowForm] = useState(false)
   const [draft, setDraft] = useState<TournamentDraft>(emptyDraft)
   const [message, setMessage] = useState<string | null>(null)
@@ -313,7 +320,7 @@ function TournamentsScreen() {
 
   const createMutation = useMutation({
     mutationFn: (input: TournamentDraft) =>
-      mockRepository.createTournamentAsAdmin({
+      repository.createTournamentAsAdmin({
         title: input.title,
         description: input.description,
         gameId: input.gameId,
@@ -334,13 +341,13 @@ function TournamentsScreen() {
       setDraft(emptyDraft())
       setShowForm(false)
       setError(null)
-      setMessage(`${created.title} created locally.`)
+      setMessage(`${created.title} ${modeNote('created locally.', 'created in Supabase.')}`)
     },
     onError: (err: Error) => setError(err.message),
   })
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: TournamentStatus }) => mockRepository.updateTournamentStatus(id, status),
+    mutationFn: ({ id, status }: { id: string; status: TournamentStatus }) => repository.updateTournamentStatus(id, status),
     onSuccess: (updated) => {
       invalidate()
       setError(null)
@@ -355,13 +362,18 @@ function TournamentsScreen() {
   return (
     <div className="space-y-6">
       <DemoNote>
-        Tournament creation and status changes persist in this browser only. Entry fees and prize pools are sample configuration — no payments are processed.
+        {modeNote(
+          'Tournament creation and status changes persist in this browser only. Entry fees and prize pools are sample configuration — no payments are processed.',
+          'Tournament creation and status changes are written to Supabase. Entry fees and prize pools are descriptive sample configuration — no payments are processed.',
+        )}
       </DemoNote>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-xl font-bold text-white">Manage tournaments</h2>
-          <p className="mt-1 text-xs text-white/45">{tournaments?.length ?? 0} events in the local catalogue</p>
+          <p className="mt-1 text-xs text-white/45">
+            {tournaments?.length ?? 0} events in {modeNote('the local catalogue', 'the Supabase catalogue')}
+          </p>
         </div>
         <Button size="sm" onClick={() => setShowForm((value) => !value)}>
           {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
@@ -386,7 +398,7 @@ function TournamentsScreen() {
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-volt/15 text-volt"><Plus className="h-4 w-4" /></span>
             <div>
               <h3 className="font-display text-base font-bold text-white">New tournament</h3>
-              <p className="text-[11px] text-white/40">Adds an event to the local demo catalogue.</p>
+              <p className="text-[11px] text-white/40">{modeNote('Adds an event to the local demo catalogue.', 'Adds an event to the Supabase tournament catalogue.')}</p>
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -520,8 +532,8 @@ function TournamentsScreen() {
 
 function RegistrationsScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => mockRepository.getTournaments() })
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: mockRepository.getPlayers })
+  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
   const [selectedId, setSelectedId] = useState<string>('')
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -531,7 +543,7 @@ function RegistrationsScreen() {
 
   const checkInMutation = useMutation({
     mutationFn: ({ tournamentId, playerId }: { tournamentId: string; playerId: string }) =>
-      mockRepository.adminCheckIn(tournamentId, playerId),
+      repository.adminCheckIn(tournamentId, playerId),
     onSuccess: () => {
       invalidate()
       setError(null)
@@ -550,7 +562,10 @@ function RegistrationsScreen() {
   return (
     <div className="space-y-6">
       <DemoNote>
-        The participant list combines sample entries with registrations made in this browser. Confirming check-in here writes to local state and creates a demo notification.
+        {modeNote(
+          'The participant list combines sample entries with registrations made in this browser. Confirming check-in here writes to local state and creates a demo notification.',
+          'The participant list comes from Supabase registration and check-in rows. Confirming check-in here writes to Supabase and is checked against tournament rules on the server.',
+        )}
       </DemoNote>
 
       <div className="glass-gradient flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -636,7 +651,7 @@ function RegistrationsScreen() {
 
 function ResultsScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: mockRepository.getResultSubmissions })
+  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
   const [filter, setFilter] = useState<ReviewStatus | 'all'>('pending')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -644,7 +659,7 @@ function ResultsScreen() {
 
   const reviewMutation = useMutation({
     mutationFn: ({ id, decision, note }: { id: string; decision: 'approved' | 'rejected'; note: string }) =>
-      mockRepository.reviewResultSubmission(id, decision, note),
+      repository.reviewResultSubmission(id, decision, note),
     onSuccess: (result) => {
       invalidate()
       setError(null)
@@ -658,7 +673,10 @@ function ResultsScreen() {
   return (
     <div className="space-y-6">
       <DemoNote>
-        Submitted scores and evidence notes are sample data. Approving or rejecting writes a local decision and an audit entry — no standings are published to a server.
+        {modeNote(
+          'Submitted scores and evidence notes are sample data. Approving or rejecting writes a local decision and an audit entry — no standings are published to a server.',
+          'Submitted scores and evidence notes are seeded sample data. Approving or rejecting writes a Supabase decision and appends a server-side audit entry — no standings are published publicly.',
+        )}
       </DemoNote>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -763,14 +781,14 @@ const disputeTone: Record<DisputeStatus, 'volt' | 'aqua' | 'violet' | 'ember' | 
 
 function DisputesScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: mockRepository.getDisputes })
+  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: repository.getDisputes })
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const updateMutation = useMutation({
     mutationFn: ({ id, status, note }: { id: string; status: DisputeStatus; note?: string }) =>
-      mockRepository.updateDisputeStatus(id, status, note),
+      repository.updateDisputeStatus(id, status, note),
     onSuccess: (dispute) => {
       invalidate()
       setError(null)
@@ -859,17 +877,22 @@ function DisputesScreen() {
 /* -------------------------------------------------------------------------- */
 
 function AuditScreen() {
-  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: mockRepository.getAdminAudit })
+  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
 
   return (
     <div className="space-y-6">
       <DemoNote>
-        The audit trail records local admin actions from this browser plus sample seed events. It is not an immutable server-side log.
+        {modeNote(
+          'The audit trail records local admin actions from this browser plus sample seed events. It is not an immutable server-side log.',
+          'The audit trail is written by database triggers on admin mutations. Seeded events are sample data; the log has no client update or delete path.',
+        )}
       </DemoNote>
 
       <div>
         <h2 className="font-display text-xl font-bold text-white">Activity log</h2>
-        <p className="mt-1 text-xs text-white/45">Every local moderation and organiser action, newest first.</p>
+        <p className="mt-1 text-xs text-white/45">
+          {modeNote('Every local moderation and organiser action, newest first.', 'Every server-recorded moderation and organiser action, newest first.')}
+        </p>
       </div>
 
       <div className="glass p-6">

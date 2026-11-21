@@ -15,7 +15,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { cn, formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
@@ -42,7 +42,7 @@ export function TournamentsPage() {
   const [status, setStatus] = useState<TournamentStatus | 'all'>('all')
   const [entryType, setEntryType] = useState('')
 
-  const { data: games } = useQuery({ queryKey: queryKeys.games, queryFn: mockRepository.getGames })
+  const { data: games } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
   const filters = useMemo(
     () => ({
       search: search || undefined,
@@ -55,7 +55,7 @@ export function TournamentsPage() {
   )
   const { data: tournaments, isLoading } = useQuery({
     queryKey: queryKeys.tournaments(filters),
-    queryFn: () => mockRepository.getTournaments(filters),
+    queryFn: () => repository.getTournaments(filters),
   })
 
   return (
@@ -169,11 +169,11 @@ export function TournamentDetailPage() {
 
   const { data: tournament, isLoading, isError } = useQuery({
     queryKey: queryKeys.tournament(tournamentId),
-    queryFn: () => mockRepository.getTournament(tournamentId),
+    queryFn: () => repository.getTournament(tournamentId),
   })
 
   const register = useMutation({
-    mutationFn: () => mockRepository.registerForTournament(tournamentId, playerId!),
+    mutationFn: () => repository.registerForTournament(tournamentId, playerId!),
     onSuccess: () => {
       setMessage({ type: 'success', text: 'Registration confirmed! Check your notifications for next steps.' })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
@@ -184,7 +184,7 @@ export function TournamentDetailPage() {
   })
 
   const checkIn = useMutation({
-    mutationFn: () => mockRepository.checkIn(tournamentId, playerId!),
+    mutationFn: () => repository.checkIn(tournamentId, playerId!),
     onSuccess: () => {
       setMessage({ type: 'success', text: 'Checked in. Your slot is confirmed.' })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
@@ -457,7 +457,7 @@ export function TournamentDetailPage() {
 }
 
 function ParticipantChip({ id }: { id: string }) {
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: mockRepository.getPlayers })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
   const player = players?.find((item) => item.id === id)
   if (!player) return null
   return (

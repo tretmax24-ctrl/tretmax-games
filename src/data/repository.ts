@@ -44,7 +44,8 @@ export interface Repository {
   markAllNotificationsRead(): Promise<void>
   getActivity(): Promise<ActivityItem[]>
 
-  /* Admin command center — local demo only. No server-side authorization. */
+  /* Admin command center. Authorization is mock-only here; in Supabase mode
+     every call is scoped by Postgres RLS and server-side roles. */
   getAdminMetrics(): Promise<AdminMetrics>
   getAdminTrend(): Promise<AdminTrendPoint[]>
   getAdminAudit(): Promise<AuditEntry[]>

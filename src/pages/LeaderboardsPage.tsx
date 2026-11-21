@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowDownRight, ArrowUpRight, Crown, Medal, Minus, TrendingUp } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { buildTeamLeaderboard, rankTier } from '@/lib/ranking'
@@ -16,10 +16,10 @@ export function LeaderboardsPage() {
   const [view, setView] = useState<'players' | 'teams'>('players')
   const { data: entries, isLoading } = useQuery({
     queryKey: queryKeys.leaderboards(gameId || undefined),
-    queryFn: () => mockRepository.getLeaderboards(gameId || undefined),
+    queryFn: () => repository.getLeaderboards(gameId || undefined),
   })
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: mockRepository.getPlayers })
-  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: mockRepository.getTeams })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
 
   const top = entries?.slice(0, 3) ?? []
   const chartData = (entries ?? []).slice(0, 8).map((entry) => ({

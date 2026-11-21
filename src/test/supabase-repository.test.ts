@@ -1,0 +1,323 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createSupabaseRepository,
+  mapGame,
+  mapPlayer,
+  mapTournament,
+  type RepositoryClient,
+} from '@/data/supabaseRepository'
+
+type Row = Record<string, any>
+type Tables = Record<string, Row[]>
+
+interface Filter {
+  column: string
+  value: unknown
+  op: 'eq' | 'gte'
+}
+
+class FakeQuery {
+  private filters: Filter[] = []
+  private ordering?: { column: string; ascending: boolean }
+  private pendingUpdate?: Row
+  private returnRows = false
+
+  constructor(
+    private readonly tables: Tables,
+    private readonly table: string,
+    private mode: 'read' | 'insert' | 'update',
+    payload?: Row | Row[],
+  ) {
+    if (!tables[table]) tables[table] = []
+    if (mode === 'insert' && payload) {
+      const rows = Array.isArray(payload) ? payload : [payload]
+      const defaults: Record<string, Row> = {
+        tournament_registrations: { registered_at: new Date().toISOString() },
+        tournament_check_ins: { checked_in_at: new Date().toISOString() },
+      }
+      tables[table].push(...rows.map((row) => ({ ...(defaults[table] ?? {}), ...row })))
+    }
+    if (mode === 'update') this.pendingUpdate = payload as Row
+  }
+
+  select() {
+    this.returnRows = true
+    return this
+  }
+
+  eq(column: string, value: unknown) {
+    this.filters.push({ column, value, op: 'eq' })
+    return this
+  }
+
+  gte(column: string, value: unknown) {
+    this.filters.push({ column, value, op: 'gte' })
+    return this
+  }
+
+  order(column: string, options?: { ascending?: boolean }) {
+    this.ordering = { column, ascending: options?.ascending ?? true }
+    return this
+  }
+
+  maybeSingle() {
+    return Promise.resolve({ data: this.matchingRows()[0] ?? null, error: null })
+  }
+
+  insert(values: Row | Row[]) {
+    this.tables[this.table].push(...(Array.isArray(values) ? values : [values]))
+    return this
+  }
+
+  update(values: Row) {
+    this.mode = 'update'
+    this.pendingUpdate = values
+    return this
+  }
+
+  private matchingRows() {
+    let rows = [...this.tables[this.table]]
+    for (const filter of this.filters) {
+      rows = rows.filter((row) =>
+        filter.op === 'eq'
+          ? row[filter.column] === filter.value
+          : String(row[filter.column]) >= String(filter.value),
+      )
+    }
+    if (this.ordering) {
+      const { column, ascending } = this.ordering
+      rows.sort((a, b) => (ascending ? 1 : -1) * (String(a[column]).localeCompare(String(b[column]))))
+    }
+    return rows
+  }
+
+  private result() {
+    if (this.mode === 'update' && this.pendingUpdate) {
+      for (const row of this.matchingRows()) Object.assign(row, this.pendingUpdate)
+      return { data: null, error: null }
+    }
+    if (this.returnRows || this.mode === 'read') return { data: this.matchingRows(), error: null }
+    return { data: null, error: null }
+  }
+
+  then<TResult1 = any, TResult2 = never>(
+    onfulfilled?: ((value: any) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+  ): PromiseLike<TResult1 | TResult2> {
+    return Promise.resolve(this.result()).then(onfulfilled, onrejected)
+  }
+}
+
+function fakeClient(tables: Tables): RepositoryClient {
+  return {
+    from: (table: string) => new FakeQuery(tables, table, 'read') as unknown as RepositoryClient['from'] extends (
+      ...args: any[]
+    ) => infer R
+      ? R
+      : never,
+    auth: {
+      getUser: async () => ({ data: { id: 'user-1' }, error: null }),
+    },
+  }
+}
+
+const gameRow = (overrides: Row = {}): Row => ({
+  id: 'codm',
+  name: 'Call of Duty: Mobile',
+  short_name: 'CODM',
+  tagline: 'Drop in.',
+  description: 'Description',
+  genre: 'FPS',
+  scope: 'both',
+  platforms: ['iOS'],
+  player_id_label: 'UID',
+  icon: 'crosshair',
+  formats: ['battle-royale'],
+  gradient: 'gradient',
+  accent: '#fff',
+  accent_soft: 'rgba(255,255,255,.1)',
+  rules: ['Fair play'],
+  stat_labels: ['K/D', 'Wins', 'Headshots'],
+  active_tournaments: 3,
+  total_players: 12,
+  ...overrides,
+})
+
+describe('Supabase repository mapping', () => {
+  it('maps catalogue rows using view-derived counters', () => {
+    const game = mapGame(gameRow({ active_tournaments: 4, total_players: 27 }))
+
+    expect(game.activeTournaments).toBe(4)
+    expect(game.totalPlayers).toBe(27)
+    expect(game.statLabels).toEqual(['K/D', 'Wins', 'Headshots'])
+  })
+
+  it('maps nested player rows without trusting fixture counters', () => {
+    const player = mapPlayer(
+      {
+        id: 'p_you',
+        handle: 'KampalaKid',
+        display_name: 'Brian',
+        avatar_gradient: 'gradient',
+        country: 'Uganda',
+        city: 'Kampala',
+        joined_at: '2025-01-01',
+        bio: 'Bio',
+        verified: true,
+        main_game: 'codm',
+      },
+      {
+        stats: new Map([
+          [
+            'p_you',
+            { wins: 3, losses: 1, tournaments: 4, earnings: 500, win_rate: 75.0, rank_points: 1200 },
+          ],
+        ]),
+        gameIds: new Map([['p_you', [{ game_id: 'codm', identifier: 'UID 1' }]]]),
+        achievementLinks: new Map([['p_you', [{ achievement_id: 'a_first', unlocked_at: '2025-02-01' }]]]),
+        achievements: new Map([['a_first', { id: 'a_first', title: 'First Blood', description: 'Win one', icon: 'swords', rarity: 'common' }]]),
+        teams: new Map([['p_you', [{ team_id: 't_phantom' }]]]),
+      },
+    )
+
+    expect(player.stats.winRate).toBe(75)
+    expect(player.gameIds).toEqual([{ gameId: 'codm', identifier: 'UID 1' }])
+    expect(player.achievements[0].unlockedAt).toBe('2025-02-01')
+    expect(player.teamIds).toEqual(['t_phantom'])
+  })
+
+  it('derives tournament participant counts from registration rows', () => {
+    const tournament = mapTournament(
+      {
+        id: 't_kraken',
+        game_id: 'codm',
+        title: 'Kraken',
+        description: 'Desc',
+        format: 'single-elimination',
+        scope: 'solo',
+        entry_type: 'free',
+        entry_fee: 0,
+        prize_pool: 100,
+        currency: 'UGX',
+        region: 'Uganda',
+        max_participants: 8,
+        registration_deadline: '2026-12-01T00:00:00Z',
+        start_date: '2026-12-02T00:00:00Z',
+        end_date: '2026-12-03T00:00:00Z',
+        status: 'registering',
+        check_in_required: true,
+        featured: true,
+        rules: [],
+        eligibility: [],
+        gradient: 'gradient',
+        cover_pattern: 'grid',
+      },
+      {
+        registrations: new Map([
+          [
+            't_kraken',
+            [
+              { player_id: 'p_2', registered_at: '2026-11-01T10:00:00Z' },
+              { player_id: 'p_you', registered_at: '2026-11-02T10:00:00Z' },
+            ],
+          ],
+        ]),
+        checkIns: new Map([['t_kraken', [{ player_id: 'p_you', checked_in_at: '2026-11-03T10:00:00Z' }]]]),
+        brackets: new Map(),
+        standings: new Map(),
+      },
+    )
+
+    expect(tournament.currentParticipants).toBe(2)
+    expect(tournament.registeredPlayerIds).toEqual(['p_2', 'p_you'])
+    expect(tournament.checkedInPlayerIds).toEqual(['p_you'])
+  })
+
+  it('reads games from the derived view and derives admin metrics from rows', async () => {
+    const now = new Date().toISOString()
+    const tables: Tables = {
+      game_summaries: [gameRow()],
+      players: [{ id: 'p_1' }, { id: 'p_2' }],
+      tournaments: [{ id: 't_1', status: 'registering' }, { id: 't_2', status: 'live' }, { id: 't_3', status: 'completed' }],
+      result_submissions: [
+        { id: 'rs_1', status: 'pending', submitted_at: now },
+        { id: 'rs_2', status: 'pending', submitted_at: now },
+        { id: 'rs_3', status: 'approved', submitted_at: now, reviewed_at: now },
+        { id: 'rs_4', status: 'rejected', submitted_at: now, reviewed_at: now },
+      ],
+      disputes: [
+        { id: 'd_1', status: 'open' },
+        { id: 'd_2', status: 'resolved' },
+      ],
+      tournament_registrations: [{ registered_at: now }],
+      tournament_check_ins: [{ checked_in_at: now }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const games = await repository.getGames()
+    const metrics = await repository.getAdminMetrics()
+
+    expect(games[0].activeTournaments).toBe(3)
+    expect(metrics.totalPlayers).toBe(2)
+    expect(metrics.activeTournaments).toBe(2)
+    expect(metrics.pendingResults).toBe(2)
+    expect(metrics.openDisputes).toBe(1)
+    expect(metrics.registrationsToday).toBe(1)
+    expect(metrics.checkedInToday).toBe(1)
+    expect(metrics.resolutionRate).toBe(50)
+    expect(metrics.avgReviewMinutes).toBe(0)
+  })
+
+  it('adds a registration and returns a tournament with a real participant count', async () => {
+    const tournamentRow = {
+      id: 't_kraken',
+      game_id: 'codm',
+      title: 'Kraken',
+      description: 'Desc',
+      format: 'single-elimination',
+      scope: 'solo',
+      entry_type: 'free',
+      entry_fee: 0,
+      prize_pool: 100,
+      currency: 'UGX',
+      region: 'Uganda',
+      max_participants: 8,
+      registration_deadline: '2026-12-01T00:00:00Z',
+      start_date: '2026-12-02T00:00:00Z',
+      end_date: '2026-12-03T00:00:00Z',
+      status: 'registering',
+      check_in_required: true,
+      featured: true,
+      rules: [],
+      eligibility: [],
+      gradient: 'gradient',
+      cover_pattern: 'grid',
+    }
+    const tables: Tables = {
+      tournaments: [tournamentRow],
+      tournament_registrations: [{ tournament_id: 't_kraken', player_id: 'p_2', registered_at: '2026-11-01T10:00:00Z' }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const updated = await repository.registerForTournament('t_kraken', 'p_you')
+
+    expect(tables.tournament_registrations).toHaveLength(2)
+    expect(updated.currentParticipants).toBe(2)
+    expect(new Set(updated.registeredPlayerIds)).toEqual(new Set(['p_2', 'p_you']))
+  })
+
+  it('marks all notifications read for the authenticated user only', async () => {
+    const tables: Tables = {
+      notifications: [
+        { id: 'n_1', user_id: 'user-1', read: false },
+        { id: 'n_2', user_id: 'user-2', read: false },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await repository.markAllNotificationsRead()
+
+    expect(tables.notifications[0].read).toBe(true)
+    expect(tables.notifications[1].read).toBe(false)
+  })
+})

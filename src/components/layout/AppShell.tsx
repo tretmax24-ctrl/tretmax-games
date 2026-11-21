@@ -17,7 +17,8 @@ import {
   Trophy,
   X,
 } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { isSupabaseMode, repository } from '@/data'
+import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
@@ -80,9 +81,12 @@ function DemoBanner() {
     >
       <Info className="h-3.5 w-3.5 text-ember" />
       <span className="rounded-full border border-ember/30 bg-ember/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-ember">
-        Local demo
+        {modeNote('Local demo', 'Supabase demo')}
       </span>
-      <span>Sample data · no live payments or server-backed accounts.</span>
+      <span>{modeNote(
+        'Sample data · no live payments or server-backed accounts.',
+        'Seeded sample data · real Supabase rows, no live payments.',
+      )}</span>
       <button
         onClick={() => setVisible(false)}
         className="ml-1 rounded-md p-1 text-white/45 transition hover:bg-white/10 hover:text-white"
@@ -97,7 +101,7 @@ function DemoBanner() {
 function NotificationBell() {
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
-  const { data } = useQuery({ queryKey: queryKeys.notifications, queryFn: mockRepository.getNotifications })
+  const { data } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
   const unread = data?.filter((item) => !item.read).length ?? 0
   useEscape(open, () => setOpen(false))
 
@@ -133,7 +137,7 @@ function NotificationBell() {
                 className="rounded-md px-1.5 py-1 text-[11px] font-medium text-volt/80 transition hover:bg-volt/10 hover:text-volt disabled:opacity-40"
                 disabled={unread === 0}
                 onClick={async () => {
-                  await mockRepository.markAllNotificationsRead()
+                  await repository.markAllNotificationsRead()
                   queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
                 }}
               >
@@ -148,7 +152,7 @@ function NotificationBell() {
                 <button
                   key={item.id}
                   onClick={async () => {
-                    await mockRepository.markNotificationRead(item.id)
+                    await repository.markNotificationRead(item.id)
                     queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
                   }}
                   className={cn(
@@ -185,6 +189,7 @@ function NotificationBell() {
 function UserMenu() {
   const { playerId, email, handle, role, signOut, signInAsDemoAdmin, switchRole } = useAuth()
   const [open, setOpen] = useState(false)
+  const [menuError, setMenuError] = useState('')
   const navigate = useNavigate()
   useEscape(open, () => setOpen(false))
 
@@ -201,7 +206,6 @@ function UserMenu() {
   return (
     <div className="relative">
       <button
-        onClick={() => setOpen((value) => !value)}
         className={cn(
           'flex items-center gap-2 rounded-xl border bg-white/5 p-1 pr-2.5 transition',
           open ? 'border-volt/40' : 'border-white/10 hover:border-volt/40',
@@ -209,6 +213,10 @@ function UserMenu() {
         aria-label="Open account menu"
         aria-expanded={open}
         aria-haspopup="menu"
+        onClick={() => {
+          setMenuError('')
+          setOpen((value) => !value)
+        }}
       >
         <Avatar name={handle ?? email ?? 'Player'} gradient={avatarGradient} size="sm" />
         <ChevronDown className={cn('h-3.5 w-3.5 text-white/50 transition', open && 'rotate-180')} />
@@ -220,7 +228,9 @@ function UserMenu() {
             <div className="px-3 py-2">
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-semibold text-white">@{handle}</p>
-                {role === 'admin' && <Badge tone="violet">Demo admin</Badge>}
+                {(role === 'admin' || role === 'owner') && (
+                  <Badge tone="violet">{isSupabaseMode ? 'Admin' : 'Demo admin'}</Badge>
+                )}
               </div>
               <p className="truncate text-[11px] text-white/50">{email}</p>
             </div>
@@ -243,7 +253,7 @@ function UserMenu() {
               </Link>
             ))}
             <div className="my-1 divider-gradient" />
-            {role === 'admin' ? (
+            {(role === 'admin' || role === 'owner') && !isSupabaseMode && (
               <button
                 onClick={() => {
                   switchRole('player')
@@ -256,12 +266,29 @@ function UserMenu() {
                 <ShieldCheck className="h-4 w-4" />
                 Back to player view
               </button>
-            ) : (
+            )}
+            {(role === 'admin' || role === 'owner') && isSupabaseMode && (
+              <Link
+                to="/admin/overview"
+                onClick={() => setOpen(false)}
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-aqua transition hover:bg-aqua/10"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Admin console
+              </Link>
+            )}
+            {role === 'player' && !isSupabaseMode && (
               <button
                 onClick={() => {
-                  signInAsDemoAdmin()
-                  setOpen(false)
-                  navigate('/admin/overview')
+                  void signInAsDemoAdmin()
+                    .then(() => {
+                      setOpen(false)
+                      navigate('/admin/overview')
+                    })
+                    .catch((caught: unknown) => {
+                      setMenuError(caught instanceof Error ? caught.message : 'Could not open the demo command center.')
+                    })
                 }}
                 role="menuitem"
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-violet transition hover:bg-violet/10"
@@ -273,9 +300,14 @@ function UserMenu() {
             <div className="my-1 divider-gradient" />
             <button
               onClick={() => {
-                signOut()
-                setOpen(false)
-                navigate('/')
+                void signOut()
+                  .then(() => {
+                    setOpen(false)
+                    navigate('/')
+                  })
+                  .catch((caught: unknown) => {
+                    setMenuError(caught instanceof Error ? caught.message : 'Could not sign out. Please try again.')
+                  })
               }}
               role="menuitem"
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-ember transition hover:bg-ember/10"
@@ -283,6 +315,7 @@ function UserMenu() {
               <LogOut className="h-4 w-4" />
               Sign out
             </button>
+            {menuError && <p role="alert" className="px-3 pb-2 text-[11px] text-ember">{menuError}</p>}
           </div>
         </>
       )}
@@ -465,12 +498,17 @@ function Footer() {
             </div>
           ))}
           <div>
-            <h2 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">Demo build</h2>
+            <h2 className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-white/70">
+              {modeNote('Demo build', 'Supabase dev build')}
+            </h2>
             <p className="text-sm leading-relaxed text-white/55">
-              Local preview with sample data. Payments, accounts and moderation are not connected to a server.
+              {modeNote(
+                'Local preview with sample data. Payments, accounts and moderation are not connected to a server.',
+                'Seeded sample data in Supabase. Accounts, registrations and moderation are server-backed; payments are not active.',
+              )}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Badge tone="volt" dot>Local demo</Badge>
+              <Badge tone="volt" dot>{modeNote('Local demo', 'Supabase dev')}</Badge>
               <Badge tone="neutral">v0.1</Badge>
             </div>
           </div>

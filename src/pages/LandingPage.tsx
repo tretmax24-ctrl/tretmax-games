@@ -11,7 +11,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
@@ -20,10 +20,10 @@ import { CountUp, LivePulse, PageTransition, Reveal, Stagger, StaggerItem, Ticke
 import { LottieAsset } from '@/components/motion/LottieAsset'
 
 export function LandingPage() {
-  const { data: games, isLoading: gamesLoading } = useQuery({ queryKey: queryKeys.games, queryFn: mockRepository.getGames })
+  const { data: games, isLoading: gamesLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
   const { data: tournaments, isLoading: tournamentsLoading } = useQuery({
     queryKey: queryKeys.tournaments({ featured: true }),
-    queryFn: () => mockRepository.getTournaments(),
+    queryFn: () => repository.getTournaments(),
   })
 
   const featured = tournaments?.filter((item) => item.featured || item.status === 'live').slice(0, 3) ?? []

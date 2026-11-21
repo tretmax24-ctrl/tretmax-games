@@ -9,6 +9,9 @@ const routes = ['/', '/games', '/tournaments', '/leaderboards', '/auth']
  */
 for (const route of routes) {
   test(`${route} has no WCAG A/AA violations`, async ({ page }) => {
+    // axe's real-browser colour-contrast pass is CPU-bound and can take several
+    // times longer while the other viewport suites run in parallel on 2 workers.
+    test.setTimeout(60_000)
     await page.goto(route)
     await expect(page.locator('h1:visible')).toHaveCount(1)
 

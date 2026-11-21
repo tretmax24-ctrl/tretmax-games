@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query'
 import { AppShell } from '@/components/layout/AppShell'
+import { useAuth } from '@/store/useAuth'
 import { RequireAuth } from './RequireAuth'
 import { RequireAdmin } from './RequireAdmin'
 
@@ -35,6 +36,14 @@ function ScrollToTop() {
   return null
 }
 
+function AuthBootstrap() {
+  const initialize = useAuth((state) => state.initialize)
+  useEffect(() => {
+    void initialize()
+  }, [initialize])
+  return null
+}
+
 function RouteFallback() {
   return (
     <div className="mx-auto flex max-w-7xl items-center justify-center px-4 py-24" role="status" aria-label="Loading page">
@@ -50,6 +59,7 @@ function AppRoutes() {
   const location = useLocation()
   return (
     <AppShell>
+      <AuthBootstrap />
       <ScrollToTop />
       <Suspense fallback={<RouteFallback />}>
         <Routes location={location} key={location.pathname}>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCheck, Inbox } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge, Button, CardSkeleton, EmptyState } from '@/components/ui/primitives'
@@ -33,14 +33,14 @@ const tones: Record<AppNotification['type'], 'volt' | 'aqua' | 'violet' | 'ember
 export function NotificationsPage() {
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: mockRepository.getNotifications })
+  const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
 
   const markAll = useMutation({
-    mutationFn: mockRepository.markAllNotificationsRead,
+    mutationFn: repository.markAllNotificationsRead,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
   })
   const markOne = useMutation({
-    mutationFn: (id: string) => mockRepository.markNotificationRead(id),
+    mutationFn: (id: string) => repository.markNotificationRead(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
   })
 

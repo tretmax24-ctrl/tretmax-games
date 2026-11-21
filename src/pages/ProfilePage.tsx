@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Check, Edit3, Gamepad2, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { rankTier } from '@/lib/ranking'
@@ -19,11 +19,11 @@ export function ProfilePage() {
   const [form, setForm] = useState<Partial<Player>>({})
   const [saved, setSaved] = useState(false)
 
-  const { data: player, isLoading } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => mockRepository.getPlayer(playerId!) })
-  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => mockRepository.getTournaments() })
+  const { data: player, isLoading } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
+  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
 
   const update = useMutation({
-    mutationFn: () => mockRepository.updatePlayer(playerId!, form),
+    mutationFn: () => repository.updatePlayer(playerId!, form),
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.player(playerId!) })
       queryClient.invalidateQueries({ queryKey: queryKeys.players })

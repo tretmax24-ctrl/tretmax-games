@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, Gamepad2, LockKeyhole, Mail, Shield, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { isSupabaseMode } from '@/data'
 import { useAuth } from '@/store/useAuth'
 import { Button } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
@@ -11,19 +12,36 @@ export function AuthPage() {
   const [password, setPassword] = useState('')
   const [handle, setHandle] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const navigate = useNavigate()
   const location = useLocation()
   const signIn = useAuth((state) => state.signIn)
+  const signUp = useAuth((state) => state.signUp)
   const signInAsDemoAdmin = useAuth((state) => state.signInAsDemoAdmin)
   const destination = (location.state as { from?: string } | null)?.from ?? '/dashboard'
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault()
+    setError('')
+    setNotice('')
     if (!/^\S+@\S+\.\S+$/.test(email)) return setError('Enter a valid email address.')
     if (password.length < 6) return setError('Password must be at least 6 characters.')
     if (mode === 'signup' && handle.trim().length < 3) return setError('Choose a handle of at least 3 characters.')
-    signIn(email, mode === 'signup' ? handle.trim() : undefined)
-    navigate(destination)
+
+    try {
+      if (mode === 'signup') {
+        const result = await signUp(email, password, handle.trim())
+        if (result === 'confirm-email') {
+          setNotice('Account created. Check your email to confirm your address, then sign in.')
+          return
+        }
+      } else {
+        await signIn(email, password)
+      }
+      navigate(destination)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to sign in. Please try again.')
+    }
   }
 
   return (
@@ -112,6 +130,7 @@ export function AuthPage() {
               </label>
 
               {error && <p className="rounded-lg border border-ember/30 bg-ember/10 px-3 py-2 text-xs text-ember">{error}</p>}
+              {notice && <p className="rounded-lg border border-aqua/30 bg-aqua/10 px-3 py-2 text-xs text-aqua">{notice}</p>}
 
               <Button type="submit" size="lg" className="w-full">
                 {mode === 'signin' ? 'Sign in' : 'Create account'}
@@ -120,20 +139,34 @@ export function AuthPage() {
             </form>
 
             <div className="mt-6 rounded-xl border border-aqua/20 bg-aqua/[0.06] p-4">
-              <p className="flex items-center gap-2 text-xs font-semibold text-aqua"><Check className="h-3.5 w-3.5" /> Demo authentication</p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
-                Any valid email and 6+ character password works. No data is sent anywhere — the session is stored locally in your browser.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  signInAsDemoAdmin()
-                  navigate('/admin/overview')
-                }}
-                className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-violet/30 bg-violet/10 px-3 py-2 text-[11px] font-semibold text-violet transition hover:bg-violet/20"
-              >
-                <Shield className="h-3.5 w-3.5" /> Explore demo command center
-              </button>
+              {isSupabaseMode ? (
+                <>
+                  <p className="flex items-center gap-2 text-xs font-semibold text-aqua"><Shield className="h-3.5 w-3.5" /> Supabase demo account</p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
+                    Sign in with <span className="font-mono text-white/70">demo@tretmax.local</span> / <span className="font-mono text-white/70">DemoPass123!</span> to explore the seeded sample data. Admin access comes from the server, not this page.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="flex items-center gap-2 text-xs font-semibold text-aqua"><Check className="h-3.5 w-3.5" /> Demo authentication</p>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
+                    Any valid email and 6+ character password works. No data is sent anywhere — the session is stored locally in your browser.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void signInAsDemoAdmin()
+                        .then(() => navigate('/admin/overview'))
+                        .catch((caught: unknown) => {
+                          setError(caught instanceof Error ? caught.message : 'Could not open the demo command center.')
+                        })
+                    }}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-violet/30 bg-violet/10 px-3 py-2 text-[11px] font-semibold text-violet transition hover:bg-violet/20"
+                  >
+                    <Shield className="h-3.5 w-3.5" /> Explore demo command center
+                  </button>
+                </>
+              )}
             </div>
 
             <p className="mt-5 text-center text-[11px] leading-relaxed text-white/35">

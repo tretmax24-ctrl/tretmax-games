@@ -12,7 +12,7 @@ import {
   Users,
   Zap,
 } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { rankTier } from '@/lib/ranking'
@@ -23,10 +23,10 @@ import { LivePulse, PageTransition, Stagger, StaggerItem } from '@/components/mo
 
 export function DashboardPage() {
   const { playerId, handle } = useAuth()
-  const { data: player } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => mockRepository.getPlayer(playerId!) })
-  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => mockRepository.getTournaments() })
-  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: mockRepository.getTeams })
-  const { data: activity } = useQuery({ queryKey: queryKeys.activity, queryFn: mockRepository.getActivity })
+  const { data: player } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
+  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
+  const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
+  const { data: activity } = useQuery({ queryKey: queryKeys.activity, queryFn: repository.getActivity })
 
   if (!player) return <div className="mx-auto max-w-7xl px-4 py-16"><CardSkeleton /></div>
 

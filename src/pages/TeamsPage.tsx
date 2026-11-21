@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Crown, Plus, Users, X } from 'lucide-react'
-import { mockRepository } from '@/data/mockRepository'
+import { repository } from '@/data'
 import { gameById, games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { formatDate, formatNumber } from '@/lib/utils'
@@ -17,11 +17,11 @@ export function TeamsPage() {
   const [form, setForm] = useState({ name: '', tag: '', gameId: 'codm' as GameId, region: '' })
   const [error, setError] = useState('')
 
-  const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: mockRepository.getTeams })
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: mockRepository.getPlayers })
+  const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
 
   const create = useMutation({
-    mutationFn: () => mockRepository.createTeam({ ...form, captainId: playerId! }),
+    mutationFn: () => repository.createTeam({ ...form, captainId: playerId! }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.teams })
       queryClient.invalidateQueries({ queryKey: queryKeys.players })

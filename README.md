@@ -2,7 +2,7 @@
 
 A premium esports platform for players, teams and tournament organisers — starting in Uganda, built to scale internationally.
 
-This repository currently contains the **local-demo vertical slice**: a fully wired player-facing experience backed by a swappable repository layer, with a recommended path to Supabase in Phase 2.
+This repository contains the local-demo vertical slice. It runs entirely in the browser by default (**mock mode**) and can optionally use a real Supabase backend (**Supabase mode**) without changing any UI code. Both modes share the same `Repository` contract.
 
 ## What works today
 
@@ -15,13 +15,14 @@ This repository currently contains the **local-demo vertical slice**: a fully wi
 - Global/per-game leaderboards with transparent rank-point math and chart visuals
 - Teams listing and team creation
 - Notifications centre with read/unread state and realtime-style updates
-- Local-demo admin command center: operations overview, tournament creation/status control, participant check-ins, result review, dispute triage and an activity log
-- Persistent application state via `localStorage` (registrations, check-ins, profile edits, teams, notifications, admin decisions)
+- Admin command center: operations overview, tournament creation/status control, participant check-ins, result review, dispute triage and an audit log
+- **Opt-in Supabase backend**: real tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from real rows
+- Persistent application state via `localStorage` in mock mode (registrations, check-ins, profile edits, teams, notifications, admin decisions)
 - Locally vendored third-party motion assets in `public/motion` (see `public/motion/CREDITS.md`)
 
 ## Stack
 
-React 18 · TypeScript · Vite · Tailwind CSS · Framer Motion · TanStack Query · Zustand · Recharts · React Router · Lottie
+React 18 · TypeScript · Vite · Tailwind CSS · Framer Motion · TanStack Query · Zustand · Recharts · React Router · Lottie · Supabase (optional)
 
 ## Quick start
 
@@ -30,24 +31,42 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Use **any valid email** and a **password of 6+ characters** on the Sign in screen. To explore the admin demo, use **Explore demo command center** on that screen, or switch roles from the user menu after signing in.
+Open http://localhost:5173. In mock mode, use **any valid email** and a **password of 6+ characters** on the Sign in screen. To explore the admin demo, use **Explore demo command center** on that screen, or switch roles from the user menu after signing in.
 
 ```bash
 npm run build      # typecheck + production build
 npm run preview    # serve the production build
-npm test           # unit + component + axe-core accessibility tests
+npm test           # unit + component + integration + axe-core accessibility tests
 npm run e2e        # Playwright responsive + axe a11y + visual snapshots at 3 viewports
 npm run analyze    # build with an interactive bundle report in dist/stats.html
 ```
 
-Screens are route-level code-split; the Lottie player uses the light SVG build and is loaded on demand. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled (the jsdom suite cannot evaluate contrast), and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `npx playwright test e2e/visual.spec.ts --update-snapshots` — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version.
+Screens are route-level code-split; the Lottie player uses the light SVG build and is loaded on demand. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled (the jsdom suite cannot evaluate contrast), and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `npx playwright test e2e/visual.spec.ts --update-snapshots` — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs in mock mode.
+
+## Supabase mode
+
+Mock mode is the default. To use the seeded Supabase dev project, copy `.env.example` to `.env` and set:
+
+```dotenv
+VITE_DATA_SOURCE=supabase
+VITE_SUPABASE_URL=https://cnlspaphnxtrnzaroqnx.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key from the dev project>
+```
+
+Then sign in with the seeded demo account `demo@tretmax.local` / `DemoPass123!`. Its admin role lives in `public.user_roles` on the server; the local "Explore demo command center" bypass is hidden in this mode.
+
+If `VITE_DATA_SOURCE=supabase` is set but either Supabase value is missing, the app logs a warning and falls back to `mockRepository`. Only the **publishable** key is used in the browser. Never put a service-role key, payment secret or any privileged credential in a `VITE_` variable.
+
+See [docs/setup.md](docs/setup.md) for migrations, credentials and environment details.
 
 ## Important: demo boundaries
 
-- All data is **sample data**, clearly labelled in the UI. It is not real player data.
-- Authentication is local-only. There is no server trust and no real RBAC yet.
-- Wallet/payments are **not active**. No deposits, withdrawals or payouts occur.
-- The admin command center is a **local demo**: the role switch is UI-only, there is no real authorization, no server-side audit log, and no evidence storage. Supabase integration remains planned.
+- All displayed content is **sample data**, clearly labelled in the UI. It is not real player data.
+- **Mock mode:** authentication and all state are local to your browser. There is no server trust and no real RBAC.
+- **Supabase mode:** rows and permissions are real and enforced by Postgres/RLS, but the seeded content is still sample data. Roles come from `user_roles`, never from client state or `user_metadata`.
+- The Owner role is server-assigned only; no UI path grants it.
+- Wallet/payments are **not active**. No deposits, withdrawals or payouts occur, and no money tables exist.
+- Tournament entry fees and prize pools are descriptive configuration only — they are never charged.
 
 See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list.
 
@@ -57,3 +76,4 @@ See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list.
 - [Architecture](docs/architecture.md)
 - [Deployment](docs/deployment.md)
 - [Known unfinished work](docs/known-unfinished.md)
+- [Supabase integration design](docs/superpowers/specs/2026-11-21-supabase-integration-design.md)

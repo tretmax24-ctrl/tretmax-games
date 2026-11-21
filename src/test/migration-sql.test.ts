@@ -1,0 +1,55 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const migrationsDir = path.join(repoRoot, 'supabase/migrations')
+const migrationFiles = readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort()
+const readMigration = (file: string) => readFileSync(path.join(migrationsDir, file), 'utf8')
+const schema = readMigration('0001_schema.sql')
+
+const auditFunction = schema.slice(
+  schema.indexOf('create function private.write_audit'),
+  schema.indexOf('create trigger trg_audit_submissions'),
+)
+
+describe('Supabase migration chain', () => {
+  it('does not create the same index twice without IF NOT EXISTS', () => {
+    const unguardedIndexes = new Map<string, string>()
+    for (const file of migrationFiles) {
+      const sql = readMigration(file)
+      for (const match of sql.matchAll(/create\s+index\s+(?!if\s+not\s+exists\s+)([a-z0-9_]+)/gi)) {
+        const name = match[1].toLowerCase()
+        expect(unguardedIndexes.get(name), `${name} is created in ${file} and ${unguardedIndexes.get(name)}`).toBeUndefined()
+        unguardedIndexes.set(name, file)
+      }
+    }
+  })
+
+  it('grants admins tournament writes in a fresh install', () => {
+    expect(schema).toContain('grant insert, update on public.tournaments to authenticated;')
+    expect(schema).toContain('create policy "Admins create tournaments" on public.tournaments for insert to authenticated')
+    expect(schema).toContain('create policy "Admins update tournaments" on public.tournaments for update to authenticated')
+    expect(schema).toContain('with check ((select is_admin()));')
+  })
+
+  it('lets admins check in another registrant in a fresh install', () => {
+    expect(schema).toContain(
+      'with check (player_id = (select current_player_id()) or (select is_admin()));',
+    )
+  })
+
+  it('resolves the audit actor from players.handle, not profiles', () => {
+    expect(auditFunction).toContain('left join public.players pl on pl.id = p.player_id')
+    expect(auditFunction).toContain('coalesce(pl.handle, p.display_name, u.email, \'System\')')
+    expect(auditFunction).not.toContain('p.handle')
+  })
+
+  it('ships forward fixes for databases that already applied the earlier migrations', () => {
+    expect(migrationFiles).toContain('0005_admin_writes.sql')
+    expect(migrationFiles).toContain('0006_audit_actor.sql')
+    expect(readMigration('0005_admin_writes.sql')).toContain('drop policy if exists "Admins update tournaments"')
+    expect(readMigration('0006_audit_actor.sql')).toContain('create or replace function private.write_audit()')
+  })
+})
