@@ -24,7 +24,6 @@ import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
 import { Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorState, Progress } from '@/components/ui/primitives'
 import { LivePulse, PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
-import { LottieAsset } from '@/components/motion/LottieAsset'
 import { useAuth } from '@/store/useAuth'
 import type { BracketMatch, Match, TournamentStatus } from '@/types'
 import { MatchCard } from '@/components/matches/MatchCard'
@@ -398,7 +397,19 @@ export function TournamentDetailPage() {
                     message.type === 'success' ? 'border-volt/30 bg-volt/10 text-volt' : 'border-ember/30 bg-ember/10 text-ember',
                   )}>
                     {message.type === 'success' && (
-                      <LottieAsset src="/motion/confetti.json" label="Celebration" className="pointer-events-none absolute -right-4 -top-2 h-16 w-16" />
+                      <svg
+                        className="pointer-events-none absolute -right-3 -top-2 h-14 w-14 text-success"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        role="img"
+                        aria-label="Registration confirmed"
+                      >
+                        <path d="M5 12 10 17 20 6" />
+                      </svg>
                     )}
                     <span className="relative">{message.text}</span>
                   </div>

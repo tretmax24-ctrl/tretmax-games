@@ -1,14 +1,9 @@
 # Motion asset credits
 
-Third-party animation assets used by TRETMAX GAMES are listed here with their source and license.
-Assets are vendored locally (no hotlinking) so the demo works offline and remains reproducible.
+Motion in TRETMAX GAMES is code-authored unless listed below. Every effect is one-shot or triggered by an interaction, renders its final state under `prefers-reduced-motion`, and is served locally so it works offline.
 
 | File | Source | License | Notes |
 | --- | --- | --- | --- |
-| `animate.min.css` | [animate.css](https://animate.style/) via [cdnjs](https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css) | MIT | General-purpose CSS animation utility library. |
-| `trophy.json` | [LottieFiles animation lf20_touohxv0](https://assets2.lottiefiles.com/packages/lf20_touohxv0.json) | LottieFiles Free License — review upstream terms before commercial reuse | Trophy graphic rendered on the "Climb & collect" section. |
-| `confetti.json` | [LottieFiles animation lf20_u4yrau](https://assets1.lottiefiles.com/packages/lf20_u4yrau.json) | LottieFiles Free License — review upstream terms before commercial reuse | Celebration burst shown after successful tournament registration. |
+| `check-draw.svg` | [Motive Originals, "Check draw"](https://freeicon.dev/icons/check-draw/) | [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Adapted to a one-shot 260 ms stroke draw with an inline reduced-motion rule. No attribution required; notice retained for provenance. |
 
-All other motion in the app (aurora mesh drift, holographic card highlights, shimmer skeletons,
-conic live rings, page transitions and microinteractions) is authored in code via Framer Motion
-and custom CSS in `src/index.css` — no third-party licensing applies to those.
+All other motion (route transitions, number updates, progress tracks, bracket connectors and status signals) is authored in `src/components/motion` and `src/index.css`. There are no external animation runtimes or hotlinked assets.
