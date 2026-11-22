@@ -179,7 +179,7 @@ git commit -m "feat: show official art across game surfaces"
 - Consumes: `GameArtStrip` from Task 3; repository/query data from `@/data`; Crystal Broadcast tokens from Task 1.
 - Produces: `ArenaLights()`, `CrystalScan()`, and `CrystalLiveCard({ tournament, game })` from `Motion.tsx`; `Ticker` and `HoloCard` expose `data-motion="on|off"`.
 
-- [ ] **Step 1: Write the failing motion tests**
+- [x] **Step 1: Write the failing motion tests**
 
 Create `src/test/crystalMotion.test.tsx`:
   - `ArenaLights` renders exactly three spans with `data-crystal-orb` and `aria-hidden="true"`; each has a distinct `data-crystal-orb` value (`ice`, `violet`, `champagne`).
@@ -193,21 +193,21 @@ Append to `e2e/design.spec.ts`:
   - `[data-motion="on"]` exists on the ticker; with `page.emulateMedia({ reducedMotion: 'reduce' })`, `[data-motion="off"]` exists and orb animationName is `none`.
   - The hero live card contains the title of the first featured fixture tournament (`Volt Kraken Clash`) and not the old hardcoded standings labels.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/crystalMotion.test.tsx` and `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`. Expected: FAIL because the new exports/components do not exist and the hero still uses hardcoded copy.
 
-- [ ] **Step 3: Implement motion components and rebuild the hero**
+- [x] **Step 3: Implement motion components and rebuild the hero**
 
 In `Motion.tsx`, add a small `useMotionPreference()` hook that reads `window.matchMedia('(prefers-reduced-motion: reduce)')` and subscribes to changes. Add `ArenaLights` and `CrystalScan` decorative exports. Update `Ticker` to use framer-motion `x` transform only when motion is on; when off, render a static wrapped list. Update `HoloCard` to skip springs/hover lift when motion is off. Add `data-motion` attributes.
 
 In `LandingPage.tsx`, query all tournaments via `queryKeys.tournaments({})`, derive `featured`, `live`, and active counts from real repository data, and replace the circular hero visual with `ArenaLights`, `CrystalScan`, a glass `CrystalLiveCard` driven by `featured[0] ?? live[0]`, and `GameArtStrip`. Replace invented stat values with derived values: games count, active tournament count, summed game player count, live event count. Keep ticker, CTA links, all existing sections, and loading/empty states. Use champagne/ice/gradient-text styling and keep `Reveal` staggering.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run `npm test -- src/test/crystalMotion.test.tsx`, `npm test`, `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`, `npm run typecheck`, and `npm run build`. Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/test/crystalMotion.test.tsx src/components/motion/Motion.tsx src/pages/LandingPage.tsx e2e/design.spec.ts
