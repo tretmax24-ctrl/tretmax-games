@@ -276,19 +276,19 @@ git commit -m "feat: polish shell and shareable filters"
 - Consumes: all prior tasks.
 - Produces: refreshed platform-specific baselines and a verification record in the commit message/report.
 
-- [ ] **Step 1: Regenerate baselines**
+- [x] **Step 1: Regenerate baselines**
 
 Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts --update-snapshots`. Expected: 15 screenshots updated for `*-win32.png`.
 
-- [ ] **Step 2: Verify the regenerated baselines**
+- [x] **Step 2: Verify the regenerated baselines**
 
 Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts`. Expected: all baseline tests pass with zero pixel diffs.
 
-- [ ] **Step 3: Run full verification**
+- [x] **Step 3: Run full verification**
 
 Run in order: `npm test`, `npm run typecheck`, `npm run build`, `VITE_DATA_SOURCE=mock npx playwright test`, `npm audit --omit=dev`. Expected: 52+ tests pass, typecheck/build clean, full Playwright green with no new high/critical vulnerabilities. Smoke-check `/`, `/games`, `/games/codm`, `/tournaments`, `/tournaments/t_kraken`, and `/admin/overview` in browser; confirm official art, moving lights, correct focus rings, no Supabase changes.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add e2e/visual.spec.ts-snapshots
