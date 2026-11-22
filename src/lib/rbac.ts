@@ -197,14 +197,14 @@ export function roleCategories(context: AccessContext): RoleCategory[] {
   if (context.accountRole === 'owner' || context.accountRole === 'admin') return ['owner']
 
   const categories: RoleCategory[] = []
-  if (context.playerId && (context.accountRole === 'player' || context.accountRole === 'staff')) {
-    categories.push('player')
-  }
   for (const assignment of context.staffAssignments) {
     if (!categories.includes(assignment.role)) categories.push(assignment.role)
   }
   if (context.teamMemberships.some((membership) => membership.role === 'captain')) {
     categories.push('team_captain')
+  }
+  if (context.playerId && (context.accountRole === 'player' || context.accountRole === 'staff')) {
+    categories.push('player')
   }
   return categories.length ? categories : ['visitor']
 }

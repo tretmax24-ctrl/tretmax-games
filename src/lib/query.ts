@@ -29,4 +29,5 @@ export const queryKeys = {
   matches: (tournamentId?: string) => ['matches', tournamentId ?? 'all'] as const,
   match: (id: string) => ['match', id] as const,
   staffAssignments: ['admin', 'staff-assignments'] as const,
+  teamMemberships: ['team', 'memberships'] as const,
 }

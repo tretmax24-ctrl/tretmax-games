@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase'
+import type { StaffRole } from '@/lib/rbac'
 
 export type AuthRole = 'player' | 'admin' | 'owner'
 
@@ -12,6 +13,8 @@ export interface AuthProfile {
   email: string | null
   role: AuthRole
   handle: string | null
+  /** Reserved for server-provided staff hints; assignments remain authoritative. */
+  staffRole: StaffRole | null
 }
 
 export interface SignUpResult {
@@ -80,6 +83,7 @@ export async function loadAuthProfile(client: AuthClient, user: AuthUser): Promi
     email: user.email ?? profile?.email ?? null,
     role: toRole(roleResult.data?.role),
     handle: profile?.display_name ?? null,
+    staffRole: null,
   }
 }
 
@@ -118,6 +122,7 @@ export async function signUpWithPassword(
       email: userEmail(result.data.user, email),
       role: 'player',
       handle: handle ?? email.split('@')[0],
+      staffRole: null,
     },
     needsConfirmation: true,
   }

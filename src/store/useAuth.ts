@@ -10,14 +10,20 @@ import {
   type AuthProfile,
   type AuthRole,
 } from '@/lib/authAdapter'
+import type { RoleCategory } from '@/lib/rbac'
 
 const DEMO_KEY = 'tretmax:auth:v1'
+const ROLE_CATEGORIES: RoleCategory[] = [
+  'owner', 'tournament_manager', 'match_referee', 'finance_officer', 'team_captain', 'player', 'visitor',
+]
 
 interface PersistedAuth {
   playerId: string | null
   email: string | null
   role: AuthRole
   handle: string | null
+  /** Mock-only role preview. Never affects server authorization. */
+  demoRole: RoleCategory
 }
 
 const emptyAuth: PersistedAuth = {
@@ -25,6 +31,7 @@ const emptyAuth: PersistedAuth = {
   email: null,
   role: 'player',
   handle: null,
+  demoRole: 'visitor',
 }
 
 const readDemoAuth = (): PersistedAuth => {
@@ -37,11 +44,16 @@ const readDemoAuth = (): PersistedAuth => {
     // `{ state, version }`. Accept both shapes so upgrading does not sign users
     // out of the default mock mode.
     const data = parsed.state && typeof parsed.state === 'object' ? parsed.state : parsed
+    const role = data.role === 'admin' || data.role === 'owner' ? data.role : 'player'
+    const demoRole = ROLE_CATEGORIES.includes(data.demoRole as RoleCategory)
+      ? data.demoRole as RoleCategory
+      : role === 'player' ? 'player' : 'owner'
     return {
       playerId: data.playerId ?? null,
       email: data.email ?? null,
-      role: data.role === 'admin' ? 'admin' : 'player',
+      role,
       handle: data.handle ?? null,
+      demoRole: data.playerId ? demoRole : 'visitor',
     }
   } catch {
     return { ...emptyAuth }
@@ -62,6 +74,7 @@ const toPersisted = (state: PersistedAuth): PersistedAuth => ({
   email: state.email,
   role: state.role,
   handle: state.handle,
+  demoRole: state.demoRole,
 })
 
 interface AuthState extends PersistedAuth {
@@ -73,6 +86,8 @@ interface AuthState extends PersistedAuth {
   /** Mock mode only: flips the cosmetic role flag for the admin preview. */
   signInAsDemoAdmin: () => Promise<void>
   switchRole: (role: AuthRole) => void
+  /** Mock only: preview any role category without changing server authority. */
+  setDemoRole: (role: RoleCategory) => void
   signOut: () => Promise<void>
   updateHandle: (handle: string) => void
 }
@@ -128,6 +143,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       email,
       role: 'player',
       handle: email.split('@')[0],
+      demoRole: 'player',
     }
     set(next)
     saveDemoAuth(next)
@@ -145,6 +161,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       email,
       role: 'player',
       handle: handle ?? email.split('@')[0],
+      demoRole: 'player',
     }
     set(next)
     saveDemoAuth(next)
@@ -162,6 +179,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       email: 'admin@tretmax.demo',
       role: 'admin',
       handle: 'DemoAdmin',
+      demoRole: 'owner',
     }
     set(next)
     saveDemoAuth(next)
@@ -172,6 +190,15 @@ export const useAuth = create<AuthState>()((set, get) => ({
     const next = toPersisted({ ...get(), role })
     set({ role })
     saveDemoAuth(next)
+  },
+
+  setDemoRole: (role) => {
+    if (isSupabaseMode) {
+      console.warn('[tretmax] Role preview is disabled in Supabase mode.')
+      return
+    }
+    set({ demoRole: role })
+    saveDemoAuth(toPersisted(get()))
   },
 
   signOut: async () => {

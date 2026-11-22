@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom'
 import { AlertTriangle, RefreshCw, ShieldAlert } from 'lucide-react'
 import { isSupabaseMode } from '@/data'
+import { useAccess } from '@/lib/access'
+import { hasPermission } from '@/lib/rbac'
 import { useAuth } from '@/store/useAuth'
 import { Button, EmptyState } from '@/components/ui/primitives'
 
@@ -10,9 +12,10 @@ import { Button, EmptyState } from '@/components/ui/primitives'
  * via RLS, so there is deliberately no client-side bypass.
  */
 export function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { playerId, role, loading, initialized, initialize, signInAsDemoAdmin } = useAuth()
+  const { playerId, loading, initialized, initialize, signInAsDemoAdmin } = useAuth()
+  const access = useAccess()
   const location = useLocation()
-  const canAdmin = role === 'admin' || role === 'owner'
+  const canAdmin = hasPermission(access, 'admin.view')
 
   if (isSupabaseMode && loading) {
     return (

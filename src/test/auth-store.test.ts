@@ -46,6 +46,17 @@ describe('auth store role enforcement', () => {
     expect(useAuth.getState().role).toBe('admin')
   })
 
+  it('previews any role category in mock mode and persists it', async () => {
+    const { useAuth } = await import('@/store/useAuth')
+
+    useAuth.getState().setDemoRole('finance_officer')
+
+    expect(useAuth.getState().demoRole).toBe('finance_officer')
+    expect(JSON.parse(localStorage.getItem('tretmax:auth:v1') ?? '{}')).toMatchObject({
+      demoRole: 'finance_officer',
+    })
+  })
+
   it('reads sessions persisted by the previous zustand store shape', async () => {
     localStorage.setItem('tretmax:auth:v1', JSON.stringify({
       state: {
@@ -64,6 +75,7 @@ describe('auth store role enforcement', () => {
       email: 'admin@tretmax.demo',
       role: 'admin',
       handle: 'DemoAdmin',
+      demoRole: 'owner',
     })
   })
 
@@ -106,8 +118,10 @@ describe('auth store role enforcement', () => {
 
     useAuth.getState().switchRole('admin')
     await useAuth.getState().signInAsDemoAdmin()
+    useAuth.getState().setDemoRole('owner')
 
     expect(useAuth.getState().role).toBe('player')
+    expect(useAuth.getState().demoRole).toBe('visitor')
     expect(useAuth.getState().playerId).toBe('p_you')
   })
 })

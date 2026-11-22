@@ -61,6 +61,7 @@ describe('Supabase auth adapter', () => {
       email: 'player@tretmax.local',
       role: 'owner',
       handle: 'TheCueMaster',
+      staffRole: null,
     })
   })
 
