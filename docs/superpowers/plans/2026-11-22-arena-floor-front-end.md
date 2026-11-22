@@ -231,7 +231,7 @@ git commit -m "feat: build Crystal Broadcast hero and motion"
 - Consumes: `CompetitionScope`, `TournamentFilters`, `TournamentStatus`, `DetailTab` types from `@/types` / local detail type.
 - Produces: `parseGamesScope(value: string | null): CompetitionScope | 'all'`, `gamesScopeToParam(scope: CompetitionScope | 'all'): string | null`, `parseTournamentFilters(params: URLSearchParams): TournamentFilters & { tab: string | null }`, `tournamentFiltersToParams(filters): URLSearchParams`.
 
-- [ ] **Step 1: Write the failing filter tests**
+- [x] **Step 1: Write the failing filter tests**
 
 Create `src/test/filters.test.ts` and assert:
   - `parseGamesScope(null)` and `parseGamesScope('team')` return expected values; unknown values return `'all'`.
@@ -245,19 +245,19 @@ Append to `e2e/design.spec.ts`:
   - On `/tournaments`, typing into the labelled search field and selecting a game updates `?search=...` and `?game=...`; the result count and filtered cards update.
   - Filter buttons expose `aria-pressed`; the search input has an accessible name; tabs have `role="tablist"`/`role="tab"` and `aria-selected`.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/filters.test.ts` and `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`. Expected: FAIL on missing helpers and URL/a11y assertions.
 
-- [ ] **Step 3: Implement filters, shell and a11y polish**
+- [x] **Step 3: Implement filters, shell and a11y polish**
 
 Create `src/lib/filters.ts` with the four exported helpers. Update `GamesPage` and `TournamentsPage` to use `useSearchParams` plus helpers instead of isolated `useState` for filter values; detail tabs use `?tab=`. Add `aria-pressed` to filter buttons, `label htmlFor`/`id` or `aria-label` to search, `role="tablist"`/`role="tab"`/`aria-selected`/`aria-controls` and a labelled `role="tabpanel"` in tournament detail. Add `EmptyState` when a filtered game list is empty. Add `aria-hidden="true"` to purely decorative icons in cards, buttons and shell where the adjacent text already names the control. In `primitives.tsx`, add `numeric` to numeric displays and explicit focus-visible styling; remove any remaining `transition-all`. In `AppShell.tsx`, keep absolute `/admin/overview` links, retain `overflow: clip` from CSS, add champagne hairlines and safe-area padding, and ensure the skip link remains keyboard reachable. Preserve all behavior and data seams.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run `npm test -- src/test/filters.test.ts`, `npm test`, `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`, `npm run typecheck`, and `npm run build`. Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/filters.ts src/test/filters.test.ts src/components/layout/AppShell.tsx src/components/ui/primitives.tsx src/pages/GamesPage.tsx src/pages/TournamentsPage.tsx e2e/design.spec.ts
