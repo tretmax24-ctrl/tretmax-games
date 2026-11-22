@@ -97,7 +97,7 @@ export function KpiStrip({ kpis, loading }: { kpis: AdminKpi[]; loading: boolean
     return (
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="glass px-4 py-4"><PanelSkeleton rows={2} /></div>
+          <div key={index} className="surface px-4 py-4"><PanelSkeleton rows={2} /></div>
         ))}
       </div>
     )
