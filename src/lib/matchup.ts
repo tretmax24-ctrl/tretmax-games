@@ -146,7 +146,7 @@ export function canTransition(match: Match, action: MatchAction): boolean {
     case 'check-in': {
       const a = match.a?.id === action.participantId && !match.checkedInA
       const b = match.b?.id === action.participantId && !match.checkedInB
-      return match.status === 'scheduled' && (a || b)
+      return ['scheduled', 'check-in'].includes(match.status) && (a || b)
     }
     case 'start':
       return (

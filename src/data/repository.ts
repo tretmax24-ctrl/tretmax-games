@@ -9,9 +9,14 @@ import type {
   DisputeStatus,
   Game,
   LeaderboardEntry,
+  Match,
+  MatchStatus,
   Player,
   ResultSubmission,
+  StaffAssignment,
+  SubmitMatchResultInput,
   Team,
+  TeamMembership,
   Tournament,
   TournamentFilters,
   TournamentStatus,
@@ -56,4 +61,24 @@ export interface Repository {
   createTournamentAsAdmin(input: CreateTournamentInput): Promise<Tournament>
   updateTournamentStatus(id: string, status: TournamentStatus): Promise<Tournament>
   adminCheckIn(tournamentId: string, playerId: string): Promise<Tournament>
+
+  /* Matchups and contextual roles. Authorization is re-checked by Postgres
+     RLS/policies in Supabase mode; mock mode simulates the same rules. */
+  getMatches(tournamentId?: string): Promise<Match[]>
+  getMatch(id: string): Promise<Match | undefined>
+  generateMatches(tournamentId: string): Promise<Match[]>
+  checkInMatch(matchId: string, participantId: string): Promise<Match>
+  startMatch(matchId: string): Promise<Match>
+  submitMatchResult(matchId: string, input: SubmitMatchResultInput): Promise<Match>
+  reviewMatchResult(
+    matchId: string,
+    decision: 'approved' | 'rejected',
+    note: string,
+    reviewerId: string,
+  ): Promise<Match>
+  assignReferee(matchId: string, refereeId: string): Promise<Match>
+  setMatchStatus(matchId: string, status: MatchStatus): Promise<Match>
+  getStaffAssignments(): Promise<StaffAssignment[]>
+  setStaffAssignment(input: Omit<StaffAssignment, 'createdAt'>): Promise<StaffAssignment>
+  getTeamMemberships(): Promise<TeamMembership[]>
 }

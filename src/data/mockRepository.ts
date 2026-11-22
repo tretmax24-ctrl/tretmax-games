@@ -12,15 +12,23 @@ import {
   resultSubmissions as seedSubmissions,
 } from './fixtures/admin'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
+import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
 import { sleep, uid } from '@/lib/utils'
 import type {
   AdminMetrics,
   AppNotification,
   AuditEntry,
+  BracketMatch,
   Dispute,
+  Match,
+  MatchParticipant,
+  MatchStatus,
   Player,
   ResultSubmission,
+  StaffAssignment,
+  SubmitMatchResultInput,
   Team,
+  TeamMembership,
   Tournament,
   TournamentStatus,
 } from '@/types'
@@ -39,7 +47,19 @@ interface PersistedState {
   submissions: ResultSubmission[]
   disputes: Dispute[]
   audit: AuditEntry[]
+  matches: Match[]
+  staffAssignments: StaffAssignment[]
+  teamMemberships: TeamMembership[]
+  bracketPatches: Record<string, BracketMatch[]>
 }
+
+const seedMemberships = (): TeamMembership[] => seedTeams.flatMap((team) =>
+  team.memberIds.map((playerId) => ({
+    teamId: team.id,
+    playerId,
+    role: playerId === team.captainId ? 'captain' as const : 'member' as const,
+  })),
+)
 
 const defaultState = (): PersistedState => ({
   registrations: {},
@@ -52,6 +72,10 @@ const defaultState = (): PersistedState => ({
   submissions: seedSubmissions.map((item) => ({ ...item })),
   disputes: seedDisputes.map((item) => ({ ...item })),
   audit: seedAudit.map((item) => ({ ...item })),
+  matches: [],
+  staffAssignments: [],
+  teamMemberships: seedMemberships(),
+  bracketPatches: {},
 })
 
 function loadState(): PersistedState {
@@ -88,6 +112,7 @@ function hydrateTournaments(state: PersistedState): Tournament[] {
         checkedInPlayerIds: state.checkIns[tournament.id] ?? tournament.checkedInPlayerIds,
         currentParticipants: tournament.currentParticipants + (registeredCount - tournament.registeredPlayerIds.length),
         status: state.tournamentStatusPatches[tournament.id] ?? tournament.status,
+        bracket: state.bracketPatches[tournament.id] ?? tournament.bracket,
       }
     },
   )
@@ -116,6 +141,24 @@ function pushAudit(
     at: new Date().toISOString(),
     actor: 'Demo Admin',
   })
+}
+
+function requireMatch(state: PersistedState, id: string): Match {
+  const match = state.matches.find((item) => item.id === id)
+  if (!match) throw new Error('Match not found')
+  return match
+}
+
+/** Generated brackets are the source of truth once a matchup exists. */
+function syncBrackets(state: PersistedState) {
+  const tournamentIds = [...new Set(state.matches.map((match) => match.tournamentId))]
+  const patches: Record<string, BracketMatch[]> = {}
+  for (const tournamentId of tournamentIds) {
+    patches[tournamentId] = state.matches
+      .filter((match) => match.tournamentId === tournamentId)
+      .map(toBracketMatch)
+  }
+  state.bracketPatches = patches
 }
 
 export const mockRepository: Repository = {
@@ -235,6 +278,14 @@ export const mockRepository: Repository = {
       gradient: 'linear-gradient(135deg, #C6FF4A, #8B5CF6)',
     }
     state.teams.unshift(team)
+    state.teamMemberships = [
+      ...state.teamMemberships.filter((membership) => membership.teamId !== team.id),
+      ...team.memberIds.map((playerId) => ({
+        teamId: team.id,
+        playerId,
+        role: playerId === team.captainId ? 'captain' as const : 'member' as const,
+      })),
+    ]
     state.playerPatches[input.captainId] = {
       ...(state.playerPatches[input.captainId] ?? {}),
       teamIds: [...(hydratePlayers(state).find((p) => p.id === input.captainId)?.teamIds ?? []), team.id],
@@ -452,6 +503,231 @@ export const mockRepository: Repository = {
     })
     saveState(state)
     return hydrateTournaments(state).find((item) => item.id === tournamentId)!
+  },
+
+  /* ---------------- Matchups and contextual roles ---------------- */
+
+  async getMatches(tournamentId) {
+    await sleep(LATENCY / 2)
+    const matches = clone(loadState().matches)
+    return tournamentId ? matches.filter((match) => match.tournamentId === tournamentId) : matches
+  },
+
+  async getMatch(id) {
+    await sleep(LATENCY / 3)
+    const match = loadState().matches.find((item) => item.id === id)
+    return match ? clone(match) : undefined
+  },
+
+  async generateMatches(tournamentId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    if (tournament.format !== 'single-elimination') {
+      throw new Error('Only single-elimination brackets can be generated')
+    }
+
+    const players = hydratePlayers(state)
+    const registered = state.registrations[tournamentId] ?? tournament.registeredPlayerIds
+    const participants: MatchParticipant[] = registered.map((playerId, index) => {
+      const player = players.find((item) => item.id === playerId)
+      const team = state.teams.find((item) => item.captainId === playerId)
+      const label = tournament.scope === 'team' ? (team?.name ?? player?.handle ?? playerId) : (player?.handle ?? playerId)
+      return { id: playerId, label, seed: index + 1, isTeam: tournament.scope === 'team' }
+    })
+    const matches = advanceWinners(generateSingleElimination({
+      tournamentId,
+      tournamentTitle: tournament.title,
+      gameId: tournament.gameId,
+      participants,
+      scheduledAt: tournament.startDate,
+      matchType: tournament.scope === 'team' ? 'team' : 'solo',
+    }))
+
+    state.matches = [...state.matches.filter((match) => match.tournamentId !== tournamentId), ...matches]
+    syncBrackets(state)
+    pushAudit(state, {
+      action: 'Bracket generated',
+      target: tournament.title,
+      detail: `${participants.length} participants · ${matches.length} matches · single elimination`,
+      tone: 'aqua',
+    })
+    saveState(state)
+    return clone(matches)
+  },
+
+  async checkInMatch(matchId, participantId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    if (!canTransition(match, { type: 'check-in', participantId })) {
+      throw new Error('Check-in is not available for this participant or match status')
+    }
+    if (match.a?.id === participantId) match.checkedInA = true
+    else match.checkedInB = true
+    match.status = 'check-in'
+    match.updatedAt = new Date().toISOString()
+    pushAudit(state, {
+      action: 'Match check-in',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} vs ${match.b?.label ?? 'TBD'} · ${participantId}`,
+      tone: 'aqua',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async startMatch(matchId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    if (!canTransition(match, { type: 'start' })) {
+      throw new Error('Both participants must complete check-in before a match can start')
+    }
+    match.status = 'in-progress'
+    match.updatedAt = new Date().toISOString()
+    pushAudit(state, {
+      action: 'Match started',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} vs ${match.b?.label ?? 'TBD'}`,
+      tone: 'ember',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async submitMatchResult(matchId, input: SubmitMatchResultInput) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    if (!canTransition(match, { type: 'submit-result' })) {
+      throw new Error('Results can only be submitted while a match is in progress')
+    }
+    if (!input.evidence.trim()) throw new Error('Result evidence is required')
+    if (!Number.isInteger(input.scoreA) || !Number.isInteger(input.scoreB) || input.scoreA < 0 || input.scoreB < 0) {
+      throw new Error('Scores must be non-negative whole numbers')
+    }
+    match.scoreA = input.scoreA
+    match.scoreB = input.scoreB
+    match.resultEvidence = input.evidence.trim()
+    match.submittedBy = input.submittedBy
+    match.status = 'result-submitted'
+    match.updatedAt = new Date().toISOString()
+    pushAudit(state, {
+      action: 'Result submitted',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} ${input.scoreA}–${input.scoreB} ${match.b?.label ?? 'TBD'} · awaiting referee`,
+      tone: 'violet',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async reviewMatchResult(matchId, decision, note, reviewerId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    if (!canTransition(match, { type: 'review' })) {
+      throw new Error('Only submitted results can be reviewed')
+    }
+    if (!note.trim()) throw new Error('Add a review note before deciding')
+    if (decision === 'approved' && match.scoreA === match.scoreB) {
+      throw new Error('A tied result cannot be approved; escalate it instead')
+    }
+
+    match.refereeId = reviewerId
+    match.resultNote = note.trim()
+    match.updatedAt = new Date().toISOString()
+    if (decision === 'rejected') {
+      match.status = 'disputed'
+      delete match.winnerId
+    } else {
+      match.status = 'completed'
+      match.winnerId = (match.scoreA ?? 0) > (match.scoreB ?? 0) ? match.a?.id : match.b?.id
+      match.verifiedAt = new Date().toISOString()
+      state.matches = advanceWinners(state.matches)
+      syncBrackets(state)
+    }
+    pushAudit(state, {
+      action: decision === 'approved' ? 'Match result verified' : 'Match result rejected',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} vs ${match.b?.label ?? 'TBD'} · ${note.trim()}`,
+      tone: decision === 'approved' ? 'volt' : 'ember',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async assignReferee(matchId, refereeId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    if (!refereeId.trim()) throw new Error('Select a referee before assigning')
+    match.refereeId = refereeId
+    match.updatedAt = new Date().toISOString()
+    pushAudit(state, {
+      action: 'Referee assigned',
+      target: match.tournamentTitle,
+      detail: `Match ${match.id} assigned to ${refereeId}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async setMatchStatus(matchId, status: MatchStatus) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    match.status = status
+    match.updatedAt = new Date().toISOString()
+    if (status === 'forfeited' || status === 'cancelled') delete match.winnerId
+    syncBrackets(state)
+    pushAudit(state, {
+      action: 'Match status changed',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} vs ${match.b?.label ?? 'TBD'} → ${status}`,
+      tone: status === 'cancelled' || status === 'forfeited' ? 'ember' : 'neutral',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async getStaffAssignments() {
+    await sleep(LATENCY / 2)
+    return clone(loadState().staffAssignments)
+  },
+
+  async setStaffAssignment(input) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const assignment: StaffAssignment = {
+      ...input,
+      tournamentId: input.tournamentId?.trim() || undefined,
+      createdAt: new Date().toISOString(),
+    }
+    state.staffAssignments = [
+      ...state.staffAssignments.filter((item) =>
+        item.userId !== assignment.userId ||
+        item.role !== assignment.role ||
+        item.tournamentId !== assignment.tournamentId,
+      ),
+      assignment,
+    ]
+    pushAudit(state, {
+      action: 'Staff role assigned',
+      target: assignment.userId,
+      detail: `${assignment.role}${assignment.tournamentId ? ` · ${assignment.tournamentId}` : ' · global'}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    return clone(assignment)
+  },
+
+  async getTeamMemberships() {
+    await sleep(LATENCY / 2)
+    return clone(loadState().teamMemberships)
   },
 }
 

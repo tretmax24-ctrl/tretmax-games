@@ -1,5 +1,6 @@
 import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
+import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
 import { uid } from '@/lib/utils'
 import type {
   ActivityItem,
@@ -14,11 +15,17 @@ import type {
   DisputeStatus,
   Game,
   LeaderboardEntry,
+  Match,
+  MatchParticipant,
+  MatchStatus,
   Player,
   PlayerStats,
   ResultSubmission,
+  StaffAssignment,
   Standing,
+  SubmitMatchResultInput,
   Team,
+  TeamMembership,
   Tournament,
   TournamentFilters,
   TournamentStatus,
@@ -173,6 +180,88 @@ export const mapBracketMatch = (row: Row): BracketMatch => ({
   },
   status: row.status,
   scheduledAt: row.scheduled_at,
+})
+
+export const mapMatch = (row: Row): Match => ({
+  id: row.id,
+  tournamentId: row.tournament_id,
+  tournamentTitle: row.tournament_title ?? row.tournament_id,
+  gameId: row.game_id,
+  round: number(row.round),
+  position: number(row.position),
+  a: row.a_id ? { id: row.a_id, label: row.a_label, seed: number(row.a_seed), isTeam: Boolean(row.a_is_team) } : null,
+  b: row.b_id ? { id: row.b_id, label: row.b_label, seed: number(row.b_seed), isTeam: Boolean(row.b_is_team) } : null,
+  matchType: row.match_type === 'team' ? 'team' : 'solo',
+  scheduledAt: row.scheduled_at,
+  status: row.status,
+  ...(row.score_a == null ? {} : { scoreA: number(row.score_a), scoreB: number(row.score_b) }),
+  ...(row.winner_id ? { winnerId: row.winner_id } : {}),
+  ...(row.referee_id ? { refereeId: row.referee_id } : {}),
+  ...(row.result_evidence ? { resultEvidence: row.result_evidence } : {}),
+  ...(row.result_note ? { resultNote: row.result_note } : {}),
+  ...(row.verified_at ? { verifiedAt: row.verified_at } : {}),
+  ...(row.checked_in_a ? { checkedInA: true } : {}),
+  ...(row.checked_in_b ? { checkedInB: true } : {}),
+  ...(row.submitted_by ? { submittedBy: row.submitted_by } : {}),
+  ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
+})
+
+const matchRow = (match: Match): Row => ({
+  id: match.id,
+  tournament_id: match.tournamentId,
+  tournament_title: match.tournamentTitle,
+  game_id: match.gameId,
+  round: match.round,
+  position: match.position,
+  a_id: match.a?.id ?? null,
+  a_label: match.a?.label ?? 'TBD',
+  a_seed: match.a?.seed ?? null,
+  a_is_team: Boolean(match.a?.isTeam),
+  b_id: match.b?.id ?? null,
+  b_label: match.b?.label ?? 'TBD',
+  b_seed: match.b?.seed ?? null,
+  b_is_team: Boolean(match.b?.isTeam),
+  match_type: match.matchType,
+  scheduled_at: match.scheduledAt,
+  status: match.status,
+  score_a: match.scoreA ?? null,
+  score_b: match.scoreB ?? null,
+  winner_id: match.winnerId ?? null,
+  referee_id: match.refereeId ?? null,
+  result_evidence: match.resultEvidence ?? null,
+  result_note: match.resultNote ?? null,
+  verified_at: match.verifiedAt ?? null,
+  checked_in_a: Boolean(match.checkedInA),
+  checked_in_b: Boolean(match.checkedInB),
+  submitted_by: match.submittedBy ?? null,
+  updated_at: match.updatedAt ?? new Date().toISOString(),
+})
+
+const bracketRow = (match: Match): Row => {
+  const bracket = toBracketMatch(match)
+  return {
+    id: match.id,
+    tournament_id: match.tournamentId,
+    round: match.round,
+    position: match.position,
+    a_id: bracket.a.id === 'tbd' ? null : bracket.a.id,
+    a_label: bracket.a.label,
+    a_seed: bracket.a.seed,
+    a_score: bracket.a.score ?? null,
+    b_id: bracket.b.id === 'tbd' ? null : bracket.b.id,
+    b_label: bracket.b.label,
+    b_seed: bracket.b.seed,
+    b_score: bracket.b.score ?? null,
+    status: bracket.status,
+    scheduled_at: match.scheduledAt,
+  }
+}
+
+export const mapStaffAssignment = (row: Row): StaffAssignment => ({
+  userId: row.user_id,
+  role: row.role,
+  ...(row.tournament_id ? { tournamentId: row.tournament_id } : {}),
+  createdAt: row.created_at,
 })
 
 export const mapStanding = (row: Row): Standing => ({
@@ -346,6 +435,23 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
   const loadTournamentTitles = async (): Promise<Map<string, Row>> => {
     const rows = await loadTournamentRows()
     return new Map(rows.map((row) => [row.id as string, row]))
+  }
+
+  const loadMatches = async (tournamentId?: string): Promise<Match[]> => {
+    let query = client.from('matches').select('*')
+    if (tournamentId) query = query.eq('tournament_id', tournamentId)
+    return requireRows(await query).map(mapMatch)
+  }
+
+  const writeMatch = async (match: Match) => {
+    requireMutation(await client.from('matches').update(matchRow(match)).eq('id', match.id))
+    return match
+  }
+
+  const syncBrackets = async (matches: Match[]) => {
+    if (!matches.length) return
+    requireMutation(await client.from('bracket_matches').delete().eq('tournament_id', matches[0].tournamentId))
+    requireMutation(await client.from('bracket_matches').insert(matches.map(bracketRow)))
   }
 
   const mapSubmission = (row: Row, tournaments: Map<string, Row>): ResultSubmission => {
@@ -704,6 +810,178 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
           .insert({ tournament_id: tournamentId, player_id: playerId }),
       )
       return hydratedTournament(tournamentId)
+    },
+
+    /* Matchups and contextual roles. Row-level policies in 0007 are the real
+       authorization boundary; these guards keep client mistakes readable. */
+
+    async getMatches(tournamentId) {
+      return loadMatches(tournamentId)
+    },
+
+    async getMatch(id) {
+      const row = requireOne(await client.from('matches').select('*').eq('id', id).maybeSingle())
+      return row ? mapMatch(row) : undefined
+    },
+
+    async generateMatches(tournamentId) {
+      const [tournament, playerRows, teamRows] = await Promise.all([
+        hydratedTournament(tournamentId),
+        client.from('players').select('*'),
+        client.from('teams').select('*'),
+      ])
+      if (tournament.format !== 'single-elimination') {
+        throw new Error('Only single-elimination brackets can be generated')
+      }
+      const players = requireRows(playerRows)
+      const teams = requireRows(teamRows)
+      const participants: MatchParticipant[] = tournament.registeredPlayerIds.map((playerId, index) => {
+        const player = players.find((item) => item.id === playerId)
+        const team = teams.find((item) => item.captain_id === playerId)
+        return {
+          id: playerId,
+          label: tournament.scope === 'team' ? (team?.name ?? player?.handle ?? playerId) : (player?.handle ?? playerId),
+          seed: index + 1,
+          isTeam: tournament.scope === 'team',
+        }
+      })
+      const matches = advanceWinners(generateSingleElimination({
+        tournamentId,
+        tournamentTitle: tournament.title,
+        gameId: tournament.gameId,
+        participants,
+        scheduledAt: tournament.startDate,
+        matchType: tournament.scope === 'team' ? 'team' : 'solo',
+      }))
+      requireMutation(await client.from('matches').delete().eq('tournament_id', tournamentId))
+      requireMutation(await client.from('matches').insert(matches.map(matchRow)))
+      await syncBrackets(matches)
+      return matches
+    },
+
+    async checkInMatch(matchId, participantId) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      if (!canTransition(match, { type: 'check-in', participantId })) {
+        throw new Error('Check-in is not available for this participant or match status')
+      }
+      if (match.a?.id === participantId) match.checkedInA = true
+      else match.checkedInB = true
+      match.status = 'check-in'
+      return writeMatch(match)
+    },
+
+    async startMatch(matchId) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      if (!canTransition(match, { type: 'start' })) {
+        throw new Error('Both participants must complete check-in before a match can start')
+      }
+      match.status = 'in-progress'
+      return writeMatch(match)
+    },
+
+    async submitMatchResult(matchId, input: SubmitMatchResultInput) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      if (!canTransition(match, { type: 'submit-result' })) {
+        throw new Error('Results can only be submitted while a match is in progress')
+      }
+      if (!input.evidence.trim()) throw new Error('Result evidence is required')
+      if (!Number.isInteger(input.scoreA) || !Number.isInteger(input.scoreB) || input.scoreA < 0 || input.scoreB < 0) {
+        throw new Error('Scores must be non-negative whole numbers')
+      }
+      match.scoreA = input.scoreA
+      match.scoreB = input.scoreB
+      match.resultEvidence = input.evidence.trim()
+      match.submittedBy = input.submittedBy
+      match.status = 'result-submitted'
+      return writeMatch(match)
+    },
+
+    async reviewMatchResult(matchId, decision, note, reviewerId) {
+      const [match, tournamentMatches] = await Promise.all([this.getMatch(matchId), loadMatches()])
+      if (!match) throw new Error('Match not found')
+      if (!canTransition(match, { type: 'review' })) throw new Error('Only submitted results can be reviewed')
+      if (!note.trim()) throw new Error('Add a review note before deciding')
+      if (decision === 'approved' && match.scoreA === match.scoreB) {
+        throw new Error('A tied result cannot be approved; escalate it instead')
+      }
+
+      match.refereeId = reviewerId
+      match.resultNote = note.trim()
+      if (decision === 'rejected') {
+        match.status = 'disputed'
+        match.winnerId = undefined
+      } else {
+        match.status = 'completed'
+        match.winnerId = (match.scoreA ?? 0) > (match.scoreB ?? 0) ? match.a?.id : match.b?.id
+        match.verifiedAt = new Date().toISOString()
+      }
+      const updated = tournamentMatches.map((item) => (item.id === matchId ? match : item))
+      for (const item of decision === 'approved' ? advanceWinners(updated) : updated) {
+        await writeMatch(item)
+      }
+      if (decision === 'approved') await syncBrackets(advanceWinners(updated))
+      return match
+    },
+
+    async assignReferee(matchId, refereeId) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      if (!refereeId.trim()) throw new Error('Select a referee before assigning')
+      match.refereeId = refereeId
+      return writeMatch(match)
+    },
+
+    async setMatchStatus(matchId, status: MatchStatus) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      match.status = status
+      if (status === 'forfeited' || status === 'cancelled') match.winnerId = undefined
+      const updated = await writeMatch(match)
+      await syncBrackets([updated])
+      return updated
+    },
+
+    async getStaffAssignments() {
+      return requireRows(await client.from('staff_assignments').select('*')).map(mapStaffAssignment)
+    },
+
+    async setStaffAssignment(input) {
+      const tournamentId = input.tournamentId?.trim() || '*'
+      const existing = requireRows(
+        await client.from('staff_assignments').select('*').eq('user_id', input.userId),
+      ).filter((row) => row.role === input.role && (row.tournament_id ?? '*') === tournamentId)
+      for (const row of existing) {
+        requireMutation(await client.from('staff_assignments').delete().eq('id', row.id))
+      }
+      const assignment: StaffAssignment = {
+        ...input,
+        ...(tournamentId === '*' ? {} : { tournamentId }),
+        createdAt: new Date().toISOString(),
+      }
+      requireMutation(await client.from('staff_assignments').insert({
+        id: uid('sa'),
+        user_id: assignment.userId,
+        role: assignment.role,
+        tournament_id: tournamentId,
+        created_at: assignment.createdAt,
+      }))
+      return assignment
+    },
+
+    async getTeamMemberships(): Promise<TeamMembership[]> {
+      const [rows, teams] = await Promise.all([
+        client.from('team_members').select('*'),
+        client.from('teams').select('*'),
+      ])
+      const captains = new Set(requireRows(teams).map((team) => `${team.id}:${team.captain_id}`))
+      return requireRows(rows).map((row) => ({
+        teamId: row.team_id,
+        playerId: row.player_id,
+        role: row.role === 'captain' || captains.has(`${row.team_id}:${row.player_id}`) ? 'captain' : 'member',
+      }))
     },
   }
 }

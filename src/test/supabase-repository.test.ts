@@ -25,7 +25,7 @@ class FakeQuery {
   constructor(
     private readonly tables: Tables,
     private readonly table: string,
-    private mode: 'read' | 'insert' | 'update',
+    private mode: 'read' | 'insert' | 'update' | 'delete',
     payload?: Row | Row[],
   ) {
     if (!tables[table]) tables[table] = []
@@ -75,6 +75,11 @@ class FakeQuery {
     return this
   }
 
+  delete() {
+    this.mode = 'delete'
+    return this
+  }
+
   private matchingRows() {
     let rows = [...this.tables[this.table]]
     for (const filter of this.filters) {
@@ -94,6 +99,11 @@ class FakeQuery {
   private result() {
     if (this.mode === 'update' && this.pendingUpdate) {
       for (const row of this.matchingRows()) Object.assign(row, this.pendingUpdate)
+      return { data: null, error: null }
+    }
+    if (this.mode === 'delete') {
+      const doomed = new Set(this.matchingRows())
+      this.tables[this.table] = this.tables[this.table].filter((row) => !doomed.has(row))
       return { data: null, error: null }
     }
     if (this.returnRows || this.mode === 'read') return { data: this.matchingRows(), error: null }
@@ -319,5 +329,67 @@ describe('Supabase repository mapping', () => {
 
     expect(tables.notifications[0].read).toBe(true)
     expect(tables.notifications[1].read).toBe(false)
+  })
+
+  it('reads generated matches with lifecycle fields and tournament scope', async () => {
+    const tables: Tables = {
+      matches: [
+        {
+          id: 't_1_m1_0',
+          tournament_id: 't_1',
+          tournament_title: 'Cup',
+          game_id: 'codm',
+          round: 1,
+          position: 0,
+          a_id: 'p_1',
+          a_label: 'Ace',
+          a_seed: 1,
+          b_id: 'p_2',
+          b_label: 'Nova',
+          b_seed: 2,
+          match_type: 'solo',
+          scheduled_at: '2026-12-01T10:00:00Z',
+          status: 'result-submitted',
+          score_a: 2,
+          score_b: 1,
+          submitted_by: 'p_1',
+          result_evidence: 'scoreboard.png',
+        },
+        { ...{ id: 't_2_m1_0', tournament_id: 't_2' } },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const matches = await repository.getMatches('t_1')
+
+    expect(matches).toHaveLength(1)
+    expect(matches[0]).toMatchObject({
+      id: 't_1_m1_0',
+      status: 'result-submitted',
+      scoreA: 2,
+      scoreB: 1,
+      resultEvidence: 'scoreboard.png',
+      a: { id: 'p_1', label: 'Ace', seed: 1 },
+    })
+  })
+
+  it('replaces a staff assignment without leaving a stale global role behind', async () => {
+    const tables: Tables = {
+      staff_assignments: [
+        { id: 'sa_old', user_id: 'user-1', role: 'match_referee', tournament_id: '*', created_at: '2026-01-01T00:00:00Z' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const assignment = await repository.setStaffAssignment({ userId: 'user-1', role: 'match_referee' })
+
+    expect(tables.staff_assignments).toHaveLength(1)
+    expect(tables.staff_assignments[0]).toMatchObject({
+      user_id: 'user-1',
+      role: 'match_referee',
+      tournament_id: '*',
+    })
+    expect(assignment.tournamentId).toBeUndefined()
+    expect(assignment.createdAt).toBeTruthy()
   })
 })

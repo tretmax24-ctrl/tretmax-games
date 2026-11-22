@@ -52,4 +52,25 @@ describe('Supabase migration chain', () => {
     expect(readMigration('0005_admin_writes.sql')).toContain('drop policy if exists "Admins update tournaments"')
     expect(readMigration('0006_audit_actor.sql')).toContain('create or replace function private.write_audit()')
   })
+
+  it('adds scoped RBAC, match tables and audited writes in 0007', () => {
+    expect(migrationFiles).toContain('0007_rbac_matchups.sql')
+    const sql = readMigration('0007_rbac_matchups.sql')
+
+    expect(sql).toContain('create table if not exists public.matches')
+    expect(sql).toContain('create table if not exists public.staff_assignments')
+    expect(sql).toContain("sa.role = 'tournament_manager'")
+    expect(sql).toContain("sa.role = 'match_referee'")
+    expect(sql).toContain("ur.role in ('admin', 'owner')")
+    expect(sql).toContain('alter table public.matches enable row level security')
+    expect(sql).toContain('using ((select private.can_manage_staff()))')
+    expect(sql).toContain('create trigger trg_audit_matches')
+    expect(sql).toContain('create trigger trg_audit_staff_assignments')
+    for (const status of [
+      'scheduled', 'check-in', 'in-progress', 'result-submitted',
+      'under-review', 'completed', 'cancelled', 'disputed', 'forfeited',
+    ]) {
+      expect(sql).toContain(`'${status}'`)
+    }
+  })
 })

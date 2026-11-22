@@ -91,6 +91,7 @@ describe('match lifecycle guards', () => {
     expect(canTransition(scheduled, { type: 'check-in', participantId: 'p_1' })).toBe(false)
     expect(canTransition({ ...scheduled, status: 'completed' }, { type: 'check-in', participantId: 'p_3' })).toBe(false)
     expect(canTransition({ ...scheduled, status: 'check-in', checkedInA: true }, { type: 'check-in', participantId: 'p_3' })).toBe(false)
+    expect(canTransition({ ...scheduled, status: 'check-in', checkedInA: true }, { type: 'check-in', participantId: 'p_4' })).toBe(true)
   })
 
   it('starts only when both participants have checked in', () => {
