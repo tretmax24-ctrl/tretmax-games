@@ -153,8 +153,17 @@ body {
     backdrop-filter: blur(18px);
     box-shadow: var(--shadow-panel);
   }
+  /* Account popover sits over bright game art, so it stays nearly opaque. */
+  .menu-panel {
+    position: relative;
+    background: linear-gradient(160deg, rgba(24, 33, 47, 0.97), rgba(8, 12, 19, 0.98));
+    border-radius: 20px;
+    backdrop-filter: blur(24px);
+    box-shadow: var(--shadow-panel), 0 24px 60px -24px rgba(0, 0, 0, 0.95);
+  }
   .glass-gradient::before,
-  .gradient-border::before {
+  .gradient-border::before,
+  .menu-panel::before {
     content: '';
     position: absolute;
     inset: 0;

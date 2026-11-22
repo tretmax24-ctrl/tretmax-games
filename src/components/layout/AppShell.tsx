@@ -224,7 +224,7 @@ function UserMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="glass-gradient gradient-border-soft absolute right-0 z-50 mt-3 w-60 overflow-hidden p-2 shadow-panel" role="menu">
+          <div className="menu-panel gradient-border-soft absolute right-0 z-50 mt-3 w-60 overflow-hidden p-2 shadow-panel" role="menu">
             <div className="px-3 py-2">
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-semibold text-white">@{handle}</p>
