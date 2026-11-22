@@ -4,7 +4,8 @@ import { ProgressBar } from '@/components/ui/primitives'
 import { isMotionPaused, useMotionPaused } from './MotionControls'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatLabels } from '@/data/fixtures/games'
-import type { Game, Tournament, TournamentStatus } from '@/types'
+import { tournamentStatusCopy } from '@/lib/statusCopy'
+import type { Game, Tournament } from '@/types'
 
 const ease = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
@@ -198,14 +199,6 @@ export function ProgressTrack({
       <ProgressBar value={value} max={max} label={label} tone={tone} />
     </div>
   )
-}
-
-const tournamentStatusCopy: Record<TournamentStatus, string> = {
-  live: 'Live now',
-  registering: 'Registration open',
-  'check-in': 'Check-in open',
-  upcoming: 'Upcoming',
-  completed: 'Completed',
 }
 
 export interface CrystalLiveCardProps {

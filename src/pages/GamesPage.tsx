@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Gamepad2, ListFilter, Users } from 'lucide-react'
@@ -10,15 +11,45 @@ import { cn, formatNumber } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
-import { Avatar, Badge, Button, CardSkeleton, EmptyState, Progress } from '@/components/ui/primitives'
-import { PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
+import {
+  Avatar,
+  Button,
+  CardSkeleton,
+  DataRow,
+  EmptyState,
+  Panel,
+  StatusChip,
+} from '@/components/ui/primitives'
+import {
+  AnimatedNumber,
+  PageTransition,
+  ProgressTrack,
+  Reveal,
+  Stagger,
+  StaggerItem,
+} from '@/components/motion/Motion'
 import type { CompetitionScope, Game } from '@/types'
 
 export function GamesPage() {
   const { data: games, isLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
+  const { data: tournaments } = useQuery({
+    queryKey: queryKeys.tournaments({}),
+    queryFn: () => repository.getTournaments(),
+  })
   const [searchParams, setSearchParams] = useSearchParams()
   const scope = parseGamesScope(searchParams.get('scope'))
   const filtered = games?.filter((game) => scope === 'all' || game.scope === scope || game.scope === 'both') ?? []
+
+  const stats = useMemo(() => {
+    const byGame = new Map<string, { live: number; participants: number }>()
+    for (const event of tournaments ?? []) {
+      const current = byGame.get(event.gameId) ?? { live: 0, participants: 0 }
+      if (event.status === 'live') current.live += 1
+      current.participants += event.currentParticipants
+      byGame.set(event.gameId, current)
+    }
+    return byGame
+  }, [tournaments])
 
   const setScope = (next: CompetitionScope | 'all') => {
     setSearchParams((previous) => {
@@ -32,34 +63,33 @@ export function GamesPage() {
 
   return (
     <PageTransition>
-      <section className="relative border-b border-white/[0.08] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="border-b border-line">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <Reveal>
-            <Badge tone="aqua" className="mb-5">
-              <Gamepad2 className="h-3 w-3" aria-hidden="true" />
-              7 battlegrounds
-            </Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
-              Pick your arena
+            <StatusChip tone="accent">Game index</StatusChip>
+            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
+              Competition titles
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
-              Every game has its own formats, identifiers and ranking paths. Choose your field and find your next event.
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
+              {games?.length ?? 0} titles with their own formats, player identifiers and ranking paths. Choose a
+              field to see its published events.
             </p>
             <GameArtStrip className="mt-8" />
           </Reveal>
+
           <div className="mt-8 flex flex-wrap items-center gap-2">
-            <ListFilter className="mr-1 h-4 w-4 text-white/35" aria-hidden="true" />
+            <ListFilter className="mr-1 h-4 w-4 text-muted" aria-hidden="true" />
             {(['all', 'solo', 'team'] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setScope(option)}
                 aria-pressed={scope === option}
                 className={cn(
-                  'rounded-full border px-4 py-2 text-xs font-semibold capitalize transition',
+                  'border px-4 py-2 text-xs font-semibold transition',
                   scope === option
-                    ? 'border-volt/50 bg-volt/10 text-volt'
-                    : 'border-white/10 bg-white/5 text-white/50 hover:border-white/25 hover:text-white/80',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/70 focus-visible:ring-offset-2',
+                    ? 'border-accent/50 bg-accent/10 text-accent'
+                    : 'border-line bg-surface text-muted hover:border-muted hover:text-text',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 )}
               >
                 {option === 'all' ? 'All games' : `${option} play`}
@@ -69,8 +99,15 @@ export function GamesPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <h2 className="sr-only">Available games</h2>
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-3">
+          <h2 className="sr-only">Available games</h2>
+          <p className="numeric text-xs text-muted">
+            {isLoading ? 'Loading titles...' : `${filtered.length} title${filtered.length === 1 ? '' : 's'} shown`}
+          </p>
+          <StatusChip>{scope === 'all' ? 'Any format' : `${scope} eligibility`}</StatusChip>
+        </div>
+
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4, 5, 6, 7].map((i) => <CardSkeleton key={i} />)}
@@ -84,7 +121,11 @@ export function GamesPage() {
           <Stagger className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {filtered.map((game) => (
               <StaggerItem key={game.id} className="h-full">
-                <GameCard game={game} />
+                <GameCard
+                  game={game}
+                  liveEvents={stats.get(game.id)?.live ?? 0}
+                  participants={stats.get(game.id)?.participants ?? 0}
+                />
               </StaggerItem>
             ))}
           </Stagger>
@@ -127,29 +168,30 @@ export function GameDetailPage() {
   const Icon = gameIcons[game.icon] ?? Gamepad2
   const topPlayers = leaderboard?.slice(0, 5) ?? []
   const gameTeams = teams?.filter((team) => team.gameId === game.id).slice(0, 3) ?? []
+  const liveEvents = (tournaments ?? []).filter((event) => event.status === 'live').length
+  const registeredPlayers = (tournaments ?? []).reduce((total, event) => total + event.currentParticipants, 0)
 
   return (
     <PageTransition>
-      {/* Game hero */}
-      <section className="relative overflow-hidden border-b border-white/[0.08]">
+      <section className="relative overflow-hidden border-b border-line">
         <GameArtBackdrop gameId={game.id} eager className="absolute inset-0" />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/25" />
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-          <Link to="/games" className="mb-8 inline-flex items-center gap-2 text-xs text-white/50 transition hover:text-volt">
+        <div className="absolute inset-0 bg-canvas/85" />
+        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+          <Link to="/games" className="mb-8 inline-flex items-center gap-2 text-xs text-muted transition hover:text-accent">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             All games
           </Link>
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="flex items-center gap-6">
-              <div className="grid h-24 w-24 shrink-0 place-items-center rounded-3xl shadow-2xl" style={{ background: game.gradient }}>
-                <Icon className="h-12 w-12 text-white" strokeWidth={1.6} aria-hidden="true" />
+              <div className="grid h-24 w-24 shrink-0 place-items-center border border-line bg-raised">
+                <Icon className="h-12 w-12 text-text" strokeWidth={1.6} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="mb-3 flex flex-wrap gap-2">
-                  <Badge tone="neutral">{game.genre}</Badge>
-                  <Badge tone="volt">{game.scope === 'both' ? 'Solo & Team' : `${game.scope} play`}</Badge>
+                  <StatusChip>{game.genre}</StatusChip>
+                  <StatusChip tone="accent">{game.scope === 'both' ? 'Solo and team' : `${game.scope} only`}</StatusChip>
                 </div>
-                <h1 className="line-clamp-2 font-display text-4xl font-bold tracking-tight text-white">{game.name}</h1>
+                <h1 className="line-clamp-2 font-display text-4xl font-semibold tracking-tight text-text">{game.name}</h1>
                 <p className="mt-2 font-display text-lg" style={{ color: game.accent }}>{game.tagline}</p>
               </div>
             </div>
@@ -163,24 +205,27 @@ export function GameDetailPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
-          <div className="space-y-12">
-            <div>
-              <h2 className="mb-4 font-display text-xl font-bold text-white">About the game</h2>
-              <p className="max-w-2xl text-sm leading-relaxed text-white/55">{game.description}</p>
+          <div className="space-y-10">
+            <Panel className="p-6">
+              <h2 className="font-display text-xl font-semibold text-text">Game brief</h2>
+              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{game.description}</p>
               <div className="mt-6 grid gap-3 sm:grid-cols-3">
                 {game.statLabels.map((label) => (
-                  <div key={label} className="glass px-4 py-3">
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">Key stat</p>
-                    <p className="mt-1 font-display text-sm font-semibold text-white">{label}</p>
+                  <div key={label} className="border border-line bg-raised p-4">
+                    <p className="text-[10px] uppercase tracking-wider text-muted">Recorded stat</p>
+                    <p className="mt-1 font-display text-sm font-semibold text-text">{label}</p>
                   </div>
                 ))}
               </div>
-            </div>
+            </Panel>
 
             <div>
-              <h2 className="mb-4 font-display text-xl font-bold text-white">Open tournaments</h2>
+              <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+                <h2 className="font-display text-xl font-semibold text-text">Published events</h2>
+                <StatusChip tone="accent">{tournaments?.length ?? 0} listed</StatusChip>
+              </div>
               {tournamentsLoading ? (
                 <div className="grid gap-4 sm:grid-cols-2">
                   <CardSkeleton />
@@ -188,52 +233,48 @@ export function GameDetailPage() {
                 </div>
               ) : tournaments?.length ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {tournaments.map((tournament) => <TournamentCard key={tournament.id} tournament={tournament} />)}
+                  {tournaments.map((event) => <TournamentCard key={event.id} tournament={event} />)}
                 </div>
               ) : (
-                <EmptyState title="No open events" description="There are no active tournaments for this game right now. Check back soon." />
+                <EmptyState title="No events published" description="There are no tournaments for this title right now." />
               )}
             </div>
 
-            <div>
-              <h2 className="mb-4 font-display text-xl font-bold text-white">Competition rules</h2>
-              <div className="glass divide-y divide-white/[0.06] px-5">
+            <Panel className="p-6">
+              <h2 className="font-display text-xl font-semibold text-text">Competition rules</h2>
+              <ol className="rules mt-4">
                 {game.rules.map((rule, index) => (
-                  <div key={rule} className="flex items-center gap-3 py-3.5">
-                    <span className="grid h-6 w-6 place-items-center rounded-lg bg-volt/10 text-volt">
+                  <li key={rule} className="flex items-center gap-3 py-3.5 text-sm text-muted">
+                    <span className="grid h-6 w-6 place-items-center bg-accent/10 text-accent">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
-                    <span className="text-sm text-white/60">{rule}</span>
-                    <span className="ml-auto font-display text-xs text-white/25">{String(index + 1).padStart(2, '0')}</span>
-                  </div>
+                    <span className="flex-1">{rule}</span>
+                    <span className="numeric text-xs text-muted">{String(index + 1).padStart(2, '0')}</span>
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ol>
+            </Panel>
           </div>
 
-          <aside className="space-y-6">
-            <div className="glass-gradient p-6">
-              <h3 className="font-display text-base font-bold text-white">Game snapshot</h3>
-              <dl className="mt-5 space-y-4">
-                {[
-                  ['Active players', formatNumber(game.totalPlayers)],
-                  ['Live tournaments', String(game.activeTournaments)],
-                  ['Platforms', game.platforms.join(', ')],
-                  ['Player ID', game.playerIdLabel],
-                  ['Formats', game.formats.map((format) => formatLabels[format] ?? format).join(', ')],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-[11px] uppercase tracking-wider text-white/40">{label}</dt>
-                    <dd className="mt-0.5 text-sm text-white/85">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
+          <aside className="space-y-5">
+            <Panel className="p-6">
+              <h2 className="font-display text-base font-semibold text-text">Game snapshot</h2>
+              <div className="mt-4">
+                <DataRow label="Live events" value={<AnimatedNumber value={liveEvents} />} />
+                <DataRow label="Registered entries" value={<AnimatedNumber value={registeredPlayers} />} />
+                <DataRow label="Platforms" value={game.platforms.join(', ')} />
+                <DataRow label="Player ID" value={game.playerIdLabel} />
+                <DataRow
+                  label="Formats"
+                  value={game.formats.map((format) => formatLabels[format] ?? format).join(', ')}
+                />
+              </div>
+            </Panel>
 
-            <div className="glass-gradient p-6">
-              <div className="mb-5 flex items-center justify-between">
-                <h3 className="font-display text-base font-bold text-white">Top ranked</h3>
-                <Link to={`/leaderboards?game=${game.id}`} className="text-xs text-volt hover:underline">View all</Link>
+            <Panel className="p-6">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
+                <h2 className="font-display text-base font-semibold text-text">Top ranked</h2>
+                <Link to={`/leaderboards?game=${game.id}`} className="text-xs text-accent hover:underline">View all</Link>
               </div>
               <div className="space-y-3">
                 {topPlayers.map((entry) => {
@@ -241,41 +282,44 @@ export function GameDetailPage() {
                   if (!player) return null
                   return (
                     <div key={entry.playerId} className="flex items-center gap-3">
-                      <span className="w-4 font-display text-xs font-bold text-white/30">{entry.rank}</span>
-                      <Avatar name={player.handle} gradient={player.avatarGradient} size="sm" />
-                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/80">@{player.handle}</span>
-                      <span className="font-display text-xs font-bold" style={{ color: game.accent }}>
-                        {formatNumber(entry.rankPoints)}
-                      </span>
+                      <span className="numeric w-4 text-xs font-semibold text-muted">{entry.rank}</span>
+                      <Avatar name={player.handle} size="sm" />
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-text">@{player.handle}</span>
+                      <AnimatedNumber value={entry.rankPoints} className="text-xs font-semibold text-accent" />
                     </div>
                   )
                 })}
+                {topPlayers.length === 0 && <p className="text-xs text-muted">No ranked players yet.</p>}
               </div>
-            </div>
+            </Panel>
 
             {gameTeams.length > 0 && (
-              <div className="glass-gradient p-6">
-                <h3 className="mb-5 font-display text-base font-bold text-white">Top teams</h3>
-                <div className="space-y-4">
+              <Panel className="p-6">
+                <h2 className="font-display text-base font-semibold text-text">Top teams</h2>
+                <div className="mt-4 space-y-4">
                   {gameTeams.map((team) => (
                     <div key={team.id}>
                       <div className="mb-1.5 flex items-center justify-between text-xs">
-                        <span className="font-medium text-white/80">{team.name}</span>
-                        <span className="text-white/40">{formatNumber(team.rankPoints)} RP</span>
+                        <span className="font-medium text-text">{team.name}</span>
+                        <span className="numeric tabular-nums text-muted">{formatNumber(team.rankPoints)} RP</span>
                       </div>
-                      <Progress value={(team.rankPoints / 8000) * 100} gradient={team.gradient} />
+                      <ProgressTrack
+                        value={team.rankPoints}
+                        max={8000}
+                        label={`${team.name} rank points`}
+                      />
                     </div>
                   ))}
                 </div>
-              </div>
+              </Panel>
             )}
 
-            <div className="glass-gradient flex items-center gap-3 p-5">
-              <Users className="h-5 w-5 text-aqua" aria-hidden="true" />
-              <p className="text-xs leading-relaxed text-white/50">
-                Looking for a squad? <Link to="/teams" className="font-semibold text-aqua hover:underline">Browse teams</Link> and find your fit.
+            <Panel className="flex items-center gap-3 p-5">
+              <Users className="h-5 w-5 text-info" aria-hidden="true" />
+              <p className="text-xs leading-relaxed text-muted">
+                Looking for a squad? <Link to="/teams" className="font-semibold text-accent hover:underline">Browse teams</Link> and find your fit.
               </p>
-            </div>
+            </Panel>
           </aside>
         </div>
       </section>

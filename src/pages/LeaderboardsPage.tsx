@@ -1,15 +1,25 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDownRight, ArrowUpRight, Crown, Medal, Minus, TrendingUp } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Activity, Medal, ShieldCheck, Trophy } from 'lucide-react'
 import { repository } from '@/data'
-import { games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { buildTeamLeaderboard, rankTier } from '@/lib/ranking'
-import { cn, formatNumber } from '@/lib/utils'
-import { Avatar, Badge, Button, CardSkeleton, Progress } from '@/components/ui/primitives'
-import { PageTransition, Reveal, prefersReducedMotion } from '@/components/motion/Motion'
+import { cn } from '@/lib/utils'
+import {
+  Avatar,
+  Button,
+  CardSkeleton,
+  EmptyState,
+  Panel,
+  StatusChip,
+} from '@/components/ui/primitives'
+import {
+  AnimatedNumber,
+  PageTransition,
+  ProgressTrack,
+  Reveal,
+} from '@/components/motion/Motion'
 
 export function LeaderboardsPage() {
   const [gameId, setGameId] = useState('')
@@ -20,28 +30,25 @@ export function LeaderboardsPage() {
   })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
   const { data: teams } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
+  const { data: games } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
 
   const top = entries?.slice(0, 3) ?? []
-  const chartData = (entries ?? []).slice(0, 8).map((entry) => ({
-    name: players?.find((player) => player.id === entry.playerId)?.handle ?? 'Player',
-    points: entry.rankPoints,
-  }))
   const teamRows = buildTeamLeaderboard((teams ?? []).filter((team) => !gameId || team.gameId === gameId))
+  const selectedGame = games?.find((game) => game.id === gameId)
+  const competitionLabel = selectedGame ? `${selectedGame.shortName} standings` : 'Platform standings'
 
   return (
     <PageTransition>
-      <section className="relative border-b border-white/[0.08] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="border-b border-line">
+        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <Reveal>
-            <Badge tone="violet" className="mb-5">
-              <Crown className="h-3 w-3" />
-              Ranked standings
-            </Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
-              The leaderboard
+            <StatusChip tone="accent">Verified results</StatusChip>
+            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
+              Competition standings
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
-              Rank points are earned through tournament participation, wins and consistency. Transparent math, no arbitrary scores.
+            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
+              Rank points move from confirmed tournament results. Every row comes from the current repository
+              standings; no placeholder movement data is shown.
             </p>
           </Reveal>
         </div>
@@ -49,31 +56,43 @@ export function LeaderboardsPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <h2 className="sr-only">Player rankings</h2>
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-muted">Scope</span>
             <button
               onClick={() => setGameId('')}
-              className={cn('rounded-full border px-4 py-2 text-xs font-semibold transition', !gameId ? 'border-volt/50 bg-volt/10 text-volt' : 'border-white/10 text-white/50 hover:text-white')}
+              aria-pressed={!gameId}
+              className={cn(
+                'border px-3 py-1.5 text-xs font-semibold transition',
+                !gameId ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-surface text-muted hover:text-text',
+              )}
             >
-              Global
+              All games
             </button>
-            {games.map((game) => (
+            {(games ?? []).map((game) => (
               <button
                 key={game.id}
                 onClick={() => setGameId(game.id)}
-                className={cn('flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition', gameId === game.id ? 'border-volt/50 bg-volt/10 text-volt' : 'border-white/10 text-white/50 hover:text-white')}
+                aria-pressed={gameId === game.id}
+                className={cn(
+                  'border px-3 py-1.5 text-xs font-semibold transition',
+                  gameId === game.id ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-surface text-muted hover:text-text',
+                )}
               >
-                <span className="h-1.5 w-1.5 rounded-full" style={{ background: game.accent }} />
                 {game.shortName}
               </button>
             ))}
           </div>
-          <div className="flex rounded-xl border border-white/10 bg-white/5 p-1">
+          <div className="flex border border-line">
             {(['players', 'teams'] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setView(option)}
-                className={cn('rounded-lg px-4 py-2 text-xs font-semibold capitalize transition', view === option ? 'bg-[var(--aurora)] text-ink-950' : 'text-white/50 hover:text-white')}
+                aria-pressed={view === option}
+                className={cn(
+                  'px-4 py-2 text-xs font-semibold capitalize transition',
+                  view === option ? 'bg-accent text-canvas' : 'bg-surface text-muted hover:text-text',
+                )}
               >
                 {option}
               </button>
@@ -81,172 +100,150 @@ export function LeaderboardsPage() {
           </div>
         </div>
 
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div>
+            <p className="eyebrow">Standings</p>
+            <p className="mt-1 font-display text-xl font-semibold text-text">{competitionLabel}</p>
+          </div>
+          <StatusChip tone="info">{view === 'players' ? entries?.length ?? 0 : teamRows.length} ranked</StatusChip>
+        </div>
+
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : view === 'players' ? (
           <>
-            {/* Podium */}
-            <div className="mb-10 grid items-end gap-4 sm:grid-cols-3">
-              {[1, 0, 2].map((index) => {
-                const entry = top[index]
-                if (!entry) return null
-                const player = players?.find((item) => item.id === entry.playerId)
-                if (!player) return null
-                const tier = rankTier(entry.rankPoints)
-                const podiumStyles = [
-                  'sm:order-2 sm:pb-8',
-                  'sm:order-1 sm:pb-2',
-                  'sm:order-3 sm:pb-12',
-                ]
-                return (
-                  <div key={entry.playerId} className={cn('glass-gradient relative overflow-hidden p-6 text-center', podiumStyles[index])}>
-                    <div
-                      className="absolute inset-x-0 top-0 h-1"
-                      style={{ background: index === 0 ? 'var(--aurora)' : index === 1 ? 'linear-gradient(90deg,#C6D3E0,#8B9BB4)' : 'linear-gradient(90deg,#D4AF37,#FFDF8A)' }}
-                    />
-                    {index === 0 && <Crown className="absolute right-5 top-5 h-5 w-5 text-volt" />}
-                    <div className="mx-auto w-fit">
-                      <Avatar name={player.handle} gradient={player.avatarGradient} size="xl" ring={index === 0} />
-                    </div>
-                    <p className="mt-3 font-display text-lg font-bold text-white">@{player.handle}</p>
-                    <p className="mt-1 text-xs" style={{ color: tier.color }}>{tier.label}</p>
-                    <p className="mt-3 font-display text-2xl font-bold text-white">{formatNumber(entry.rankPoints)}</p>
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">rank points</p>
-                    <div className="mt-4 flex justify-center gap-3 text-xs text-white/45">
-                      <span>{entry.wins}W</span>
-                      <span>{entry.losses}L</span>
-                      <span>{entry.winRate}%</span>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+            {top.length > 0 ? (
+              <div className="mb-8 grid items-end gap-4 sm:grid-cols-3">
+                {[1, 0, 2].map((index) => {
+                  const entry = top[index]
+                  if (!entry) return null
+                  const player = players?.find((item) => item.id === entry.playerId)
+                  if (!player) return null
+                  const tier = rankTier(entry.rankPoints)
+                  return (
+                    <Panel key={entry.playerId} className={cn('p-6 text-center', index === 0 && 'border-accent/50')}>
+                      <div className="flex items-center justify-between gap-2">
+                        <StatusChip tone={index === 0 ? 'accent' : 'neutral'}>Rank {entry.rank}</StatusChip>
+                        {index === 0 ? <Trophy className="h-5 w-5 text-accent" aria-hidden="true" /> : <span className="h-5 w-5" />}
+                      </div>
+                      <div className="mt-4 flex justify-center">
+                        <Avatar name={player.handle} size="xl" ring={index === 0} />
+                      </div>
+                      <p className="mt-3 font-display text-lg font-semibold text-text">@{player.handle}</p>
+                      <p className="mt-1 text-xs text-muted">{tier.label}</p>
+                      <p className="mt-3 text-2xl font-semibold text-text">
+                        <AnimatedNumber value={entry.rankPoints} />
+                      </p>
+                      <p className="numeric text-[10px] uppercase tracking-wider text-muted">rank points</p>
+                      <div className="numeric mt-4 flex justify-center gap-3 text-xs tabular-nums text-muted">
+                        <span>{entry.wins}W</span>
+                        <span>{entry.losses}L</span>
+                        <span>{entry.winRate}%</span>
+                      </div>
+                    </Panel>
+                  )
+                })}
+              </div>
+            ) : (
+              <EmptyState title="No ranked players" description="Standings appear after results are confirmed." />
+            )}
 
-            {/* Chart */}
-            <div className="glass-gradient mb-8 p-6">
-              <div className="mb-6 flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-base font-bold text-white">Top 8 by rank points</h3>
-                  <p className="mt-1 text-xs text-white/40">Current season snapshot</p>
+            {entries && entries.length > 0 && (
+              <Panel className="overflow-hidden">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-6 py-4">
+                  <h2 className="font-display text-base font-semibold text-text">Full rankings</h2>
+                  <ShieldCheck className="h-4 w-4 text-muted" aria-hidden="true" />
                 </div>
-                <TrendingUp className="h-5 w-5 text-volt" />
-              </div>
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <Tooltip
-                      cursor={{ fill: 'rgba(198,255,74,0.05)' }}
-                      contentStyle={{ background: '#131024', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 12, fontSize: 12 }}
-                      labelStyle={{ color: '#fff' }}
-                    />
-                    <Bar
-                      dataKey="points"
-                      fill="url(#barGradient)"
-                      radius={[6, 6, 0, 0]}
-                      isAnimationActive={!prefersReducedMotion()}
-                    />
-                    <defs>
-                      <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#C6FF4A" />
-                        <stop offset="100%" stopColor="#35E0FF" stopOpacity={0.35} />
-                      </linearGradient>
-                    </defs>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            {/* Full table */}
-            <div className="glass-gradient overflow-hidden">
-              <div className="border-b border-white/[0.08] px-6 py-4">
-                <h3 className="font-display text-base font-bold text-white">Full rankings</h3>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-white/40">
-                      <th className="px-6 py-3 font-semibold">Rank</th>
-                      <th className="py-3 font-semibold">Player</th>
-                      <th className="py-3 font-semibold">Tier</th>
-                      <th className="py-3 text-right font-semibold">W / L</th>
-                      <th className="py-3 text-right font-semibold">Win rate</th>
-                      <th className="py-3 text-right font-semibold">Points</th>
-                      <th className="px-6 py-3 text-right font-semibold">Trend</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/[0.05]">
-                    {entries?.map((entry) => {
-                      const player = players?.find((item) => item.id === entry.playerId)
-                      if (!player) return null
-                      const tier = rankTier(entry.rankPoints)
-                      return (
-                        <tr key={entry.playerId} className="transition hover:bg-white/[0.03]">
-                          <td className="px-6 py-3.5">
-                            <span className={cn('font-display text-sm font-bold', entry.rank <= 3 ? 'text-volt' : 'text-white/40')}>
-                              #{entry.rank}
-                            </span>
-                          </td>
-                          <td className="py-3.5">
-                            <Link to="/profile" className="flex items-center gap-3 hover:text-volt">
-                              <Avatar name={player.handle} gradient={player.avatarGradient} size="sm" />
-                              <span>
-                                <span className="block text-xs font-semibold text-white/90">@{player.handle}</span>
-                                <span className="block text-[10px] text-white/35">{player.city}</span>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[640px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
+                        <th className="px-6 py-3 font-semibold">Rank</th>
+                        <th className="py-3 font-semibold">Player</th>
+                        <th className="py-3 font-semibold">Tier</th>
+                        <th className="py-3 text-right font-semibold">W / L</th>
+                        <th className="py-3 text-right font-semibold">Win rate</th>
+                        <th className="py-3 text-right font-semibold">Points</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {entries.map((entry) => {
+                        const player = players?.find((item) => item.id === entry.playerId)
+                        if (!player) return null
+                        const tier = rankTier(entry.rankPoints)
+                        return (
+                          <tr key={entry.playerId} className="transition hover:bg-raised/60">
+                            <td className="px-6 py-3.5">
+                              <span className={cn('numeric text-sm font-bold tabular-nums', entry.rank <= 3 ? 'text-accent' : 'text-muted')}>
+                                #{entry.rank}
                               </span>
-                            </Link>
-                          </td>
-                          <td className="py-3.5">
-                            <span className="text-xs font-medium" style={{ color: tier.color }}>{tier.label}</span>
-                          </td>
-                          <td className="py-3.5 text-right text-xs text-white/55">{entry.wins} / {entry.losses}</td>
-                          <td className="py-3.5 text-right">
-                            <span className="text-xs text-white/70">{entry.winRate}%</span>
-                            <Progress value={entry.winRate} className="ml-auto mt-1.5 w-16" gradient="linear-gradient(90deg,#8B5CF6,#35E0FF)" />
-                          </td>
-                          <td className="py-3.5 text-right font-display text-sm font-bold text-white">{formatNumber(entry.rankPoints)}</td>
-                          <td className="px-6 py-3.5 text-right">
-                            <span className={cn('inline-flex items-center gap-1 text-xs font-semibold', entry.trend > 0 ? 'text-volt' : entry.trend < 0 ? 'text-ember' : 'text-white/35')}>
-                              {entry.trend > 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : entry.trend < 0 ? <ArrowDownRight className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
-                              {Math.abs(entry.trend)}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                            </td>
+                            <td className="py-3.5">
+                              <Link to="/profile" className="flex items-center gap-3 hover:text-accent">
+                                <Avatar name={player.handle} size="sm" />
+                                <span>
+                                  <span className="block text-xs font-semibold text-text">@{player.handle}</span>
+                                  <span className="block text-[10px] text-muted">{player.city}</span>
+                                </span>
+                              </Link>
+                            </td>
+                            <td className="py-3.5"><StatusChip>{tier.label}</StatusChip></td>
+                            <td className="numeric py-3.5 text-right text-xs tabular-nums text-muted">{entry.wins} / {entry.losses}</td>
+                            <td className="py-3.5 text-right">
+                              <span className="numeric text-xs text-text">{entry.winRate}%</span>
+                              <ProgressTrack value={entry.winRate} label={`${player.handle} win rate`} className="ml-auto mt-1.5 w-16" />
+                            </td>
+                            <td className="py-3.5 text-right">
+                              <AnimatedNumber value={entry.rankPoints} className="text-sm font-semibold text-text" />
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Panel>
+            )}
           </>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {teamRows.map((team, index) => (
-              <div key={team.id} className="glass-gradient flex items-center gap-4 p-5">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl font-display text-sm font-bold text-ink-950" style={{ background: index === 0 ? 'var(--aurora)' : team.gradient }}>
+              <Panel key={team.id} className="flex items-center gap-4 p-5">
+                <span className={cn(
+                  'numeric grid h-10 w-10 shrink-0 place-items-center text-sm font-bold tabular-nums',
+                  index === 0 ? 'bg-accent text-canvas' : 'bg-raised text-text',
+                )}>
                   {index + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="truncate font-display text-sm font-bold text-white">{team.name}</p>
-                    <span className="chip !py-0.5 !text-[10px]">{team.tag}</span>
+                    <p className="truncate font-display text-sm font-semibold text-text">{team.name}</p>
+                    <StatusChip>{team.tag}</StatusChip>
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-white/45">
+                  <div className="numeric mt-2 flex items-center justify-between text-xs tabular-nums text-muted">
                     <span>{team.wins}W · {team.losses}L</span>
-                    <span className="font-display font-bold text-white">{formatNumber(team.rankPoints)} RP</span>
+                    <AnimatedNumber value={team.rankPoints} className="font-semibold text-text" />
                   </div>
-                  <Progress value={(team.rankPoints / 8000) * 100} gradient={team.gradient} className="mt-2" />
+                  <ProgressTrack
+                    value={team.rankPoints}
+                    max={8000}
+                    label={`${team.name} rank points`}
+                    className="mt-2"
+                  />
                 </div>
-              </div>
+              </Panel>
             ))}
+            {teamRows.length === 0 && <EmptyState title="No ranked teams" description="Team standings appear after confirmed results." />}
           </div>
         )}
 
-        <div className="mt-10 text-center">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+          <p className="flex items-center gap-2 text-xs text-muted">
+            <Activity className="h-4 w-4" aria-hidden="true" />
+            Only confirmed results affect these points.
+          </p>
           <Link to="/tournaments">
-            <Button variant="ghost">Compete to climb <Medal className="h-4 w-4" /></Button>
+            <Button variant="ghost">Compete to climb <Medal className="h-4 w-4" aria-hidden="true" /></Button>
           </Link>
         </div>
       </section>

@@ -1,13 +1,44 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronRight, Crown, ShieldCheck, Swords, Trophy } from 'lucide-react'
+import {
+  Activity,
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  ShieldCheck,
+  Swords,
+  Trophy,
+  Users,
+} from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
+import { tournamentStatusCopy, tournamentStatusTone } from '@/lib/statusCopy'
+import { formatDate } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtStrip } from '@/components/art/GameArt'
-import { Button, CardSkeleton, SectionHeading, Skeleton } from '@/components/ui/primitives'
-import { CrystalLiveCard, PageTransition, Stagger, StaggerItem } from '@/components/motion/Motion'
+import {
+  Button,
+  CardSkeleton,
+  Metric,
+  Panel,
+  SectionHeading,
+  Skeleton,
+  StatusChip,
+} from '@/components/ui/primitives'
+import {
+  AnimatedNumber,
+  CrystalLiveCard,
+  PageTransition,
+  ProgressTrack,
+  Reveal,
+  Stagger,
+  StaggerItem,
+} from '@/components/motion/Motion'
+import type { TournamentStatus } from '@/types'
+
+const statusRail: TournamentStatus[] = ['registering', 'check-in', 'live', 'upcoming', 'completed']
+const activeStatuses: TournamentStatus[] = ['registering', 'check-in', 'upcoming', 'live']
 
 export function LandingPage() {
   const { data: games, isLoading: gamesLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
@@ -15,77 +46,183 @@ export function LandingPage() {
     queryKey: queryKeys.tournaments({}),
     queryFn: () => repository.getTournaments(),
   })
+  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
 
-  const featured = tournaments?.filter((item) => item.featured || item.status === 'live').slice(0, 3) ?? []
-  const live = tournaments?.filter((item) => item.status === 'live') ?? []
-  const heroTournament = featured[0] ?? live[0]
+  const allEvents = tournaments ?? []
+  const liveCount = allEvents.filter((item) => item.status === 'live').length
+  const registrationCount = allEvents.filter((item) => item.status === 'registering').length
+  const featured = allEvents.filter((item) => item.featured || item.status === 'live').slice(0, 3)
+  const nextFixture = allEvents
+    .filter((item) => activeStatuses.includes(item.status))
+    .slice()
+    .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))[0]
+  const heroTournament = featured[0] ?? nextFixture ?? allEvents[0]
   const heroGame = heroTournament ? games?.find((game) => game.id === heroTournament.gameId) : undefined
+
+  const gameStats = new Map<string, { live: number; participants: number }>()
+  for (const event of allEvents) {
+    const current = gameStats.get(event.gameId) ?? { live: 0, participants: 0 }
+    if (event.status === 'live') current.live += 1
+    current.participants += event.currentParticipants
+    gameStats.set(event.gameId, current)
+  }
 
   return (
     <PageTransition>
-      {/* ---------------- HERO ---------------- */}
-      <section>
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-16 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:pb-20 lg:pt-20">
-          <div>
-            <h1 className="font-display text-4xl font-bold leading-tight tracking-tight text-white">
-              Tournaments, brackets and a verified rank.
+      <section className="border-b border-line">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-16">
+          <div className="min-w-0">
+            <StatusChip tone="accent">Competition control</StatusChip>
+            <h1 className="mt-5 font-display text-4xl font-semibold leading-tight tracking-tight text-text">
+              Every event, bracket and result in one operations view.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-white/55">
-              Find an event, register with your team, follow the bracket and submit results. Rank points come from confirmed competition, not self-reported scores.
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted">
+              Register for published events, check in with your roster, follow each round and submit results for
+              review. Rank points only move when a result is confirmed.
             </p>
-            <div className="mt-8">
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              <Metric
+                label="Live now"
+                value={<AnimatedNumber value={liveCount} />}
+                hint="Events in progress"
+                icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+              />
+              <Metric
+                label="Registration open"
+                value={<AnimatedNumber value={registrationCount} />}
+                hint="Events accepting entries"
+                icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
+              />
+              <Metric
+                label="Events listed"
+                value={<AnimatedNumber value={allEvents.length} />}
+                hint="Published in this workspace"
+                icon={<Trophy className="h-4 w-4" aria-hidden="true" />}
+              />
+              <Metric
+                label="Players ranked"
+                value={<AnimatedNumber value={players?.length ?? 0} />}
+                hint="Profiles on the board"
+                icon={<Users className="h-4 w-4" aria-hidden="true" />}
+              />
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/tournaments">
                 <Button size="lg">
-                  Explore tournaments
+                  Browse events
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
+              </Link>
+              <Link to="/leaderboards">
+                <Button size="lg" variant="ghost">View standings</Button>
               </Link>
             </div>
           </div>
 
-          {/* Hero operational panel — the live card is selected from repository data. */}
-          <div className="mx-auto w-full max-w-lg">
-            {tournamentsLoading || gamesLoading ? (
-              <div className="surface p-6 sm:p-8" aria-busy="true">
-                <Skeleton className="h-10 w-40" />
-                <Skeleton className="mt-5 h-7 w-3/4" />
-                <Skeleton className="mt-3 h-3 w-full" />
-                <Skeleton className="mt-2 h-3 w-5/6" />
-                <Skeleton className="mt-6 h-1.5 w-full" />
+          <Reveal className="min-w-0">
+            <Panel className="p-6">
+              <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
+                <div>
+                  <p className="eyebrow">Featured fixture</p>
+                  <p className="mt-1 text-xs text-muted">Selected from published event records</p>
+                </div>
+                <Swords className="h-5 w-5 text-muted" aria-hidden="true" />
               </div>
-            ) : heroTournament ? (
-              <div className="surface p-6 sm:p-8">
+
+              {tournamentsLoading || gamesLoading ? (
+                <div aria-busy="true">
+                  <Skeleton className="h-10 w-40" />
+                  <Skeleton className="mt-5 h-7 w-3/4" />
+                  <Skeleton className="mt-3 h-3 w-full" />
+                  <Skeleton className="mt-6 h-1.5 w-full" />
+                </div>
+              ) : heroTournament ? (
                 <CrystalLiveCard tournament={heroTournament} game={heroGame} />
-              </div>
-            ) : (
-              <div className="surface p-6 text-center sm:p-8">
-                <h2 className="font-display text-xl font-bold text-white">No featured tournament yet</h2>
-                <p className="mt-2 text-sm leading-relaxed text-white/55">
-                  The next arena is being prepared. Check back soon.
-                </p>
-                <Link to="/tournaments" className="mt-5 inline-flex">
-                  <Button variant="ghost" size="sm">
-                    Browse tournaments
-                  </Button>
-                </Link>
-              </div>
-            )}
-            <div className="mt-6">
-              <GameArtStrip />
-            </div>
-          </div>
+              ) : (
+                <div>
+                  <h2 className="font-display text-xl font-semibold text-text">No events published</h2>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    New events will appear here as soon as they are opened for registration.
+                  </p>
+                </div>
+              )}
+              <GameArtStrip className="mt-6" />
+            </Panel>
+          </Reveal>
         </div>
       </section>
 
-      {/* ---------------- FEATURED TOURNAMENTS ---------------- */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+      <section className="mx-auto grid max-w-7xl gap-5 px-4 py-12 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
+        <Panel className="p-6">
+          <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
+            <div>
+              <p className="eyebrow">Competition status</p>
+              <h2 className="mt-1 font-display text-xl font-semibold text-text">Board at a glance</h2>
+            </div>
+            <ShieldCheck className="h-5 w-5 text-muted" aria-hidden="true" />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {statusRail.map((status) => (
+              <div key={status} className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                <StatusChip tone={tournamentStatusTone[status]}>{tournamentStatusCopy[status]}</StatusChip>
+                <AnimatedNumber
+                  value={allEvents.filter((item) => item.status === status).length}
+                  className="text-sm font-semibold text-text"
+                />
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel className="p-6">
+          <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
+            <div>
+              <p className="eyebrow">Next fixture</p>
+              <h2 className="mt-1 font-display text-xl font-semibold text-text">Up next on the calendar</h2>
+            </div>
+            <CalendarDays className="h-5 w-5 text-muted" aria-hidden="true" />
+          </div>
+          {nextFixture ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusChip tone={tournamentStatusTone[nextFixture.status]} dot={nextFixture.status === 'live'}>
+                  {tournamentStatusCopy[nextFixture.status]}
+                </StatusChip>
+                <StatusChip>{nextFixture.region}</StatusChip>
+              </div>
+              <h3 className="font-display text-2xl font-semibold text-text">{nextFixture.title}</h3>
+              <p className="numeric text-sm text-muted">{formatDate(nextFixture.startDate)}</p>
+              <div className="flex items-center justify-between gap-3 text-xs text-muted">
+                <span>Slots filled</span>
+                <span className="numeric tabular-nums text-text">
+                  {nextFixture.currentParticipants}/{nextFixture.maxParticipants}
+                </span>
+              </div>
+              <ProgressTrack
+                value={nextFixture.currentParticipants}
+                max={nextFixture.maxParticipants}
+                label={`${nextFixture.title} capacity`}
+              />
+              <Link to={`/tournaments/${nextFixture.id}`} className="inline-flex">
+                <Button variant="secondary" size="sm">Open event brief</Button>
+              </Link>
+            </div>
+          ) : (
+            <p className="text-sm leading-relaxed text-muted">No active fixture is scheduled right now.</p>
+          )}
+        </Panel>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Open events"
-          title="Featured tournaments"
-          description="Register for open events across the supported titles."
+          eyebrow="Open and live"
+          title="Featured competitions"
+          description="Event status, entry and capacity come from the current event records."
           action={
-            <Link to="/tournaments" className="group flex items-center gap-1 text-sm font-semibold text-accent">
-              All tournaments
+            <Link to="/tournaments" className="flex items-center gap-1 text-sm font-semibold text-accent">
+              All events
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           }
@@ -96,24 +233,23 @@ export function LandingPage() {
           </div>
         ) : (
           <Stagger className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {featured.map((tournament) => (
-              <StaggerItem key={tournament.id} className="h-full">
-                <TournamentCard tournament={tournament} />
+            {featured.map((event) => (
+              <StaggerItem key={event.id} className="h-full">
+                <TournamentCard tournament={event} />
               </StaggerItem>
             ))}
           </Stagger>
         )}
       </section>
 
-      {/* ---------------- GAMES ---------------- */}
-      <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
         <SectionHeading
-          eyebrow="Choose your arena"
-          title="Games we run"
-          description="Seven titles with their own formats, identifiers and ranking paths."
+          eyebrow="Game index"
+          title="Supported titles"
+          description="Counts are derived from the published event records."
           action={
-            <Link to="/games" className="group flex items-center gap-1 text-sm font-semibold text-accent">
-              See all games
+            <Link to="/games" className="flex items-center gap-1 text-sm font-semibold text-accent">
+              All games
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           }
@@ -124,73 +260,54 @@ export function LandingPage() {
           </div>
         ) : (
           <Stagger className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {games?.slice(0, 4).map((game) => (
+            {(games ?? []).slice(0, 4).map((game) => (
               <StaggerItem key={game.id} className="h-full">
-                <GameCard game={game} />
+                <GameCard
+                  game={game}
+                  liveEvents={gameStats.get(game.id)?.live ?? 0}
+                  participants={gameStats.get(game.id)?.participants ?? 0}
+                />
               </StaggerItem>
             ))}
           </Stagger>
         )}
       </section>
 
-      {/* ---------------- HOW COMPETITION WORKS ---------------- */}
-      <section className="border-y border-line bg-surface/40 py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto mb-10 max-w-2xl text-center">
-            <p className="eyebrow justify-center">The pathway</p>
-            <h2 className="mt-2 font-display text-3xl font-bold text-white">From signup to verified rank</h2>
-          </div>
-          <div className="grid gap-5 md:grid-cols-3">
-            {[
-              {
-                icon: Swords,
-                title: 'Find your event',
-                text: 'Browse tournaments, filter by format and entry, then register your spot.',
-              },
-              {
-                icon: Trophy,
-                title: 'Play the bracket',
-                text: 'Check in, follow each round and submit results for review.',
-              },
-              {
-                icon: ShieldCheck,
-                title: 'Earn a verified rank',
-                text: 'Build a team, collect rank points from confirmed matches and climb the standings.',
-              },
-            ].map((item) => (
-              <div key={item.title} className="surface h-full p-6">
-                <span className="mb-5 grid h-11 w-11 place-items-center rounded-md border border-line bg-surface-raised text-accent">
-                  <item.icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="font-display text-lg font-bold text-white">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-white/55">{item.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------- FINAL CTA ---------------- */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="surface px-6 py-12 text-center sm:px-12">
-          <Crown className="mx-auto mb-4 h-6 w-6 text-accent" aria-hidden="true" />
-          <h2 className="font-display text-3xl font-bold text-white">Your next match is waiting</h2>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/55">
-            Create a free player profile, find an event and start competing.
-          </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Link to="/auth">
-              <Button size="lg">
-                Create free account
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </Link>
-            <Link to="/leaderboards">
-              <Button size="lg" variant="ghost">
-                View leaderboards
-              </Button>
-            </Link>
-          </div>
+      <section className="border-t border-line">
+        <div className="mx-auto grid max-w-7xl gap-4 px-4 py-12 sm:px-6 md:grid-cols-3 lg:px-8">
+          {[
+            {
+              icon: ClipboardList,
+              title: 'Entry rules',
+              text: 'Eligibility, check-in requirements and registration deadlines on every event brief.',
+              to: '/tournaments?status=registering',
+              action: 'Review open events',
+            },
+            {
+              icon: Trophy,
+              title: 'Standings',
+              text: 'Rank points move only after a submitted result passes review.',
+              to: '/leaderboards',
+              action: 'Open standings',
+            },
+            {
+              icon: ShieldCheck,
+              title: 'Result review',
+              text: 'Evidence notes and referee decisions stay attached to the match record.',
+              to: '/tournaments',
+              action: 'Track competitions',
+            },
+          ].map((item) => (
+            <Panel key={item.title} className="flex h-full flex-col p-5">
+              <item.icon className="h-5 w-5 text-muted" aria-hidden="true" />
+              <h2 className="mt-4 font-display text-lg font-semibold text-text">{item.title}</h2>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{item.text}</p>
+              <Link to={item.to} className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                {item.action}
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </Panel>
+          ))}
         </div>
       </section>
     </PageTransition>

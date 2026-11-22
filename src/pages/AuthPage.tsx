@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Gamepad2, LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ClipboardList, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react'
 import { isSupabaseMode } from '@/data'
 import { useAuth } from '@/store/useAuth'
-import { Button } from '@/components/ui/primitives'
-import { PageTransition } from '@/components/motion/Motion'
+import { Button, Panel, StatusChip } from '@/components/ui/primitives'
+import { PageTransition, Reveal } from '@/components/motion/Motion'
 
 export function AuthPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
@@ -45,116 +45,114 @@ export function AuthPage() {
 
   return (
     <PageTransition>
-      <section className="relative mx-auto grid min-h-[calc(100vh-8rem)] max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
-        {/* Left — pitch */}
-        <div className="hidden lg:block">
-          <div>
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-volt/30 bg-volt/10 px-3 py-1.5 text-xs font-semibold text-volt">
-              <Sparkles className="h-3.5 w-3.5" />
-              Your competitive identity
-            </div>
-            <h2 className="font-display text-4xl font-bold leading-tight tracking-tight text-white">
-              One profile.
-              <br />
-              Every arena.
-            </h2>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-white/50">
-              Link your game IDs, track your stats, enter tournaments and build a legacy that carries across every title you play.
-            </p>
-            <div className="mt-10 space-y-4">
-              {[
-                { icon: Gamepad2, title: 'Game-specific identities', text: 'One handle, all your player IDs in one place.' },
-                { icon: ShieldCheck, title: 'Transparent rankings', text: 'Rank points earned through real competition.' },
-                { icon: Sparkles, title: 'Achievements that last', text: 'Collect milestones across the whole platform.' },
-              ].map((item) => (
-                <div key={item.title} className="flex items-start gap-4">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/5 text-volt"><item.icon className="h-4 w-4" /></span>
-                  <div>
-                    <p className="text-sm font-semibold text-white">{item.title}</p>
-                    <p className="mt-0.5 text-xs text-white/45">{item.text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+      <section className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:px-8">
+        <Reveal className="min-w-0">
+          <StatusChip tone="accent">Competition workspace</StatusChip>
+          <h2 className="mt-5 font-display text-4xl font-semibold leading-tight tracking-tight text-text">
+            One profile for every event.
+          </h2>
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-muted">
+            Use your account to register, check in, submit results and keep one verified record across every title.
+          </p>
+          <div className="mt-10 space-y-3">
+            {[
+              {
+                icon: ClipboardList,
+                title: 'Registration and check-in',
+                text: 'Your event state stays attached to your player profile.',
+              },
+              {
+                icon: ShieldCheck,
+                title: 'Verified results',
+                text: 'Submitted scores enter the standings after review.',
+              },
+            ].map((item) => (
+              <Panel key={item.title} tight className="flex items-start gap-4">
+                <span className="grid h-10 w-10 shrink-0 place-items-center border border-line bg-raised text-accent">
+                  <item.icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-sm font-semibold text-text">{item.title}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{item.text}</span>
+                </span>
+              </Panel>
+            ))}
           </div>
-        </div>
+        </Reveal>
 
-        {/* Right — form */}
-        <div className="glass-gradient gradient-border-soft relative mx-auto w-full max-w-md overflow-hidden p-7 shadow-panel sm:p-9">
-          <div className="relative">
-            <div className="mb-7 flex rounded-xl border border-white/10 bg-white/5 p-1">
-              {(['signin', 'signup'] as const).map((option) => (
-                <button
-                  key={option}
-                  onClick={() => { setMode(option); setError('') }}
-                  className={`flex-1 rounded-lg py-2.5 text-xs font-semibold transition ${mode === option ? 'bg-[var(--aurora)] text-ink-950' : 'text-white/50 hover:text-white'}`}
-                >
-                  {option === 'signin' ? 'Sign in' : 'Create account'}
-                </button>
-              ))}
-            </div>
+        <Panel className="mx-auto w-full max-w-md p-7 sm:p-9">
+          <div className="mb-7 flex border border-line">
+            {(['signin', 'signup'] as const).map((option) => (
+              <button
+                key={option}
+                onClick={() => { setMode(option); setError(''); setNotice('') }}
+                aria-pressed={mode === option}
+                className={`flex-1 py-2.5 text-xs font-semibold transition ${mode === option ? 'bg-accent text-canvas' : 'bg-surface text-muted hover:text-text'}`}
+              >
+                {option === 'signin' ? 'Sign in' : 'Create account'}
+              </button>
+            ))}
+          </div>
 
-            <h1 className="font-display text-2xl font-bold text-white">
-              {mode === 'signin' ? 'Welcome back' : 'Join the arena'}
-            </h1>
-            <p className="mt-1.5 text-xs text-white/45">
-              {mode === 'signin' ? 'Sign in to pick up where you left off.' : 'Create your free competitive profile.'}
-            </p>
+          <h1 className="font-display text-2xl font-semibold text-text">
+            {mode === 'signin' ? 'Sign in to your workspace' : 'Create your player profile'}
+          </h1>
+          <p className="mt-1.5 text-xs text-muted">
+            {mode === 'signin' ? 'Use your registered credentials to continue.' : 'Create a free profile to enter competitions.'}
+          </p>
 
-            <form onSubmit={submit} className="mt-7 space-y-4">
-              {mode === 'signup' && (
-                <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/60">Player handle</span>
-                  <div className="relative">
-                    <UserRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
-                    <input className="field pl-10" placeholder="e.g. KampalaKid" value={handle} onChange={(event) => setHandle(event.target.value)} />
-                  </div>
-                </label>
-              )}
+          <form onSubmit={submit} className="mt-7 space-y-4">
+            {mode === 'signup' && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/60">Email address</span>
+                <span className="mb-1.5 block text-xs font-medium text-text">Player handle</span>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
-                  <input type="email" className="field pl-10" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+                  <UserRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                  <input className="field pl-10" placeholder="e.g. KampalaKid" value={handle} onChange={(event) => setHandle(event.target.value)} />
                 </div>
               </label>
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/60">Password</span>
-                <div className="relative">
-                  <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/30" />
-                  <input type="password" className="field pl-10" placeholder="At least 6 characters" value={password} onChange={(event) => setPassword(event.target.value)} />
-                </div>
-              </label>
+            )}
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-text">Email address</span>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input type="email" className="field pl-10" placeholder="you@example.com" value={email} onChange={(event) => setEmail(event.target.value)} />
+              </div>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-text">Password</span>
+              <div className="relative">
+                <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input type="password" className="field pl-10" placeholder="At least 6 characters" value={password} onChange={(event) => setPassword(event.target.value)} />
+              </div>
+            </label>
 
-              {error && <p className="rounded-lg border border-ember/30 bg-ember/10 px-3 py-2 text-xs text-ember">{error}</p>}
-              {notice && <p className="rounded-lg border border-aqua/30 bg-aqua/10 px-3 py-2 text-xs text-aqua">{notice}</p>}
-
-              <Button type="submit" size="lg" className="w-full">
-                {mode === 'signin' ? 'Sign in' : 'Create account'}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </form>
-
-            <div className="mt-6 rounded-xl border border-line bg-raised p-4">
-              <p className="text-xs font-semibold text-text">
-                {isSupabaseMode ? 'Server-backed workspace' : 'Local workspace'}
-              </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
-                {isSupabaseMode
-                  ? 'Use your registered account. Operations access is assigned by an administrator on the server.'
-                  : 'This browser stores your session and competition records. Use any valid email and a password of at least 6 characters.'}
-              </p>
+            <div aria-live="polite" className="space-y-2">
+              {error && <p className="border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
+              {notice && <p className="border border-info/40 bg-info/10 px-3 py-2 text-xs text-info">{notice}</p>}
             </div>
 
-            <p className="mt-5 text-center text-[11px] leading-relaxed text-white/35">
-              By continuing you agree to the platform's fair-play and community terms.
+            <Button type="submit" size="lg" className="w-full">
+              {mode === 'signin' ? 'Sign in' : 'Create account'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </form>
+
+          <div className="mt-6 border border-line bg-raised p-4">
+            <p className="text-xs font-semibold text-text">
+              {isSupabaseMode ? 'Server-backed workspace' : 'Local workspace'}
             </p>
-            <Link to="/" className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-white/50 hover:text-accent">
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to home
-            </Link>
+            <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+              {isSupabaseMode
+                ? 'Use your registered account. Operations access is assigned by an administrator on the server.'
+                : 'This browser stores your session and competition records. Use any valid email and a password of at least 6 characters.'}
+            </p>
           </div>
-        </div>
+
+          <Link to="/" className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-muted hover:text-accent">
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to home
+          </Link>
+        </Panel>
       </section>
     </PageTransition>
   )
