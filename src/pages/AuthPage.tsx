@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, Check, Gamepad2, LockKeyhole, Mail, Shield, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Gamepad2, LockKeyhole, Mail, Shield, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { isSupabaseMode } from '@/data'
 import { useAuth } from '@/store/useAuth'
 import { Button } from '@/components/ui/primitives'
@@ -54,10 +54,10 @@ export function AuthPage() {
               <Sparkles className="h-3.5 w-3.5" />
               Your competitive identity
             </div>
-            <h2 className="font-display text-5xl font-bold leading-tight tracking-tight text-white">
+            <h2 className="font-display text-4xl font-bold leading-tight tracking-tight text-white">
               One profile.
               <br />
-              <span className="gradient-text">Every arena.</span>
+              Every arena.
             </h2>
             <p className="mt-5 max-w-md text-sm leading-relaxed text-white/50">
               Link your game IDs, track your stats, enter tournaments and build a legacy that carries across every title you play.
@@ -81,9 +81,7 @@ export function AuthPage() {
         </div>
 
         {/* Right — form */}
-        <div className="glass-gradient gradient-border-soft holo relative mx-auto w-full max-w-md overflow-hidden p-7 shadow-panel sm:p-9">
-          <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet/20 blur-[80px]" />
-          <div className="absolute -bottom-20 -left-16 h-48 w-48 rounded-full bg-volt/10 blur-[80px]" />
+        <div className="glass-gradient gradient-border-soft relative mx-auto w-full max-w-md overflow-hidden p-7 shadow-panel sm:p-9">
           <div className="relative">
             <div className="mb-7 flex rounded-xl border border-white/10 bg-white/5 p-1">
               {(['signin', 'signup'] as const).map((option) => (
@@ -172,7 +170,10 @@ export function AuthPage() {
             <p className="mt-5 text-center text-[11px] leading-relaxed text-white/35">
               By continuing you agree to the platform's fair-play and community terms.
             </p>
-            <Link to="/" className="mt-3 block text-center text-xs text-white/50 hover:text-volt">← Back to home</Link>
+            <Link to="/" className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-white/50 hover:text-accent">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Back to home
+            </Link>
           </div>
         </div>
       </section>

@@ -39,7 +39,6 @@ export function DashboardPage() {
   return (
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-12">
-        <div className="pointer-events-none absolute -left-20 top-0 h-72 w-72 rounded-full bg-volt/10 blur-[110px]" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-5">
@@ -93,7 +92,7 @@ export function DashboardPage() {
             <div>
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold text-white">My tournaments</h2>
-                <Link to="/tournaments" className="text-xs font-semibold text-volt hover:underline">Browse all →</Link>
+                <Link to="/tournaments" className="text-xs font-semibold text-accent hover:underline">Browse all</Link>
               </div>
               {myTournaments.length ? (
                 <div className="space-y-3">
@@ -102,7 +101,7 @@ export function DashboardPage() {
                     const checkedIn = playerId && event.checkedInPlayerIds.includes(playerId)
                     return (
                       <Link key={event.id} to={`/tournaments/${event.id}`}>
-                        <div className="glass-gradient holo flex flex-col gap-4 p-4 transition hover:border-volt/30 sm:flex-row sm:items-center">
+                        <div className="glass-gradient flex flex-col gap-4 p-4 transition hover:border-volt/30 sm:flex-row sm:items-center">
                           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl" style={{ background: event.gradient }}>
                             <Gamepad2 className="h-5 w-5 text-white" />
                           </span>
@@ -140,7 +139,7 @@ export function DashboardPage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {liveEvents.map((event) => (
                   <Link key={event.id} to={`/tournaments/${event.id}`}>
-                    <div className="glass-gradient holo flex items-center gap-3 p-4">
+                    <div className="glass-gradient flex items-center gap-3 p-4">
                       <span className="h-10 w-1 rounded-full" style={{ background: event.gradient }} />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-white">{event.title}</p>

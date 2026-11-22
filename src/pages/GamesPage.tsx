@@ -33,15 +33,14 @@ export function GamesPage() {
   return (
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-16 sm:py-20">
-        <div className="pointer-events-none absolute right-1/4 top-0 h-72 w-72 rounded-full bg-violet/20 blur-[120px]" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <Badge tone="aqua" className="mb-5">
               <Gamepad2 className="h-3 w-3" aria-hidden="true" />
               7 battlegrounds
             </Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              Pick your <span className="gradient-text">arena</span>
+            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
+              Pick your arena
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
               Every game has its own formats, identifiers and ranking paths. Choose your field and find your next event.
@@ -150,7 +149,7 @@ export function GameDetailPage() {
                   <Badge tone="neutral">{game.genre}</Badge>
                   <Badge tone="volt">{game.scope === 'both' ? 'Solo & Team' : `${game.scope} play`}</Badge>
                 </div>
-                <h1 className="line-clamp-2 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">{game.name}</h1>
+                <h1 className="line-clamp-2 font-display text-4xl font-bold tracking-tight text-white">{game.name}</h1>
                 <p className="mt-2 font-display text-lg" style={{ color: game.accent }}>{game.tagline}</p>
               </div>
             </div>

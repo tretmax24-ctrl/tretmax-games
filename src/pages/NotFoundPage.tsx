@@ -5,7 +5,7 @@ import { Button, EmptyState } from '@/components/ui/primitives'
 export function NotFoundPage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-28">
-      <p className="mb-4 text-center font-display text-8xl font-bold gradient-text">404</p>
+      <p className="mb-4 text-center font-display text-4xl font-bold text-white">404</p>
       <EmptyState
         title="Off the map"
         description="The page you're looking for doesn't exist or has moved."

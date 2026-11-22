@@ -63,7 +63,7 @@ function PanelSkeleton({ rows = 3, className }: { rows?: number; className?: str
   )
 }
 
-/** Recharts tooltip chrome: deep glass with a champagne hairline. */
+/** Recharts tooltip: flat surface with a champagne hairline. */
 function ChartTooltip({ active, payload, label }: TooltipProps<number, string>) {
   if (!active || !payload?.length) return null
   return (
@@ -92,13 +92,6 @@ const KPI_ICONS = {
   'open-disputes': Flag,
 } as const
 
-const KPI_ACCENTS: Record<AdminKpi['tone'], { text: string; line: string }> = {
-  ice: { text: 'text-aqua', line: 'var(--ice)' },
-  champagne: { text: 'text-champagne', line: 'var(--champagne)' },
-  violet: { text: 'text-violet', line: '#8b5cf6' },
-  coral: { text: 'text-ember', line: '#ff6b6b' },
-}
-
 export function KpiStrip({ kpis, loading }: { kpis: AdminKpi[]; loading: boolean }) {
   if (loading) {
     return (
@@ -116,13 +109,11 @@ export function KpiStrip({ kpis, loading }: { kpis: AdminKpi[]; loading: boolean
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {kpis.map((kpi) => {
         const Icon = KPI_ICONS[kpi.id]
-        const accent = KPI_ACCENTS[kpi.tone]
         return (
-          <article key={kpi.id} className="glass relative min-w-0 overflow-hidden px-4 py-4">
-            <span aria-hidden="true" className="absolute inset-x-4 top-0 h-px" style={{ background: accent.line }} />
+          <article key={kpi.id} className="surface min-w-0 px-4 py-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/55">{kpi.label}</p>
-              <span className={cn('grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/10 bg-white/5', accent.text)}>
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-accent">
                 <Icon aria-hidden="true" className="h-3.5 w-3.5" />
               </span>
             </div>
@@ -169,7 +160,7 @@ export function PulseChart({ trend, summary, loading }: { trend: AdminTrendPoint
               aria-pressed={visible[series.key]}
               onClick={() => setVisible((current) => ({ ...current, [series.key]: !current[series.key] }))}
               className={cn(
-                'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-transform duration-200 hover:-translate-y-0.5',
+                'inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11px] font-semibold transition-opacity hover:opacity-90',
                 visible[series.key]
                   ? 'border-white/15 bg-white/[0.06] text-white'
                   : 'border-white/[0.06] text-white/45',
@@ -402,7 +393,7 @@ export function PriorityQueue({ items, loading }: { items: PriorityItem[]; loadi
         <li key={`${item.kind}-${item.id}`}>
           <Link
             to={item.href}
-            className="group flex h-full flex-col gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 transition-transform duration-200 hover:-translate-y-0.5 hover:border-champagne/40"
+            className="group flex h-full flex-col gap-1.5 rounded-md border border-line bg-surface-raised px-4 py-3 transition-opacity hover:opacity-90"
           >
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={item.kind === 'dispute' ? 'ember' : 'violet'}>{item.kind}</Badge>
@@ -445,8 +436,8 @@ export function ActivityStream({ audit, summary, loading }: { audit: AuditEntry[
           </li>
         ))}
       </ul>
-      <Link to="/admin/audit" className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-volt hover:underline">
-        View all →
+      <Link to="/admin/audit" className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold text-accent hover:underline">
+        View all
       </Link>
     </div>
   )

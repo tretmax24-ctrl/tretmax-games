@@ -243,7 +243,7 @@ export function ProfilePage() {
       {/* Edit modal */}
       {editing && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
-            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setEditing(false)} />
+            <div className="absolute inset-0 bg-black/80" onClick={() => setEditing(false)} />
             <div className="glass-gradient relative w-full max-w-lg p-6">
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold text-white">Edit profile</h2>

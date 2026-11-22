@@ -60,15 +60,14 @@ export function TournamentsPage() {
   return (
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-16 sm:py-20">
-        <div className="pointer-events-none absolute right-1/3 top-0 h-80 w-80 rounded-full bg-ember/15 blur-[130px]" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <Badge tone="ember" className="mb-5">
               <Trophy className="h-3 w-3" aria-hidden="true" />
               The competition hub
             </Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              Find your <span className="gradient-text-ember">next battle</span>
+            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
+              Find your next battle
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
               Free and paid events across seven games. Filter by format, entry and status — then lock in your spot.
@@ -252,7 +251,7 @@ export function TournamentDetailPage() {
             <Badge tone="neutral">{game?.name}</Badge>
             {tournament.featured && <Badge tone="magenta">Featured</Badge>}
           </div>
-          <h1 className="mt-5 line-clamp-2 max-w-3xl font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          <h1 className="mt-5 line-clamp-2 max-w-3xl font-display text-4xl font-bold tracking-tight text-white">
             {tournament.title}
           </h1>
           <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-relaxed text-white/55">{tournament.description}</p>
@@ -325,7 +324,7 @@ export function TournamentDetailPage() {
                 <div className="glass-gradient p-6">
                   <div className="mb-4 flex items-center justify-between">
                     <h3 className="font-display text-base font-bold text-white">Current standings</h3>
-                    <button onClick={() => setTab('standings')} className="text-xs text-volt hover:underline">Full table →</button>
+                    <button onClick={() => setTab('standings')} className="text-xs text-accent hover:underline">Full table</button>
                   </div>
                   <StandingsTable standings={tournament.standings.slice(0, 3)} />
                 </div>
@@ -375,9 +374,8 @@ export function TournamentDetailPage() {
 
           {/* Registration sidebar */}
           <aside className="space-y-5">
-            <div className="glass-gradient sticky top-24 overflow-hidden p-6">
-              <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-[var(--aurora)] opacity-10 blur-3xl" />
-              <div className="relative">
+            <div className="glass-gradient sticky top-24 p-6">
+              <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-volt/80">
                   {tournament.status === 'completed' ? 'Event archived' : 'Entry'}
                 </p>

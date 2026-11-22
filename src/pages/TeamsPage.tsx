@@ -44,12 +44,11 @@ export function TeamsPage() {
   return (
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-14">
-        <div className="pointer-events-none absolute right-1/4 top-0 h-72 w-72 rounded-full bg-aqua/15 blur-[120px]" />
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-end md:justify-between lg:px-8">
           <Reveal>
             <Badge tone="aqua" className="mb-4"><Users className="h-3 w-3" /> Squads</Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              Build your <span className="gradient-text">legacy</span>
+            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
+              Build your legacy
             </h1>
             <p className="mt-3 max-w-xl text-sm text-white/50">Create a team, lead it to trophies and build a competitive identity that outlasts any single tournament.</p>
           </Reveal>
@@ -83,7 +82,7 @@ export function TeamsPage() {
 
       {creating && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
-            <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setCreating(false)} />
+            <div className="absolute inset-0 bg-black/80" onClick={() => setCreating(false)} />
             <form
               onSubmit={submit}
               className="glass-gradient relative w-full max-w-lg p-7"
@@ -129,7 +128,7 @@ export function TeamsPage() {
 function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; players?: import('@/types').Player[]; viewerId: string }) {
   const members = players?.filter((player) => team.memberIds.includes(player.id)) ?? []
   return (
-    <div className="glass-gradient holo h-full overflow-hidden p-5">
+    <div className="glass-gradient h-full overflow-hidden p-5">
       <div className="flex items-start gap-4">
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-sm font-bold text-white shadow-lg" style={{ background: team.gradient }}>
           {team.tag.slice(0, 3)}

@@ -56,9 +56,8 @@ export function AdminPage() {
       <div className="flex min-h-screen flex-col bg-obsidian-950 lg:flex-row">
         <AdminRail visibleModules={modules} showLegacy={isOwner} />
         <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-          <header className="relative mb-7 overflow-hidden border-b border-white/[0.08] pb-6">
-            <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-violet/20 blur-[80px]" />
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="relative mb-7 border-b border-line pb-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge tone="violet" dot>Command center</Badge>
@@ -66,7 +65,7 @@ export function AdminPage() {
                   <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
                 </div>
                 <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Operations <span className="gradient-text">overview</span>
+                  Operations overview
                 </h1>
                 <p className="mt-2 max-w-2xl text-xs leading-relaxed text-white/55">
                   {modeNote(

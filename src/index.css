@@ -234,7 +234,8 @@ body {
   }
   .field:focus {
     background: var(--surface-raised);
-    box-shadow: 0 0 0 3px rgba(216, 195, 160, 0.12);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .chip {
@@ -244,7 +245,7 @@ body {
     border: 1px solid var(--border);
     border-radius: 4px;
     background: var(--surface-raised);
-    padding: 0.125rem 0.625rem;
+    padding: 0.25rem 0.625rem;
     font-size: 0.75rem;
     line-height: 1rem;
     font-weight: 500;

@@ -31,15 +31,14 @@ export function LeaderboardsPage() {
   return (
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-16 sm:py-20">
-        <div className="pointer-events-none absolute left-1/3 top-0 h-80 w-80 rounded-full bg-violet/20 blur-[130px]" />
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <Badge tone="violet" className="mb-5">
               <Crown className="h-3 w-3" />
               Season 3 standings
             </Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-              The <span className="gradient-text">leaderboard</span>
+            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
+              The leaderboard
             </h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
               Rank points are earned through tournament participation, wins and consistency. Transparent math, no arbitrary scores.
