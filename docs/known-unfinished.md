@@ -29,11 +29,13 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 
 ## Administration
 
-**Working in mock mode:** operational overview with sample telemetry, tournament creation and status changes, participant check-in confirmation, result approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail.
+**Crystal Ops command center is complete** in both modes: derived operational overview with analytics charts, tournament management and registration check-in, result review, dispute triage, and an activity/audit view.
+
+**Working in mock mode:** operational overview with derived telemetry, tournament creation and status changes, participant check-in confirmation, result approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail.
 
 **Working in Supabase mode:** the same flows read and write Postgres rows. Roles are server-enforced, and `audit_entries` is append-only via triggers with no client update/delete grant.
 
-**Still missing:** Owner approvals UI, immutable external audit export, file/evidence storage, automated anti-cheat, real notifications to other users, announcements publishing, financial review, and multi-admin concurrency controls.
+**Deferred to later backend phases:** Owner approvals UI, immutable external audit export, file/evidence storage, automated anti-cheat, real notifications to other users, announcements publishing, financial review, and multi-admin concurrency controls. None of these are faked in the current build; each needs server-side schema, storage, or worker support that is deliberately outside this slice.
 
 ## Data access detail
 
@@ -46,3 +48,10 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 - Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop and mobile, with animations captured at a deterministic reduced-motion frame.
 - Automated snapshots cannot replace a full manual WCAG audit, and platform-specific baselines need deliberate regeneration after browser/OS upgrades.
 - Still missing: a full manual WCAG audit.
+
+## Phase status
+
+The free-entry application is **feature-complete and handed off**. The only product phase still
+waiting is money integration; nothing in this build implements or implies live payments. The exact
+seam, the work required when approved, and the release gate are recorded in
+[money-integration-handoff.md](money-integration-handoff.md).

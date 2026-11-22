@@ -15,7 +15,7 @@ This repository contains the local-demo vertical slice. It runs entirely in the 
 - Global/per-game leaderboards with transparent rank-point math and chart visuals
 - Teams listing and team creation
 - Notifications centre with read/unread state and realtime-style updates
-- Admin command center: operations overview, tournament creation/status control, participant check-ins, result review, dispute triage and an audit log
+- Crystal Ops admin command center: derived analytics, tournament and registration management, result review, dispute triage and an activity log
 - **Opt-in Supabase backend**: real tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from real rows
 - Persistent application state via `localStorage` in mock mode (registrations, check-ins, profile edits, teams, notifications, admin decisions)
 - Locally vendored third-party motion assets in `public/motion` (see `public/motion/CREDITS.md`)
@@ -68,7 +68,9 @@ See [docs/setup.md](docs/setup.md) for migrations, credentials and environment d
 - Wallet/payments are **not active**. No deposits, withdrawals or payouts occur, and no money tables exist.
 - Tournament entry fees and prize pools are descriptive configuration only — they are never charged.
 
-See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list.
+The free-entry application is feature-complete and waiting for money integration; the seam and
+release gate are documented in [docs/money-integration-handoff.md](docs/money-integration-handoff.md).
+See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list of deferred work.
 
 ## Documentation
 
@@ -76,4 +78,5 @@ See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list.
 - [Architecture](docs/architecture.md)
 - [Deployment](docs/deployment.md)
 - [Known unfinished work](docs/known-unfinished.md)
+- [Money integration handoff](docs/money-integration-handoff.md)
 - [Supabase integration design](docs/superpowers/specs/2026-11-21-supabase-integration-design.md)
