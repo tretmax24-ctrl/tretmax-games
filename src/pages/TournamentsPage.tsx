@@ -20,6 +20,7 @@ import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { cn, formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
 import { TournamentCard } from '@/components/cards/TournamentCard'
+import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
 import { Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorState, Progress } from '@/components/ui/primitives'
 import { LivePulse, PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
 import { LottieAsset } from '@/components/motion/LottieAsset'
@@ -74,6 +75,7 @@ export function TournamentsPage() {
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
               Free and paid events across seven games. Filter by format, entry and status — then lock in your spot.
             </p>
+            <GameArtStrip className="mt-8" />
           </Reveal>
         </div>
       </section>
@@ -219,8 +221,8 @@ export function TournamentDetailPage() {
     <PageTransition>
       {/* Hero */}
       <section className="relative overflow-hidden border-b border-white/[0.08]">
-        <div className="absolute inset-0 opacity-30" style={{ background: tournament.gradient }} />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/40" />
+        <GameArtBackdrop gameId={tournament.gameId} eager className="absolute inset-0" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/35" />
         <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <Link to="/tournaments" className="mb-8 inline-flex items-center gap-2 text-xs text-white/50 transition hover:text-volt">
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -234,10 +236,10 @@ export function TournamentDetailPage() {
             <Badge tone="neutral">{game?.name}</Badge>
             {tournament.featured && <Badge tone="magenta">Featured</Badge>}
           </div>
-          <h1 className="mt-5 max-w-3xl font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          <h1 className="mt-5 line-clamp-2 max-w-3xl font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
             {tournament.title}
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/55">{tournament.description}</p>
+          <p className="mt-4 line-clamp-3 max-w-2xl text-sm leading-relaxed text-white/55">{tournament.description}</p>
         </div>
       </section>
 
@@ -255,7 +257,7 @@ export function TournamentDetailPage() {
                 <div key={label} className="glass p-4">
                   <Icon className="mb-3 h-4 w-4 text-volt/70" />
                   <p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p>
-                  <p className="mt-1 font-display text-sm font-bold text-white">{value}</p>
+                  <p className="mt-1 font-display text-sm font-bold tabular-nums text-white">{value}</p>
                 </div>
               ))}
             </div>
@@ -361,14 +363,14 @@ export function TournamentDetailPage() {
                   {tournament.status === 'completed' ? 'Event archived' : 'Entry'}
                 </p>
                 <div className="mt-2 flex items-baseline gap-2">
-                  <span className="font-display text-4xl font-bold text-white">
+                  <span className="font-display text-4xl font-bold tabular-nums text-white">
                     {formatCurrency(tournament.entryFee, tournament.currency)}
                   </span>
                 </div>
                 <div className="mt-5">
-                  <div className="mb-2 flex justify-between text-xs">
+                  <div className="mb-2 flex justify-between gap-2 text-xs">
                     <span className="text-white/45">{slotsLeft > 0 ? `${slotsLeft} slots remaining` : 'Bracket full'}</span>
-                    <span className="text-white/70">{tournament.currentParticipants}/{tournament.maxParticipants}</span>
+                    <span className="shrink-0 tabular-nums text-white/70">{tournament.currentParticipants}/{tournament.maxParticipants}</span>
                   </div>
                   <Progress value={fill} gradient={tournament.gradient} />
                 </div>
@@ -486,16 +488,16 @@ function StandingsTable({ standings, showPrize }: { standings: import('@/types')
             <tr key={entry.participantId} className="text-white/70">
               <td className="py-3">
                 <span className={cn(
-                  'grid h-7 w-7 place-items-center rounded-lg font-display text-xs font-bold',
+                  'grid h-7 w-7 place-items-center rounded-lg font-display text-xs font-bold tabular-nums',
                   entry.rank === 1 ? 'bg-[var(--aurora)] text-ink-950' : entry.rank <= 3 ? 'bg-violet/20 text-violet' : 'bg-white/5 text-white/50',
                 )}>
                   {entry.rank}
                 </span>
               </td>
               <td className="py-3 font-medium text-white/90">{entry.label}</td>
-              <td className="py-3 text-right text-xs text-white/50">{entry.wins}–{entry.losses}</td>
-              <td className="py-3 text-right font-display font-bold text-white">{entry.points}</td>
-              {showPrize && <td className="py-3 text-right text-xs font-semibold text-volt">{entry.prize ?? '—'}</td>}
+              <td className="py-3 text-right text-xs tabular-nums text-white/50">{entry.wins}–{entry.losses}</td>
+              <td className="py-3 text-right font-display font-bold tabular-nums text-white">{entry.points}</td>
+              {showPrize && <td className="py-3 text-right text-xs font-semibold tabular-nums text-volt">{entry.prize ?? '—'}</td>}
             </tr>
           ))}
         </tbody>

@@ -8,6 +8,7 @@ import { gameIcons } from '@/lib/gameIcons'
 import { cn, formatNumber } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
+import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
 import { Avatar, Badge, Button, CardSkeleton, EmptyState, Progress } from '@/components/ui/primitives'
 import { PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
 import { useState } from 'react'
@@ -34,6 +35,7 @@ export function GamesPage() {
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-white/50">
               Every game has its own formats, identifiers and ranking paths. Choose your field and find your next event.
             </p>
+            <GameArtStrip className="mt-8" />
           </Reveal>
           <div className="mt-8 flex flex-wrap items-center gap-2">
             <ListFilter className="mr-1 h-4 w-4 text-white/35" />
@@ -113,8 +115,8 @@ export function GameDetailPage() {
     <PageTransition>
       {/* Game hero */}
       <section className="relative overflow-hidden border-b border-white/[0.08]">
-        <div className="absolute inset-0 opacity-25" style={{ background: game.gradient }} />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/80 to-transparent" />
+        <GameArtBackdrop gameId={game.id} eager className="absolute inset-0" />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/25" />
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <Link to="/games" className="mb-8 inline-flex items-center gap-2 text-xs text-white/50 transition hover:text-volt">
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -125,12 +127,12 @@ export function GameDetailPage() {
               <div className="grid h-24 w-24 shrink-0 place-items-center rounded-3xl shadow-2xl" style={{ background: game.gradient }}>
                 <Icon className="h-12 w-12 text-white" strokeWidth={1.6} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="mb-3 flex flex-wrap gap-2">
                   <Badge tone="neutral">{game.genre}</Badge>
                   <Badge tone="volt">{game.scope === 'both' ? 'Solo & Team' : `${game.scope} play`}</Badge>
                 </div>
-                <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">{game.name}</h1>
+                <h1 className="line-clamp-2 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">{game.name}</h1>
                 <p className="mt-2 font-display text-lg" style={{ color: game.accent }}>{game.tagline}</p>
               </div>
             </div>
