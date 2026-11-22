@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Check, Edit3, Gamepad2, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
-import { repository } from '@/data'
+import { isSupabaseMode, repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
+import { useAccess } from '@/lib/access'
+import { permissionsFor, primaryRole, roleMeta } from '@/lib/rbac'
 import { queryKeys } from '@/lib/query'
 import { rankTier } from '@/lib/ranking'
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils'
@@ -14,6 +16,10 @@ import type { Player } from '@/types'
 
 export function ProfilePage() {
   const { playerId, email, updateHandle } = useAuth()
+  const access = useAccess()
+  const category = primaryRole(access)
+  const role = roleMeta[category]
+  const permissions = permissionsFor(category)
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Partial<Player>>({})
@@ -175,6 +181,31 @@ export function ProfilePage() {
           </div>
 
           <aside className="space-y-6">
+            <div className="glass-gradient p-6" data-role-panel>
+              <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
+                <ShieldCheck className="h-4 w-4 text-violet" aria-hidden="true" />
+                Access & permissions
+              </h3>
+              <div className="mt-4 space-y-3 text-xs text-white/50">
+                <div className="flex items-center justify-between gap-3">
+                  <span>Role</span>
+                  <Badge tone={role.tone} dot>{role.label}</Badge>
+                </div>
+                <div className="flex justify-between"><span>Access level</span><span className="text-white/80">{role.accessLevel}</span></div>
+              </div>
+              <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-white/40">Permissions</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {permissions.map((permission) => (
+                  <Badge key={permission} tone="neutral">{permission}</Badge>
+                ))}
+              </div>
+              <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-[11px] leading-relaxed text-white/45">
+                {isSupabaseMode
+                  ? 'Permissions are enforced by Postgres/RLS and staff assignments scoped to tournaments.'
+                  : 'Mock role preview only — switch roles from the account menu to see how access changes.'}
+              </p>
+            </div>
+
             <div className="glass-gradient p-6">
               <h3 className="font-display text-base font-bold text-white">Rank progression</h3>
               <p className="mt-1 text-xs text-white/40">Current tier: <span style={{ color: tier.color }}>{tier.label}</span></p>

@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { isSupabaseMode, repository } from '@/data'
+import { hasPermission, primaryRole, roleMeta, type RoleCategory } from '@/lib/rbac'
+import { useAccess } from '@/lib/access'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
@@ -187,7 +189,11 @@ function NotificationBell() {
 }
 
 function UserMenu() {
-  const { playerId, email, handle, role, signOut, signInAsDemoAdmin, switchRole } = useAuth()
+  const { playerId, email, handle, role, demoRole, setDemoRole, signOut, signInAsDemoAdmin, switchRole } = useAuth()
+  const access = useAccess()
+  const category = primaryRole(access)
+  const meta = roleMeta[category]
+  const canPreview = !isSupabaseMode && (role === 'admin' || role === 'owner')
   const [open, setOpen] = useState(false)
   const [menuError, setMenuError] = useState('')
   const navigate = useNavigate()
@@ -228,11 +234,25 @@ function UserMenu() {
             <div className="px-3 py-2">
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-semibold text-white">@{handle}</p>
-                {(role === 'admin' || role === 'owner') && (
-                  <Badge tone="violet">{isSupabaseMode ? 'Admin' : 'Demo admin'}</Badge>
-                )}
+                <span data-role-label><Badge tone={meta.tone} dot>{meta.label}</Badge></span>
               </div>
               <p className="truncate text-[11px] text-white/50">{email}</p>
+              <p className="mt-1 text-[10px] uppercase tracking-wider text-white/40">{meta.accessLevel} access</p>
+              {canPreview && (
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-white/40">Preview role</span>
+                  <select
+                    className="field py-1.5 text-[11px]"
+                    aria-label="Preview role"
+                    value={demoRole}
+                    onChange={(event) => setDemoRole(event.target.value as RoleCategory)}
+                  >
+                    {(Object.keys(roleMeta) as RoleCategory[]).map((value) => (
+                      <option key={value} value={value}>{roleMeta[value].label}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
             <div className="my-1 divider-gradient" />
             {[
@@ -326,7 +346,8 @@ function UserMenu() {
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
-  const { role } = useAuth()
+  const access = useAccess()
+  const canViewAdmin = hasPermission(access, 'admin.view')
 
   useEffect(() => {
     setMobileOpen(false)
@@ -363,7 +384,7 @@ function Header() {
               )}
             </NavLink>
           ))}
-          {role === 'admin' && (
+          {canViewAdmin && (
             <NavLink
               to="/admin/overview"
               className={({ isActive }) =>
@@ -429,7 +450,7 @@ function Header() {
               <CircleUserRound className="h-4 w-4" aria-hidden="true" />
               Dashboard
             </Link>
-            {role === 'admin' && (
+            {canViewAdmin && (
               <Link
                 to="/admin/overview"
                 onClick={() => setMobileOpen(false)}
