@@ -48,12 +48,12 @@ Apply `supabase/migrations/*.sql` in filename order to the target project before
 
 ## Performance notes
 
-Route-level code splitting is enabled: every screen is a separate lazy chunk, and Recharts loads only with the admin/chart views. The Lottie player uses the light SVG build (`lottie-web/build/player/lottie_light`) loaded on demand.
+Route-level code splitting is enabled: every screen is a separate lazy chunk, and Recharts loads only with the admin/chart views. The Lottie player uses the light SVG build (`lottie-web/build/player/lottie_light`) loaded on demand. Vendor chunks are split by package so frequently changing app code does not invalidate React, the router, TanStack Query, Framer Motion, Supabase or Lucide in the browser cache.
 
-Initial JS gzip after splitting:
+| Stage | Entry/app JS | Lazily loaded |
+| --- | --- | --- |
+| Before route splitting | 970.57 kB raw / 274.11 kB gzip (main) + 761.90 kB / 204.25 kB gzip (lottie) | — |
+| After route splitting | 434.46 kB raw / 139.26 kB gzip (main, incl. React Router v7) | lottie 170.05 kB / 48.60 kB gzip; Recharts 395.77 kB / 108.78 kB gzip |
+| Current vendor split | 95.09 kB / 29.27 kB gzip (entry) + 590.12 kB / 174.31 kB gzip (vendors) = 685.21 kB / 203.58 kB gzip total | lottie 170.05 kB / 48.60 kB gzip; Recharts 393.57 kB / 108.12 kB gzip |
 
-| Before | After |
-| --- | --- |
-| 970.57 kB raw / 274.11 kB gzip (main) + 761.90 kB / 204.25 kB gzip (lottie) | 434.46 kB / 139.26 kB gzip (main, incl. React Router v7); lottie 170.05 kB / 48.60 kB gzip, lazy; Recharts 395.77 kB / 108.78 kB gzip, lazy |
-
-With `@supabase/supabase-js` included, the main chunk is now **664.83 kB raw / 198.98 kB gzip**, and Vite emits a chunk-size warning (threshold 500 kB). The Supabase client is loaded even in mock mode because repository selection happens at module load; lazy-loading it would require an asynchronous repository seam. Lottie (170.05 kB / 48.60 kB gzip) and Recharts (395.77 kB / 108.78 kB gzip) remain lazy. Run `npm run analyze` to inspect the current graph.
+The Supabase client is still eager because repository selection happens at module load; lazy-loading it would require an asynchronous repository seam. Splitting vendors removes the Vite 500 kB warning and improves caching, but it does not change the total initial download. Individual largest chunks are `supabase-vendor` 230.49 kB, `react-vendor` 143.05 kB, `motion-vendor` 112.59 kB and `BarChart` 393.57 kB (lazy). Run `npm run analyze` to inspect the current graph.

@@ -26,4 +26,20 @@ export default defineConfig(({ mode }) => ({
     port: 5173,
     host: true,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const path = id.replace(/\\/g, '/')
+          if (!path.includes('/node_modules/')) return
+          if (path.includes('/react/') || path.includes('/react-dom/') || path.includes('/scheduler/')) return 'react-vendor'
+          if (path.includes('/react-router/') || path.includes('/@remix-run/')) return 'router-vendor'
+          if (path.includes('/framer-motion/')) return 'motion-vendor'
+          if (path.includes('/@tanstack/react-query/')) return 'query-vendor'
+          if (path.includes('/@supabase/')) return 'supabase-vendor'
+          if (path.includes('/lucide-react/')) return 'icons-vendor'
+        },
+      },
+    },
+  },
 }))

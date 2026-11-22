@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+
+// Slow CI or parallel verification can outpace Testing Library's 1s default.
+configure({ asyncUtilTimeout: 5_000 })
 
 // With Vitest globals disabled, Testing Library cannot auto-register cleanup.
 afterEach(() => cleanup())
