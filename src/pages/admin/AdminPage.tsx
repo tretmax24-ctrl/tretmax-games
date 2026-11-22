@@ -36,6 +36,11 @@ function ModuleRoute({
   return modules.includes(module) ? <>{children}</> : <Navigate to="/admin/overview" replace />
 }
 
+/** Legacy tools stay owner-only even when a direct URL is used. */
+function OwnerRoute({ owner, children }: { owner: boolean; children: React.ReactNode }) {
+  return owner ? <>{children}</> : <Navigate to="/admin/overview" replace />
+}
+
 export function AdminPage() {
   const { data: metrics, dataUpdatedAt } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
   const access = useAccess()
@@ -90,10 +95,10 @@ export function AdminPage() {
             <Route path="content" element={<ModuleRoute module="content" modules={modules}><ContentScreen /></ModuleRoute>} />
             <Route path="staff" element={<ModuleRoute module="staff" modules={modules}><StaffScreen /></ModuleRoute>} />
             <Route path="settings" element={<ModuleRoute module="settings" modules={modules}><SettingsScreen /></ModuleRoute>} />
-            <Route path="registrations" element={<RegistrationsScreen />} />
-            <Route path="results" element={<ResultsScreen />} />
-            <Route path="disputes" element={<DisputesScreen />} />
-            <Route path="audit" element={<AuditScreen />} />
+            <Route path="registrations" element={<OwnerRoute owner={isOwner}><RegistrationsScreen /></OwnerRoute>} />
+            <Route path="results" element={<OwnerRoute owner={isOwner}><ResultsScreen /></OwnerRoute>} />
+            <Route path="disputes" element={<OwnerRoute owner={isOwner}><DisputesScreen /></OwnerRoute>} />
+            <Route path="audit" element={<OwnerRoute owner={isOwner}><AuditScreen /></OwnerRoute>} />
             <Route path="*" element={<Navigate to="/admin/overview" replace />} />
           </Routes>
         </div>

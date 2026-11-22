@@ -34,13 +34,15 @@ VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 ```
 
-Apply `supabase/migrations/*.sql` in filename order to the target project before deploying. Only the publishable key is embedded in the bundle; a service-role key or payment secret must never be supplied as a `VITE_` variable. If configuration is incomplete, the app warns and falls back to mock mode rather than running a half-configured client.
+Apply `supabase/migrations/*.sql` in filename order to the target project before deploying. Migration `0007_rbac_matchups.sql` adds persisted matches, staff assignments and team memberships with scoped RLS helpers, append-only audit triggers (including role removals), database-side match lifecycle/winner validation, referee-scoped bracket writes, and column grants that keep unverified score/evidence fields out of anonymous reads. Only the publishable key is embedded in the bundle; a service-role key or payment secret must never be supplied as a `VITE_` variable. If configuration is incomplete, the app warns and falls back to mock mode rather than running a half-configured client.
+
+E2E runs in mock mode and covers the role preview, permission-gated modules and the full match lifecycle from bracket generation to referee approval. Supabase-mode role enforcement is covered by schema/migration and injected-client tests; it needs the smoke/RLS checks below against the real project.
 
 ## Before any production launch
 
 1. Replace seeded sample data with real content and remove the persistent sample-data banners/notes.
 2. Provision a dedicated production Supabase project and apply all migrations; verify RLS policies, trigger behaviour and `get_advisors` output.
-3. Keep roles in `user_roles`; assign Owner only through a protected server-side path. Never add a client role switch.
+3. Keep roles in `user_roles` and contextual staff assignments in `staff_assignments`; assign Owner only through a protected server-side path. Never add a client role switch — the account-menu role preview is mock-only and is ignored in Supabase mode.
 4. Move ranking, result verification and privileged role management to Edge Functions or a trusted server.
 5. Enable real payments only after provider onboarding (MTN Mobile Money / Airtel Money), reconciliation, security review and relevant legal compliance. Keep the wallet visibly inactive until then.
 6. Review third-party motion asset licences in `public/motion/CREDITS.md`.

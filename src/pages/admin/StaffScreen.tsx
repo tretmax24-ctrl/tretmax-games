@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ShieldCheck, UserPlus } from 'lucide-react'
 import { isSupabaseMode, repository } from '@/data'
-import { hasPermission, primaryRole, roleMeta, type RoleCategory, type StaffRole } from '@/lib/rbac'
+import { hasPermission, primaryRole, roleMeta, type RoleCategory, type StaffAssignment, type StaffRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
 import { useAuth } from '@/store/useAuth'
@@ -42,6 +42,19 @@ export function StaffScreen() {
       setMessage('Staff assignment saved.')
       setUserId('')
       setTournamentId('')
+    },
+    onError: (err: Error) => setError(err.message),
+  })
+  const removeMutation = useMutation({
+    mutationFn: (assignment: StaffAssignment) => repository.removeStaffAssignment(
+      assignment.userId,
+      assignment.role,
+      assignment.tournamentId,
+    ),
+    onSuccess: () => {
+      invalidate()
+      setError(null)
+      setMessage('Staff role removed.')
     },
     onError: (err: Error) => setError(err.message),
   })
@@ -94,6 +107,15 @@ export function StaffScreen() {
                   <div className="flex items-center gap-2">
                     <Badge tone="violet">{assignment.role.replace('_', ' ')}</Badge>
                     <span className="text-[10px] text-white/35">{formatDateTime(assignment.createdAt)}</span>
+                    {canManage && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Remove role for ${assignment.userId}`}
+                        loading={removeMutation.isPending}
+                        onClick={() => removeMutation.mutate(assignment)}
+                      >Remove</Button>
+                    )}
                   </div>
                 </div>
               ))}

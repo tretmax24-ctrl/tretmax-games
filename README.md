@@ -12,10 +12,12 @@ This repository contains the local-demo vertical slice. It runs entirely in the 
 - Seven supported games with dedicated game pages, rules, formats and per-game leaderboards
 - Tournament discovery with search and filters (game, format, status, entry type)
 - Tournament detail with registration, check-in, bracket and standings views
+- Single-elimination brackets generated from registrations, with check-in → result submission → referee review → completed lifecycle reflected on the public bracket; unverified scores, evidence and notes stay out of public reads
 - Global/per-game leaderboards with transparent rank-point math and chart visuals
 - Teams listing and team creation
 - Notifications centre with read/unread state and realtime-style updates
-- Crystal Ops admin command center: derived analytics, tournament and registration management, result review, dispute triage and an activity log
+- Seven role categories with permission-based access; mock mode includes a role preview for walking through each view
+- Crystal Ops admin command center: overview, tournaments, players, matches, finance, content, staff, settings, plus the legacy result/dispute/audit tools; derived analytics, bracket generation, referee review and activity log
 - **Opt-in Supabase backend**: real tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from real rows
 - Persistent application state via `localStorage` in mock mode (registrations, check-ins, profile edits, teams, notifications, admin decisions)
 - Locally vendored third-party motion assets in `public/motion` (see `public/motion/CREDITS.md`)
@@ -62,9 +64,10 @@ See [docs/setup.md](docs/setup.md) for migrations, credentials and environment d
 ## Important: demo boundaries
 
 - All displayed content is **sample data**, clearly labelled in the UI. It is not real player data.
-- **Mock mode:** authentication and all state are local to your browser. There is no server trust and no real RBAC.
-- **Supabase mode:** rows and permissions are real and enforced by Postgres/RLS, but the seeded content is still sample data. Roles come from `user_roles`, never from client state or `user_metadata`.
-- The Owner role is server-assigned only; no UI path grants it.
+- **Mock mode:** authentication and all state are local to your browser. Permissions are simulated from the demo role preview; there is no server trust.
+- **Supabase mode:** rows and permissions are real and enforced by Postgres/RLS, but the seeded content is still sample data. Roles come from `user_roles` and scoped staff assignments, never from client state or `user_metadata`.
+- The Owner role is server-assigned only; no UI path grants it. The demo role preview is disabled in Supabase mode.
+- Finance and content modules are read-only/configuration views; publishing and money movement remain deferred.
 - Wallet/payments are **not active**. No deposits, withdrawals or payouts occur, and no money tables exist.
 - Tournament entry fees and prize pools are descriptive configuration only — they are never charged.
 

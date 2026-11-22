@@ -605,9 +605,11 @@ export const mockRepository: Repository = {
       throw new Error('Results can only be submitted while a match is in progress')
     }
     if (!input.evidence.trim()) throw new Error('Result evidence is required')
+    if (!input.submittedBy?.trim()) throw new Error('A signed-in submitter is required')
     if (!Number.isInteger(input.scoreA) || !Number.isInteger(input.scoreB) || input.scoreA < 0 || input.scoreB < 0) {
       throw new Error('Scores must be non-negative whole numbers')
     }
+    if (input.scoreA === input.scoreB) throw new Error('A tied result cannot be submitted; resolve the draw first')
     match.scoreA = input.scoreA
     match.scoreB = input.scoreB
     match.resultEvidence = input.evidence.trim()
@@ -682,7 +684,7 @@ export const mockRepository: Repository = {
     const match = requireMatch(state, matchId)
     match.status = status
     match.updatedAt = new Date().toISOString()
-    if (status === 'forfeited' || status === 'cancelled') delete match.winnerId
+    if (status === 'forfeited' || status === 'cancelled' || status === 'disputed') delete match.winnerId
     syncBrackets(state)
     pushAudit(state, {
       action: 'Match status changed',
@@ -723,6 +725,22 @@ export const mockRepository: Repository = {
     })
     saveState(state)
     return clone(assignment)
+  },
+
+  async removeStaffAssignment(userId, role, tournamentId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const scope = tournamentId?.trim() || undefined
+    state.staffAssignments = state.staffAssignments.filter((item) =>
+      item.userId !== userId || item.role !== role || item.tournamentId !== scope,
+    )
+    pushAudit(state, {
+      action: 'Staff role removed',
+      target: userId,
+      detail: `${role}${scope ? ` · ${scope}` : ' · global'}`,
+      tone: 'ember',
+    })
+    saveState(state)
   },
 
   async getTeamMemberships() {

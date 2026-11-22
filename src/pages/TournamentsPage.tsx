@@ -538,6 +538,12 @@ function BracketView({ tournament }: { tournament: import('@/types').Tournament 
     return <EmptyState title="Bracket not generated" description="The bracket will appear once registration closes and the draw is made." />
   }
   const rounds = Array.from(new Set(matches.map((match) => match.round)))
+  const roundLabel = (round: number) => {
+    if (round === rounds.length) return 'Final'
+    if (round === rounds.length - 1) return 'Semi-finals'
+    if (rounds.length - round === 2) return 'Quarter-finals'
+    return `Round of ${2 ** (rounds.length - round + 1)}`
+  }
   return (
     <div className="glass-gradient overflow-hidden p-5">
       <h3 className="mb-6 font-display text-base font-bold text-white">Tournament bracket</h3>
@@ -545,11 +551,11 @@ function BracketView({ tournament }: { tournament: import('@/types').Tournament 
         {rounds.map((round) => (
           <div key={round} className="min-w-[210px] flex-1">
             <p className="mb-3 text-center text-[10px] font-bold uppercase tracking-widest text-white/40">
-              {round === 1 ? 'Round of 8' : round === 2 ? 'Semi-finals' : 'Final'}
+              {roundLabel(round)}
             </p>
             <div className="space-y-4">
               {matches.filter((match) => match.round === round).map((match) => (
-                <MatchCard key={match.id} match={match} compact />
+                <MatchCard key={match.id} match={match} compact publicView />
               ))}
             </div>
           </div>

@@ -80,5 +80,6 @@ export interface Repository {
   setMatchStatus(matchId: string, status: MatchStatus): Promise<Match>
   getStaffAssignments(): Promise<StaffAssignment[]>
   setStaffAssignment(input: Omit<StaffAssignment, 'createdAt'>): Promise<StaffAssignment>
+  removeStaffAssignment(userId: string, role: StaffAssignment['role'], tournamentId?: string): Promise<void>
   getTeamMemberships(): Promise<TeamMembership[]>
 }

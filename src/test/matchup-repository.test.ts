@@ -71,14 +71,24 @@ describe('matchup repository (mock mode)', () => {
       submittedBy: live.a!.id,
     })).rejects.toThrow('evidence')
 
-    await mockRepository.submitMatchResult(live.id, {
+    await expect(mockRepository.submitMatchResult(live.id, {
       scoreA: 1,
       scoreB: 1,
       evidence: 'Draw confirmed',
       submittedBy: live.a!.id,
-    })
-    await expect(mockRepository.reviewMatchResult(live.id, 'approved', 'Looks fine', 'p_referee'))
-      .rejects.toThrow('tie')
+    })).rejects.toThrow('tie')
+    await expect(mockRepository.submitMatchResult(live.id, {
+      scoreA: 2,
+      scoreB: 1,
+      evidence: 'Scoreboard',
+      submittedBy: '',
+    })).rejects.toThrow('submitter')
+    await expect(mockRepository.submitMatchResult(live.id, {
+      scoreA: Number.NaN,
+      scoreB: 1,
+      evidence: 'Scoreboard',
+      submittedBy: live.a!.id,
+    })).rejects.toThrow('whole numbers')
   })
 
   it('marks a rejected result disputed instead of advancing the bracket', async () => {
@@ -98,6 +108,41 @@ describe('matchup repository (mock mode)', () => {
     const rejected = await mockRepository.reviewMatchResult(live.id, 'rejected', 'Evidence incomplete', 'p_referee')
     expect(rejected.status).toBe('disputed')
     expect(rejected.winnerId).toBeUndefined()
+  })
+
+  it('clears stale winners and lets a dispute return to referee review', async () => {
+    await mockRepository.generateMatches('t_kraken')
+    const live = (await mockRepository.getMatches('t_kraken')).find(
+      (match) => match.status === 'scheduled' && match.a && match.b,
+    )!
+    await mockRepository.checkInMatch(live.id, live.a!.id)
+    await mockRepository.checkInMatch(live.id, live.b!.id)
+    await mockRepository.startMatch(live.id)
+    await mockRepository.submitMatchResult(live.id, {
+      scoreA: 2,
+      scoreB: 1,
+      evidence: 'Scoreboard',
+      submittedBy: live.a!.id,
+    })
+    await mockRepository.reviewMatchResult(live.id, 'approved', 'Evidence checked', 'p_referee')
+
+    const disputed = await mockRepository.setMatchStatus(live.id, 'disputed')
+    expect(disputed.status).toBe('disputed')
+    expect(disputed.winnerId).toBeUndefined()
+
+    const resolved = await mockRepository.reviewMatchResult(live.id, 'approved', 'Dispute resolved', 'p_referee')
+    expect(resolved.status).toBe('completed')
+    expect(resolved.winnerId).toBe(live.a!.id)
+  })
+
+  it('removes staff assignments and audits the revocation', async () => {
+    await mockRepository.setStaffAssignment({ userId: 'p_referee', role: 'match_referee', tournamentId: 't_kraken' })
+
+    await mockRepository.removeStaffAssignment('p_referee', 'match_referee', 't_kraken')
+
+    expect(await mockRepository.getStaffAssignments()).toEqual([])
+    const audit = await mockRepository.getAdminAudit()
+    expect(audit.some((entry) => entry.action === 'Staff role removed')).toBe(true)
   })
 
   it('persists staff assignments and team memberships', async () => {

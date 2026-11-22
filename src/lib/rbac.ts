@@ -219,6 +219,17 @@ export function permissionsFor(role: RoleCategory): Permission[] {
   return [...ROLE_PERMISSIONS[role]]
 }
 
+/** Every permission implied by all roles the person actually holds. */
+export function permissionsForContext(context: AccessContext): Permission[] {
+  const categories = roleCategories(context)
+  if (categories.includes('owner')) return permissionsFor('owner')
+  const granted = new Set<Permission>()
+  for (const category of categories) {
+    for (const permission of permissionsFor(category)) granted.add(permission)
+  }
+  return ALL_PERMISSIONS.filter((permission) => granted.has(permission))
+}
+
 /** Runtime permission check. Staff assignments may be scoped to one tournament. */
 export function hasPermission(
   context: AccessContext,
@@ -238,6 +249,16 @@ export function hasPermission(
     return true
   }
   return false
+}
+
+/** Tournaments a scoped staff member may select; unscoped users see all. */
+export function tournamentsInScope<T extends { id: string }>(context: AccessContext, tournaments: T[]): T[] {
+  if (!context.staffAssignments.some((assignment) => Boolean(assignment.tournamentId))) return tournaments
+  return tournaments.filter((tournament) =>
+    hasPermission(context, 'admin.tournaments.manage', { tournamentId: tournament.id })
+    || hasPermission(context, 'admin.matches.manage', { tournamentId: tournament.id })
+    || hasPermission(context, 'admin.matches.referee', { tournamentId: tournament.id }),
+  )
 }
 
 /** Dashboard sections a person is allowed to see, in canonical order. */

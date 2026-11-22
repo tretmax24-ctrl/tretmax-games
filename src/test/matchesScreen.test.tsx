@@ -64,6 +64,8 @@ describe('generated matchups in the public bracket', () => {
     await waitFor(() => expect(screen.getByText(/Result submitted/i)).toBeInTheDocument())
     expect(screen.getAllByText(new RegExp(match.a!.label)).length).toBeGreaterThan(0)
     expect(screen.queryByText('Bracket not generated')).toBeNull()
+    expect(screen.queryByText(/Evidence:/)).toBeNull()
+    expect(screen.queryByText(/2\s*:\s*1/)).toBeNull()
   })
 })
 
@@ -102,6 +104,7 @@ describe('admin match operations', () => {
 
     const advanced = await repository.getMatches('t_kraken')
     const verified = advanced.find((item) => item.id === match.id)
+    expect(verified?.submittedBy).toBe('p_you')
     const winnerLabel = verified && [verified.a, verified.b].find((side) => side?.id === verified.winnerId)?.label
     expect(verified?.status).toBe('completed')
     if (winnerLabel) {

@@ -17,6 +17,9 @@ export interface GenerateMatchupInput {
   matchType: 'solo' | 'team'
 }
 
+/** Blank score fields must stay invalid instead of becoming a 0–0 result. */
+export const parseScoreInput = (value: string): number => value.trim() === '' ? Number.NaN : Number(value)
+
 export type MatchAction =
   | { type: 'check-in'; participantId: string }
   | { type: 'start' }
@@ -129,12 +132,15 @@ export function toBracketMatch(match: Match): BracketMatch {
     : match.status === 'completed'
       ? 'completed'
       : 'scheduled'
+  // Submitted evidence and scores are not published until a referee verifies them.
+  const scoreA = match.status === 'completed' ? match.scoreA : undefined
+  const scoreB = match.status === 'completed' ? match.scoreB : undefined
   return {
     id: match.id,
     round: match.round,
     position: match.position,
-    a: toBracketParticipant(match.a, match.scoreA),
-    b: toBracketParticipant(match.b, match.scoreB),
+    a: toBracketParticipant(match.a, scoreA),
+    b: toBracketParticipant(match.b, scoreB),
     status,
     scheduledAt: match.scheduledAt,
   }
@@ -157,7 +163,7 @@ export function canTransition(match: Match, action: MatchAction): boolean {
     case 'submit-result':
       return match.status === 'in-progress' && Boolean(match.a && match.b)
     case 'review':
-      return match.status === 'result-submitted' || match.status === 'under-review'
+      return ['result-submitted', 'under-review', 'disputed'].includes(match.status)
     case 'dispute':
       return ['result-submitted', 'under-review', 'completed'].includes(match.status)
     case 'forfeit':

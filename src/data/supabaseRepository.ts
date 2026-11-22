@@ -49,6 +49,7 @@ interface SelectBuilder<T> extends PromiseLike<QueryResult<T[]>> {
   order(column: string, options?: { ascending?: boolean }): SelectBuilder<T>
   maybeSingle(): PromiseLike<QueryResult<T | null>>
   insert(values: Row | Row[]): WriteBuilder<T>
+  upsert(values: Row | Row[]): WriteBuilder<T>
   update(values: Row): UpdateBuilder<T>
   delete(): DeleteBuilder
 }
@@ -81,8 +82,23 @@ const unconfiguredClient = {
   },
 } as unknown as RepositoryClient
 
-const asClient = (client: typeof supabase): RepositoryClient =>
-  (client ?? unconfiguredClient) as unknown as RepositoryClient
+/** Adapt supabase-js's `{ data: { user } }` auth response to the repository contract. */
+export const asClient = (client: typeof supabase): RepositoryClient => {
+  if (!client) return unconfiguredClient
+  return {
+    from: (table: string) => client.from(table) as unknown as SelectBuilder<any>,
+    auth: {
+      getUser: async () => {
+        const { data, error } = await client.auth.getUser()
+        const user = data.user
+        return {
+          data: user ? { id: user.id, ...(user.email ? { email: user.email } : {}) } : null,
+          error: error ? { message: error.message } : null,
+        }
+      },
+    },
+  }
+}
 
 const throwIfError = (error: QueryError | null) => {
   if (error) throw new Error(error.message)
@@ -256,6 +272,13 @@ const bracketRow = (match: Match): Row => {
     scheduled_at: match.scheduledAt,
   }
 }
+
+/** Columns an anonymous visitor may read before a result is verified. */
+const PUBLIC_MATCH_COLUMNS = [
+  'id', 'tournament_id', 'tournament_title', 'game_id', 'round', 'position',
+  'a_id', 'a_label', 'a_seed', 'a_is_team', 'b_id', 'b_label', 'b_seed', 'b_is_team',
+  'match_type', 'scheduled_at', 'status', 'updated_at',
+].join(',')
 
 export const mapStaffAssignment = (row: Row): StaffAssignment => ({
   userId: row.user_id,
@@ -437,8 +460,13 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     return new Map(rows.map((row) => [row.id as string, row]))
   }
 
-  const loadMatches = async (tournamentId?: string): Promise<Match[]> => {
-    let query = client.from('matches').select('*')
+  const isAuthenticated = async () => {
+    const { data } = await client.auth.getUser()
+    return Boolean(data)
+  }
+
+  const loadMatches = async (tournamentId?: string, columns = '*'): Promise<Match[]> => {
+    let query = client.from('matches').select(columns)
     if (tournamentId) query = query.eq('tournament_id', tournamentId)
     return requireRows(await query).map(mapMatch)
   }
@@ -448,10 +476,10 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     return match
   }
 
+  /** Upsert keeps unrelated bracket cards intact on routine status changes. */
   const syncBrackets = async (matches: Match[]) => {
     if (!matches.length) return
-    requireMutation(await client.from('bracket_matches').delete().eq('tournament_id', matches[0].tournamentId))
-    requireMutation(await client.from('bracket_matches').insert(matches.map(bracketRow)))
+    requireMutation(await client.from('bracket_matches').upsert(matches.map(bracketRow)))
   }
 
   const mapSubmission = (row: Row, tournaments: Map<string, Row>): ResultSubmission => {
@@ -816,7 +844,8 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
        authorization boundary; these guards keep client mistakes readable. */
 
     async getMatches(tournamentId) {
-      return loadMatches(tournamentId)
+      const columns = await isAuthenticated() ? '*' : PUBLIC_MATCH_COLUMNS
+      return loadMatches(tournamentId, columns)
     },
 
     async getMatch(id) {
@@ -854,6 +883,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         matchType: tournament.scope === 'team' ? 'team' : 'solo',
       }))
       requireMutation(await client.from('matches').delete().eq('tournament_id', tournamentId))
+      requireMutation(await client.from('bracket_matches').delete().eq('tournament_id', tournamentId))
       requireMutation(await client.from('matches').insert(matches.map(matchRow)))
       await syncBrackets(matches)
       return matches
@@ -888,9 +918,11 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         throw new Error('Results can only be submitted while a match is in progress')
       }
       if (!input.evidence.trim()) throw new Error('Result evidence is required')
+      if (!input.submittedBy?.trim()) throw new Error('A signed-in submitter is required')
       if (!Number.isInteger(input.scoreA) || !Number.isInteger(input.scoreB) || input.scoreA < 0 || input.scoreB < 0) {
         throw new Error('Scores must be non-negative whole numbers')
       }
+      if (input.scoreA === input.scoreB) throw new Error('A tied result cannot be submitted; resolve the draw first')
       match.scoreA = input.scoreA
       match.scoreB = input.scoreB
       match.resultEvidence = input.evidence.trim()
@@ -900,8 +932,9 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     },
 
     async reviewMatchResult(matchId, decision, note, reviewerId) {
-      const [match, tournamentMatches] = await Promise.all([this.getMatch(matchId), loadMatches()])
+      const match = await this.getMatch(matchId)
       if (!match) throw new Error('Match not found')
+      const tournamentMatches = await loadMatches(match.tournamentId)
       if (!canTransition(match, { type: 'review' })) throw new Error('Only submitted results can be reviewed')
       if (!note.trim()) throw new Error('Add a review note before deciding')
       if (decision === 'approved' && match.scoreA === match.scoreB) {
@@ -919,10 +952,12 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         match.verifiedAt = new Date().toISOString()
       }
       const updated = tournamentMatches.map((item) => (item.id === matchId ? match : item))
-      for (const item of decision === 'approved' ? advanceWinners(updated) : updated) {
-        await writeMatch(item)
+      const nextMatches = decision === 'approved' ? advanceWinners(updated) : updated
+      for (const item of nextMatches) {
+        const before = tournamentMatches.find((candidate) => candidate.id === item.id)
+        if (JSON.stringify(before) !== JSON.stringify(item)) await writeMatch(item)
       }
-      if (decision === 'approved') await syncBrackets(advanceWinners(updated))
+      await syncBrackets(nextMatches)
       return match
     },
 
@@ -938,7 +973,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const match = await this.getMatch(matchId)
       if (!match) throw new Error('Match not found')
       match.status = status
-      if (status === 'forfeited' || status === 'cancelled') match.winnerId = undefined
+      if (status === 'forfeited' || status === 'cancelled' || status === 'disputed') match.winnerId = undefined
       const updated = await writeMatch(match)
       await syncBrackets([updated])
       return updated
@@ -953,14 +988,18 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const existing = requireRows(
         await client.from('staff_assignments').select('*').eq('user_id', input.userId),
       ).filter((row) => row.role === input.role && (row.tournament_id ?? '*') === tournamentId)
-      for (const row of existing) {
-        requireMutation(await client.from('staff_assignments').delete().eq('id', row.id))
-      }
       const assignment: StaffAssignment = {
         ...input,
         ...(tournamentId === '*' ? {} : { tournamentId }),
         createdAt: new Date().toISOString(),
       }
+      if (existing.length === 1) {
+        requireMutation(await client.from('staff_assignments').update({
+          created_at: assignment.createdAt,
+        }).eq('id', existing[0].id))
+        return assignment
+      }
+      // Insert before deleting so a rejected insert cannot revoke access.
       requireMutation(await client.from('staff_assignments').insert({
         id: uid('sa'),
         user_id: assignment.userId,
@@ -968,7 +1007,19 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         tournament_id: tournamentId,
         created_at: assignment.createdAt,
       }))
+      for (const row of existing) {
+        requireMutation(await client.from('staff_assignments').delete().eq('id', row.id))
+      }
       return assignment
+    },
+
+    async removeStaffAssignment(userId, role, tournamentId) {
+      const rows = requireRows(
+        await client.from('staff_assignments').select('*').eq('user_id', userId),
+      ).filter((row) => row.role === role && (row.tournament_id ?? '*') === (tournamentId?.trim() || '*'))
+      for (const row of rows) {
+        requireMutation(await client.from('staff_assignments').delete().eq('id', row.id))
+      }
     },
 
     async getTeamMemberships(): Promise<TeamMembership[]> {

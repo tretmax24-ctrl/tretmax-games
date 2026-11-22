@@ -5,7 +5,7 @@ import { Award, Check, Edit3, Gamepad2, MapPin, Save, ShieldCheck, Trophy, X } f
 import { isSupabaseMode, repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { useAccess } from '@/lib/access'
-import { permissionsFor, primaryRole, roleMeta } from '@/lib/rbac'
+import { permissionsForContext, primaryRole, roleMeta } from '@/lib/rbac'
 import { queryKeys } from '@/lib/query'
 import { rankTier } from '@/lib/ranking'
 import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils'
@@ -19,7 +19,7 @@ export function ProfilePage() {
   const access = useAccess()
   const category = primaryRole(access)
   const role = roleMeta[category]
-  const permissions = permissionsFor(category)
+  const permissions = permissionsForContext(access)
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Partial<Player>>({})

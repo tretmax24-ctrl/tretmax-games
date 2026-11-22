@@ -3,9 +3,11 @@ import {
   adminModulesFor,
   hasPermission,
   permissionsFor,
+  permissionsForContext,
   primaryRole,
   roleCategories,
   roleMeta,
+  tournamentsInScope,
   type AccessContext,
 } from '@/lib/rbac'
 
@@ -130,6 +132,22 @@ describe('RBAC staff assignments', () => {
       ],
     })
     expect(adminModulesFor(combined)).toEqual(['overview', 'matches', 'finance'])
+    expect(permissionsForContext(combined)).toContain('admin.matches.referee')
+    expect(permissionsForContext(combined)).toContain('admin.finance.view')
+    expect(permissionsForContext(combined)).toContain('match.submitResult')
+  })
+
+  it('hides out-of-scope tournaments from scoped staff selectors', () => {
+    const scoped = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{ userId: 'p_staff', role: 'match_referee', tournamentId: 't_1', createdAt: '' }],
+    })
+    const tournaments = [{ id: 't_1' }, { id: 't_2' }]
+    expect(tournamentsInScope(scoped, tournaments)).toEqual([{ id: 't_1' }])
+
+    const global = context({ accountRole: 'owner', playerId: 'p_you' })
+    expect(tournamentsInScope(global, tournaments)).toEqual(tournaments)
   })
 
   it('treats a staff account with no assignment as a player', () => {

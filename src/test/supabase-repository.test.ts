@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  asClient,
   createSupabaseRepository,
   mapGame,
   mapPlayer,
@@ -16,6 +17,14 @@ interface Filter {
   op: 'eq' | 'gte'
 }
 
+interface Operation {
+  table: string
+  op: 'select' | 'insert' | 'update' | 'delete' | 'upsert'
+  columns?: string
+  values?: Row | Row[]
+  ids?: string[]
+}
+
 class FakeQuery {
   private filters: Filter[] = []
   private ordering?: { column: string; ascending: boolean }
@@ -25,7 +34,8 @@ class FakeQuery {
   constructor(
     private readonly tables: Tables,
     private readonly table: string,
-    private mode: 'read' | 'insert' | 'update' | 'delete',
+    private mode: 'read' | 'insert' | 'update' | 'delete' | 'upsert',
+    private readonly log?: Operation[],
     payload?: Row | Row[],
   ) {
     if (!tables[table]) tables[table] = []
@@ -36,12 +46,14 @@ class FakeQuery {
         tournament_check_ins: { checked_in_at: new Date().toISOString() },
       }
       tables[table].push(...rows.map((row) => ({ ...(defaults[table] ?? {}), ...row })))
+      this.log?.push({ table, op: 'insert', values: rows })
     }
     if (mode === 'update') this.pendingUpdate = payload as Row
   }
 
-  select() {
+  select(columns?: string) {
     this.returnRows = true
+    this.log?.push({ table: this.table, op: 'select', columns })
     return this
   }
 
@@ -65,18 +77,34 @@ class FakeQuery {
   }
 
   insert(values: Row | Row[]) {
-    this.tables[this.table].push(...(Array.isArray(values) ? values : [values]))
+    const rows = Array.isArray(values) ? values : [values]
+    this.tables[this.table].push(...rows)
+    this.log?.push({ table: this.table, op: 'insert', values: rows })
+    return this
+  }
+
+  upsert(values: Row | Row[]) {
+    const rows = Array.isArray(values) ? values : [values]
+    for (const row of rows) {
+      const existing = this.tables[this.table].find((item) => item.id === row.id)
+      if (existing) Object.assign(existing, row)
+      else this.tables[this.table].push({ ...row })
+    }
+    this.mode = 'upsert'
+    this.log?.push({ table: this.table, op: 'upsert', values: rows })
     return this
   }
 
   update(values: Row) {
     this.mode = 'update'
     this.pendingUpdate = values
+    this.log?.push({ table: this.table, op: 'update', values, ids: this.filters.map((filter) => filter.value as string) })
     return this
   }
 
   delete() {
     this.mode = 'delete'
+    this.log?.push({ table: this.table, op: 'delete', ids: this.filters.map((filter) => filter.value as string) })
     return this
   }
 
@@ -106,6 +134,7 @@ class FakeQuery {
       this.tables[this.table] = this.tables[this.table].filter((row) => !doomed.has(row))
       return { data: null, error: null }
     }
+    if (this.mode === 'upsert') return { data: null, error: null }
     if (this.returnRows || this.mode === 'read') return { data: this.matchingRows(), error: null }
     return { data: null, error: null }
   }
@@ -118,15 +147,21 @@ class FakeQuery {
   }
 }
 
-function fakeClient(tables: Tables): RepositoryClient {
+function fakeClient(
+  tables: Tables,
+  options: { userId?: string | null; log?: Operation[] } = {},
+): RepositoryClient {
   return {
-    from: (table: string) => new FakeQuery(tables, table, 'read') as unknown as RepositoryClient['from'] extends (
+    from: (table: string) => new FakeQuery(tables, table, 'read', options.log) as unknown as RepositoryClient['from'] extends (
       ...args: any[]
     ) => infer R
       ? R
       : never,
     auth: {
-      getUser: async () => ({ data: { id: 'user-1' }, error: null }),
+      getUser: async () => ({
+        data: options.userId === null ? null : { id: options.userId ?? 'user-1' },
+        error: null,
+      }),
     },
   }
 }
@@ -371,6 +406,119 @@ describe('Supabase repository mapping', () => {
       resultEvidence: 'scoreboard.png',
       a: { id: 'p_1', label: 'Ace', seed: 1 },
     })
+  })
+
+  it('reviews only the affected tournament without deleting unrelated bracket rows', async () => {
+    const submitted = (id: string, tournamentId: string, round = 1, position = 0): Row => ({
+      id,
+      tournament_id: tournamentId,
+      tournament_title: 'Cup',
+      game_id: 'codm',
+      round,
+      position,
+      a_id: 'p_1',
+      a_label: 'Ace',
+      a_seed: 1,
+      a_is_team: false,
+      b_id: 'p_2',
+      b_label: 'Nova',
+      b_seed: 2,
+      b_is_team: false,
+      match_type: 'solo',
+      scheduled_at: '2026-12-01T10:00:00Z',
+      status: 'result-submitted',
+      score_a: 2,
+      score_b: 1,
+      result_evidence: 'scoreboard.png',
+      submitted_by: 'p_1',
+      updated_at: 'old',
+    })
+    const tables: Tables = {
+      matches: [
+        submitted('m1', 't_1'),
+        submitted('m1_next', 't_1', 2),
+        submitted('m2', 't_2'),
+      ],
+      bracket_matches: [
+        { id: 'm1', tournament_id: 't_1', round: 1, position: 0, status: 'scheduled' },
+        { id: 'm1_next', tournament_id: 't_1', round: 2, position: 0, status: 'scheduled' },
+        { id: 'm2', tournament_id: 't_2', round: 1, position: 0, status: 'scheduled' },
+      ],
+    }
+    const log: Operation[] = []
+    const repository = createSupabaseRepository(fakeClient(tables, { log }))
+
+    await repository.reviewMatchResult('m1', 'approved', 'Evidence checked', 'p_referee')
+
+    expect(tables.matches.find((row) => row.id === 'm2')?.status).toBe('result-submitted')
+    expect(log.filter((entry) => entry.table === 'matches' && entry.op === 'update'
+      && (entry.values as Row).id === 'm2')).toHaveLength(0)
+    expect(log.some((entry) => entry.table === 'bracket_matches' && entry.op === 'delete')).toBe(false)
+    expect(tables.bracket_matches.map((row) => row.id)).toEqual(expect.arrayContaining(['m1', 'm1_next', 'm2']))
+  })
+
+  it('keeps the full bracket and clears stale winners on a single status change', async () => {
+    const rows: Tables = {
+      matches: [
+        {
+          id: 'm1', tournament_id: 't_1', tournament_title: 'Cup', game_id: 'codm',
+          round: 1, position: 0, a_id: 'p_1', a_label: 'Ace', b_id: 'p_2', b_label: 'Nova',
+          match_type: 'solo', scheduled_at: '2026-12-01T10:00:00Z', status: 'completed',
+          score_a: 2, score_b: 1, winner_id: 'p_1', updated_at: 'old',
+        },
+      ],
+      bracket_matches: [
+        { id: 'm1', tournament_id: 't_1', round: 1, position: 0, status: 'completed' },
+        { id: 'm2', tournament_id: 't_1', round: 2, position: 0, status: 'scheduled' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(rows))
+
+    await repository.setMatchStatus('m1', 'disputed')
+
+    expect(rows.matches[0].winner_id).toBeNull()
+    expect(rows.bracket_matches.map((row) => row.id)).toEqual(expect.arrayContaining(['m1', 'm2']))
+  })
+
+  it('does not request private result fields for anonymous bracket readers', async () => {
+    const log: Operation[] = []
+    const repository = createSupabaseRepository(fakeClient({ matches: [] }, { userId: null, log }))
+
+    await repository.getMatches('t_1')
+
+    const select = log.find((entry) => entry.table === 'matches' && entry.op === 'select')
+    expect(select?.columns).toBeTruthy()
+    expect(select?.columns).not.toBe('*')
+    expect(select?.columns).not.toContain('result_evidence')
+    expect(select?.columns).not.toContain('review_note')
+  })
+
+  it('removes only the matching scoped staff assignment', async () => {
+    const tables: Tables = {
+      staff_assignments: [
+        { id: 'sa_1', user_id: 'user-1', role: 'match_referee', tournament_id: 't_1', created_at: 'old' },
+        { id: 'sa_2', user_id: 'user-1', role: 'match_referee', tournament_id: 't_2', created_at: 'old' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await repository.removeStaffAssignment('user-1', 'match_referee', 't_1')
+
+    expect(tables.staff_assignments.map((row) => row.id)).toEqual(['sa_2'])
+  })
+
+  it('normalizes the real Supabase auth response for repository reads', async () => {
+    const client = asClient({
+      from: () => { throw new Error('not used') },
+      auth: {
+        getUser: async () => ({ data: { user: { id: 'user-1', email: 'user@example.com' } }, error: null }),
+      },
+    } as any)
+
+    const result = await client.auth.getUser()
+
+    expect(result.data).toEqual({ id: 'user-1', email: 'user@example.com' })
+    expect(result.error).toBeNull()
   })
 
   it('replaces a staff assignment without leaving a stale global role behind', async () => {

@@ -26,21 +26,24 @@ export function MatchCard({
   match,
   children,
   compact = false,
+  publicView = false,
 }: {
   match: Match | BracketMatch
   children?: ReactNode
   compact?: boolean
+  publicView?: boolean
 }) {
   const full = 'tournamentId' in match
+  const verified = match.status === 'completed'
   const aLabel = match.a?.label ?? 'TBD'
   const bLabel = match.b?.label ?? 'TBD'
-  const scoreA = full ? match.scoreA : match.a.score
-  const scoreB = full ? match.scoreB : match.b.score
+  const scoreA = full ? (publicView && !verified ? undefined : match.scoreA) : match.a.score
+  const scoreB = full ? (publicView && !verified ? undefined : match.scoreB) : match.b.score
   const winnerId = full ? match.winnerId : undefined
   const scheduledAt = match.scheduledAt
-  const evidence = full ? match.resultEvidence : undefined
-  const note = full ? match.resultNote : undefined
-  const refereeId = full ? match.refereeId : undefined
+  const evidence = full && !publicView ? match.resultEvidence : undefined
+  const note = full && !publicView ? match.resultNote : undefined
+  const refereeId = full && !publicView ? match.refereeId : undefined
 
   return (
     <article

@@ -66,6 +66,15 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('using ((select private.can_manage_staff()))')
     expect(sql).toContain('create trigger trg_audit_matches')
     expect(sql).toContain('create trigger trg_audit_staff_assignments')
+    expect(sql).toContain('create trigger trg_audit_staff_removals')
+    expect(sql).toContain("if tg_op = 'DELETE' then payload := to_jsonb(old)")
+    expect(sql).toContain('create policy "Referees insert bracket matches"')
+    expect(sql).toContain('create policy "Referees update bracket matches"')
+    expect(sql).toContain('private.is_match_referee(tournament_id)')
+    expect(sql).toContain('create or replace function private.validate_match_transition()')
+    expect(sql).toContain('create trigger trg_validate_match_transition')
+    expect(sql).toContain('revoke select on public.matches from anon, authenticated;')
+    expect(sql).toContain('grant select (id, tournament_id')
     for (const status of [
       'scheduled', 'check-in', 'in-progress', 'result-submitted',
       'under-review', 'completed', 'cancelled', 'disputed', 'forfeited',

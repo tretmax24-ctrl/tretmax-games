@@ -129,6 +129,9 @@ test.describe('Crystal Ops command center', () => {
       }))
     })
     await page.goto('/admin/overview')
+    // AdminPage is a lazy chunk; under parallel workers the first render can
+    // sit on the route-level loading state longer than the default 5s expect.
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
   })
 
   test('renders the rail and chart panels', async ({ page }) => {
@@ -151,6 +154,9 @@ test.describe('Crystal Ops command center', () => {
   })
 
   test('runs a match from generation through referee approval into the public bracket', async ({ page }) => {
+    // This workflow spans four navigations and a role switch; under parallel
+    // workers mobile can exceed the 30s default even though every step passes.
+    test.slow()
     await page.goto('/admin/matches')
     await page.getByRole('button', { name: 'Generate bracket' }).click()
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
+import { advanceWinners, canTransition, generateSingleElimination, parseScoreInput, toBracketMatch } from '@/lib/matchup'
 import type { Match, MatchParticipant } from '@/types'
 
 const participant = (seed: number): MatchParticipant => ({
@@ -24,6 +24,14 @@ const complete = (match: Match, winnerId: string): Match => ({
   winnerId,
   scoreA: match.a?.id === winnerId ? 1 : 0,
   scoreB: match.b?.id === winnerId ? 1 : 0,
+})
+
+describe('score input', () => {
+  it('does not turn a blank score field into a zero', () => {
+    expect(Number.isNaN(parseScoreInput(''))).toBe(true)
+    expect(Number.isNaN(parseScoreInput('   '))).toBe(true)
+    expect(parseScoreInput('2')).toBe(2)
+  })
 })
 
 describe('single elimination generation', () => {
@@ -69,6 +77,13 @@ describe('single elimination generation', () => {
     expect(final?.b?.id).toBe('p_4')
   })
 
+  it('keeps unverified scores out of the public bracket read model', () => {
+    const submitted = { ...generate(4)[0], status: 'result-submitted' as const, scoreA: 2, scoreB: 1 }
+    const bracket = toBracketMatch(submitted)
+    expect(bracket.a.score).toBeUndefined()
+    expect(bracket.b.score).toBeUndefined()
+  })
+
   it('maps a match onto the existing bracket read model', () => {
     const match = generate(3).find((item) => item.b === null)!
     const bracket = toBracketMatch(match)
@@ -105,6 +120,7 @@ describe('match lifecycle guards', () => {
     expect(canTransition(scheduled, { type: 'submit-result' })).toBe(false)
     expect(canTransition({ ...scheduled, status: 'result-submitted' }, { type: 'review' })).toBe(true)
     expect(canTransition({ ...scheduled, status: 'under-review' }, { type: 'review' })).toBe(true)
+    expect(canTransition({ ...scheduled, status: 'disputed' }, { type: 'review' })).toBe(true)
     expect(canTransition({ ...scheduled, status: 'in-progress' }, { type: 'review' })).toBe(false)
     expect(canTransition({ ...scheduled, status: 'completed' }, { type: 'dispute' })).toBe(true)
     expect(canTransition(scheduled, { type: 'dispute' })).toBe(false)

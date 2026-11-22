@@ -129,6 +129,59 @@ drop policy if exists "Managers delete bracket matches" on public.bracket_matche
 create policy "Managers delete bracket matches" on public.bracket_matches for delete to authenticated
   using ((select private.is_tournament_manager(tournament_id)));
 
+-- Referees sync the public bracket when they verify a result. RLS keeps the
+-- write scoped to the same tournament as their assignment.
+drop policy if exists "Referees insert bracket matches" on public.bracket_matches;
+create policy "Referees insert bracket matches" on public.bracket_matches for insert to authenticated
+  with check ((select private.is_match_referee(tournament_id)));
+drop policy if exists "Referees update bracket matches" on public.bracket_matches;
+create policy "Referees update bracket matches" on public.bracket_matches for update to authenticated
+  using ((select private.is_match_referee(tournament_id)))
+  with check ((select private.is_match_referee(tournament_id)));
+
+-- Lifecycle transitions are validated in the database, not just the client.
+create or replace function private.validate_match_transition() returns trigger
+language plpgsql security definer set search_path = pg_catalog, private, public as $$
+begin
+  if new.status is distinct from old.status then
+    if not (
+      (old.status = 'scheduled' and new.status in ('check-in', 'forfeited', 'cancelled')) or
+      (old.status = 'check-in' and new.status in ('check-in', 'in-progress', 'forfeited', 'cancelled')) or
+      (old.status = 'in-progress' and new.status in ('result-submitted', 'forfeited')) or
+      (old.status = 'result-submitted' and new.status in ('under-review', 'completed', 'disputed', 'forfeited')) or
+      (old.status = 'under-review' and new.status in ('completed', 'disputed', 'forfeited')) or
+      (old.status = 'completed' and new.status = 'disputed') or
+      (old.status = 'disputed' and new.status in ('under-review', 'completed'))
+    ) then
+      raise exception 'Invalid match transition: % -> %', old.status, new.status;
+    end if;
+
+    if new.status = 'completed' then
+      if new.winner_id is null or new.winner_id not in (new.a_id, new.b_id) then
+        raise exception 'A completed match needs a winner from its participants';
+      end if;
+      if new.score_a is null or new.score_b is null or new.score_a = new.score_b then
+        raise exception 'A completed match needs non-tied scores';
+      end if;
+      if new.verified_at is null then
+        raise exception 'A completed match needs a verification timestamp';
+      end if;
+    end if;
+  end if;
+
+  if new.status <> 'completed' then
+    new.winner_id := null;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validate_match_transition on public.matches;
+create trigger trg_validate_match_transition
+before update on public.matches
+for each row execute function private.validate_match_transition();
+
 -- Staff assignments are owner-only writes; people may read their own assignment.
 drop policy if exists "Staff read assignments" on public.staff_assignments;
 create policy "Staff read assignments" on public.staff_assignments for select to authenticated
@@ -144,7 +197,13 @@ drop policy if exists "Owners delete staff assignments" on public.staff_assignme
 create policy "Owners delete staff assignments" on public.staff_assignments for delete to authenticated
   using ((select private.can_manage_staff()));
 
-grant select on public.matches to anon, authenticated;
+-- Anonymous readers get fixture columns only; scores and review notes stay
+-- server-private until the repository serves them to an authenticated client.
+revoke select on public.matches from anon, authenticated;
+grant select (id, tournament_id, tournament_title, game_id, round, position,
+  a_id, a_label, a_seed, a_is_team, b_id, b_label, b_seed, b_is_team,
+  match_type, scheduled_at, status, updated_at) on public.matches to anon;
+grant select on public.matches to authenticated;
 grant insert, update, delete on public.matches to authenticated;
 grant select on public.staff_assignments to authenticated;
 grant insert, update, delete on public.staff_assignments to authenticated;
@@ -155,9 +214,12 @@ grant update on public.team_members to authenticated;
 create or replace function private.write_audit() returns trigger
 language plpgsql security definer set search_path = pg_catalog, private, public as $$
 declare
-  payload jsonb := to_jsonb(new);
+  payload jsonb;
   actor_name text;
 begin
+  -- NEW is unassigned in DELETE triggers; reading it there raises an error.
+  if tg_op = 'DELETE' then payload := to_jsonb(old); else payload := to_jsonb(new); end if;
+
   select coalesce(pl.handle, p.display_name, u.email, 'System')
     into actor_name
     from auth.users u
@@ -175,8 +237,8 @@ begin
       when 'disputes' then 'Dispute updated'
       when 'tournaments' then 'Tournament updated'
       when 'matches' then 'Match updated'
-      when 'staff_assignments' then 'Staff role changed'
-      when 'team_members' then 'Team role changed'
+      when 'staff_assignments' then case tg_op when 'DELETE' then 'Staff role removed' else 'Staff role changed' end
+      when 'team_members' then case tg_op when 'DELETE' then 'Team role removed' else 'Team role changed' end
       else tg_op
     end,
     coalesce(payload ->> 'tournament_id', payload ->> 'team_id', payload ->> 'id', '—'),
@@ -189,6 +251,9 @@ begin
       else 'neutral'
     end
   );
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
   return new;
 end;
 $$;
@@ -201,4 +266,14 @@ for each row execute function private.write_audit();
 drop trigger if exists trg_audit_staff_assignments on public.staff_assignments;
 create trigger trg_audit_staff_assignments
 after insert or update on public.staff_assignments
+for each row execute function private.write_audit();
+
+drop trigger if exists trg_audit_staff_removals on public.staff_assignments;
+create trigger trg_audit_staff_removals
+after delete on public.staff_assignments
+for each row execute function private.write_audit();
+
+drop trigger if exists trg_audit_team_role_removals on public.team_members;
+create trigger trg_audit_team_role_removals
+after delete on public.team_members
 for each row execute function private.write_audit();

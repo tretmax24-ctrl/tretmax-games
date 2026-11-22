@@ -3,10 +3,10 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { CalendarClock, Swords } from 'lucide-react'
 import { repository } from '@/data'
 import { useAccess } from '@/lib/access'
-import { canTransition } from '@/lib/matchup'
+import { canTransition, parseScoreInput } from '@/lib/matchup'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
-import { hasPermission, primaryRole } from '@/lib/rbac'
+import { hasPermission, primaryRole, tournamentsInScope } from '@/lib/rbac'
 import type { Match, MatchStatus } from '@/types'
 import { ActionMessage, AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
 import { MatchCard } from '@/components/matches/MatchCard'
@@ -39,7 +39,8 @@ export function MatchesScreen() {
     queryFn: () => repository.getTournaments(),
   })
   const [selectedId, setSelectedId] = useState('')
-  const selected = tournaments?.find((item) => item.id === selectedId) ?? tournaments?.[0]
+  const availableTournaments = tournamentsInScope(access, tournaments ?? [])
+  const selected = availableTournaments.find((item) => item.id === selectedId) ?? availableTournaments[0]
   const { data: matches } = useQuery({
     queryKey: queryKeys.matches(selected?.id),
     queryFn: () => repository.getMatches(selected!.id),
@@ -80,10 +81,10 @@ export function MatchesScreen() {
   })
   const submitMutation = useMutation({
     mutationFn: ({ id, match }: { id: string; match: Match }) => repository.submitMatchResult(id, {
-      scoreA: Number(scoreA[id]),
-      scoreB: Number(scoreB[id]),
+      scoreA: parseScoreInput(scoreA[id] ?? ''),
+      scoreB: parseScoreInput(scoreB[id] ?? ''),
       evidence: evidence[id] ?? '',
-      submittedBy: match.a?.id ?? '',
+      submittedBy: access.playerId ?? match.a?.id ?? '',
     }),
     onSuccess: () => onSuccess('Result submitted for referee review.'), onError,
   })
@@ -128,7 +129,7 @@ export function MatchesScreen() {
               value={selected?.id ?? ''}
               onChange={(event) => setSelectedId(event.target.value)}
             >
-              {tournaments?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+              {availableTournaments.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
           </div>
           <div>

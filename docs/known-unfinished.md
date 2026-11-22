@@ -7,16 +7,16 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 - Supabase mode is connected to the seeded `Tretmax Dev` project (schema, RLS, Auth, triggers, sample rows). It is **opt-in**; mock mode is still the default and needs no network.
 - Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel.
 - No Edge Functions in v1. Owner assignment is a protected server-side SQL operation (or a future Edge Function), not a UI action.
-- **Mock mode:** email authentication is a local demo session; no passwords are sent or stored. The admin `role` flag is a local UI switch only and grants no permissions.
-- **Supabase mode:** email/password auth is real, and roles come from `user_roles` via RLS. Account privacy controls are still display-only.
-- There is no Supabase-mode E2E suite; Playwright runs against mock mode only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc.
+- **Mock mode:** email authentication is a local demo session; no passwords are sent or stored. Permissions are simulated from the account-menu role preview; that preview has no server authority.
+- **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account privacy controls are still display-only.
+- There is no Supabase-mode E2E suite; Playwright runs against mock mode only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc. The new RLS helpers in migration `0007_rbac_matchups.sql` still need those smoke checks on a real project before production use.
 
 ## Tournament engine
 
-- Bracket data comes from sample fixtures and is read-only. No automated bracket generation or publishing of verified standings to other players.
+- Single-elimination brackets can be generated from registrations and advance as referees approve results; the public bracket falls back to sample fixtures when no generated bracket exists. Publishing standings to external systems is not implemented.
 - Registration and check-in are enforced by database triggers in Supabase mode (status, deadline, capacity, existing registration). Mock mode simulates the same rules locally.
 - Tournament creation and status changes work in both modes. Editing existing tournament details, scheduling conflicts and real entry management are not implemented.
-- Result review and dispute triage write real rows and audit entries in Supabase mode, but there is no evidence upload/storage or binding ruling system.
+- Match result review and dispute triage write real rows and audit entries in Supabase mode, but evidence is a text reference only: there is no file upload/storage or binding ruling system.
 
 ## Teams
 
@@ -29,11 +29,13 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 
 ## Administration
 
-**Crystal Ops command center is complete** in both modes: derived operational overview with analytics charts, tournament management and registration check-in, result review, dispute triage, and an activity/audit view.
+**Crystal Ops command center is role-aware** in both modes: overview, tournaments, players, matches, finance, content, staff and settings modules, plus the legacy result/dispute/audit tools. Access is derived from seven role categories (Owner/Super Admin, tournament manager, match referee, finance officer, team captain, player and visitor) through `src/lib/rbac.ts`; in Supabase mode staff assignments are scoped by tournament and enforced by RLS.
 
-**Working in mock mode:** operational overview with derived telemetry, tournament creation and status changes, participant check-in confirmation, result approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail.
+**Working in mock mode:** operational overview with derived telemetry, tournament creation and status changes, bracket generation, participant check-in, result submission and referee approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail. The account menu previews any role category; that preview is demo-only.
 
-**Working in Supabase mode:** the same flows read and write Postgres rows. Roles are server-enforced, and `audit_entries` is append-only via triggers with no client update/delete grant.
+**Working in Supabase mode:** the same flows read and write Postgres rows (`matches`, `staff_assignments`, `team_members`). Owner assignment is a protected server-side SQL operation; `audit_entries` is append-only via triggers with no client update/delete grant. Lifecycle transitions and completed-match winners are validated by a database trigger, public reads omit unverified scores/evidence, and staff roles can be revoked from the Staff module with the removal appended to the audit log.
+
+**Read-only by design:** finance shows entry-fee/prize-pool configuration with money movement paused; content shows announcements derived from notifications with publishing deferred; settings shows data source, enforcement mode and the permission reference.
 
 **Deferred to later backend phases:** Owner approvals UI, immutable external audit export, file/evidence storage, automated anti-cheat, real notifications to other users, announcements publishing, financial review, and multi-admin concurrency controls. None of these are faked in the current build; each needs server-side schema, storage, or worker support that is deliberately outside this slice.
 
