@@ -103,10 +103,12 @@ body {
   .aurora-mesh {
     position: relative;
     isolation: isolate;
-    /* The ::before glow extends past the viewport for the drift animation.
-       clip (not hidden) avoids creating a scroll container, so sticky header
-       positioning keeps working. */
-    overflow-x: clip;
+    /* The ::before glow extends past the shell for the drift animation, but
+       both axes must be clipped: overflow-x alone leaves the vertical bleed
+       scrollable and creates empty space below the footer. Clip (not hidden)
+       avoids creating a scroll container, so sticky header positioning keeps
+       working. */
+    overflow: clip;
   }
   .aurora-mesh::before {
     content: '';

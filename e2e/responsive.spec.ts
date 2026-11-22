@@ -18,6 +18,19 @@ for (const route of publicRoutes) {
 
     expect(scrollWidth, `document scrolls sideways on ${route}`).toBeLessThanOrEqual(innerWidth + 1)
   })
+
+  test(`${route} does not scroll past the footer`, async ({ page }) => {
+    await page.goto(route)
+    await expect(page.locator('h1:visible')).toHaveCount(1)
+    await expect(page.locator('footer')).toBeVisible()
+
+    const { scrollHeight, footerBottom } = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      footerBottom: Math.round(document.querySelector('footer')!.getBoundingClientRect().bottom + window.scrollY),
+    }))
+
+    expect(scrollHeight - footerBottom, `empty space below the footer on ${route}`).toBeLessThanOrEqual(1)
+  })
 }
 
 /**

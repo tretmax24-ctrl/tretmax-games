@@ -120,7 +120,7 @@ export function AdminPage() {
           {adminTabs.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
-              to={to}
+              to={`/admin/${to}`}
               className={({ isActive }) =>
                 cn(
                   'flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition',
@@ -135,14 +135,14 @@ export function AdminPage() {
         </nav>
 
         <Routes>
-          <Route index element={<Navigate to="overview" replace />} />
+          <Route index element={<Navigate to="/admin/overview" replace />} />
           <Route path="overview" element={<OverviewScreen />} />
           <Route path="tournaments" element={<TournamentsScreen />} />
           <Route path="registrations" element={<RegistrationsScreen />} />
           <Route path="results" element={<ResultsScreen />} />
           <Route path="disputes" element={<DisputesScreen />} />
           <Route path="audit" element={<AuditScreen />} />
-          <Route path="*" element={<Navigate to="overview" replace />} />
+          <Route path="*" element={<Navigate to="/admin/overview" replace />} />
         </Routes>
       </div>
     </PageTransition>
@@ -230,14 +230,14 @@ function OverviewScreen() {
               <Radio className="h-4 w-4 text-ember" />
             </div>
             <div className="space-y-3">
-              <Link to="results" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-violet/40">
+              <Link to="/admin/results" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-violet/40">
                 <div>
                   <p className="text-sm font-semibold text-white">{pending.length} result{pending.length === 1 ? '' : 's'} awaiting review</p>
                   <p className="mt-0.5 text-[11px] text-white/40">Evidence metadata ready to inspect</p>
                 </div>
                 <ArrowRight className="h-4 w-4 text-white/30" />
               </Link>
-              <Link to="disputes" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-ember/40">
+              <Link to="/admin/disputes" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-ember/40">
                 <div>
                   <p className="text-sm font-semibold text-white">{openDisputes.length} dispute{openDisputes.length === 1 ? '' : 's'} open</p>
                   <p className="mt-0.5 text-[11px] text-white/40">Moderation queue · sample cases</p>
@@ -250,7 +250,7 @@ function OverviewScreen() {
           <div className="glass-gradient p-6">
             <div className="mb-4 flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-white">Latest activity</h3>
-              <Link to="audit" className="text-[11px] font-semibold text-volt hover:underline">View all →</Link>
+              <Link to="/admin/audit" className="text-[11px] font-semibold text-volt hover:underline">View all →</Link>
             </div>
             <div className="space-y-3">
               {audit?.slice(0, 4).map((item) => (
