@@ -1,475 +1,298 @@
-# Arena Floor Front End Implementation Plan
+# Crystal Broadcast Front-End Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace the current dark-gradient dashboard look with the approved Arena Floor identity, add official cover art for all seven games, and clear the Web Interface Guidelines gaps without changing product behavior or Supabase data.
+**Goal:** Replace the rejected flat green/grid UI with a premium Crystal Broadcast interface: frosted glass, champagne-metal edges, official local game art, and always-on transform/opacity motion.
 
-**Architecture:** A shared token layer in `src/index.css`/`tailwind.config.js` drives the shell, cards, pages and motion. A local `gameArt` manifest keyed by existing game IDs supplies official artwork to four display surfaces; all other data flows and repository calls stay unchanged. Work proceeds from tokens to assets, then rendering, then page-level semantics, then baselines.
+**Architecture:** A token layer in `src/index.css` and `tailwind.config.js` defines obsidian/glass/ice/champagne surfaces. A local `gameArt` manifest and small art components feed cards and page heroes. Framer Motion plus CSS keyframes provide continuous movement, while OS reduced-motion stops it without hiding content. Product routes, repository interfaces, mock default and Supabase data remain untouched.
 
-**Tech Stack:** React 19, TypeScript, Vite, Tailwind CSS, React Query, Framer Motion, Lucide, Playwright, Vitest, axe-core. No new runtime dependencies.
+**Tech Stack:** React 18, TypeScript, Vite, Tailwind CSS 3, Framer Motion 11, Vitest + Testing Library, Playwright.
 
 **Spec:** `docs/superpowers/specs/2026-11-22-official-game-art-design.md`
 
 ## Global Constraints
 
 - Mock mode remains the default; Supabase mode stays opt-in and untouched.
-- Do not change Supabase schema, rows, seed files, migrations or repository interfaces.
-- Do not add payments, wallets, ledgers, supervisor rows or admin workflow changes.
+- Do not change Supabase schema, rows, seed files, migrations, or repository interfaces.
+- Do not add payments, wallets, ledgers, supervisor rows, or admin workflow changes.
 - No new runtime dependencies.
-- Motion is **on by default** with no in-app opt-in or approval step. `prefers-reduced-motion` remains the accessibility fallback.
-- Animate `transform` and `opacity` only. Never use `transition: all` or animate `background-position`/`top`.
+- Motion is on by default with no in-app opt-in or approval step. `prefers-reduced-motion` remains the accessibility fallback.
+- Continuous keyframe/JS animation uses `transform` and `opacity` only. Never use `transition: all`, or animate `background-position`, `top`, `left`, `width`, or `height`.
 - Decorative icons and images use `aria-hidden="true"` / `alt=""`; meaningful controls use semantic `<button>`/`<a>` and visible `:focus-visible` states.
-- E2E and visual baselines run in mock mode: `VITE_DATA_SOURCE=mock`.
-- Official art is third-party copyrighted material; `public/games/CREDITS.md` must carry source URLs and a rights note.
+- Official art stays local in `public/games/`; `public/games/CREDITS.md` records source URLs and rights.
+- E2E and visual baselines run in mock mode: `VITE_DATA_SOURCE=mock`; platform baselines are `-win32`.
+- All commits are local. No push and no PR.
 
 ## Review Focus
 
-- Long titles and large prize/currency values must truncate cleanly — `TournamentCard`, standings and leaderboard rows get `min-w-0` + `truncate` + tabular numerals.
-- Empty or loading data must show real `EmptyState`/`CardSkeleton`, never a blank grid — home hero, games, tournaments and landing sections.
-- Motion must run by default but stop under OS reduced-motion — `RevealOnce`, `HoloCard` and `Ticker`.
-- Missing or slow artwork must fall back to the existing gradient/icon — `GameCard`, `GamesPage`, `TournamentCard`, `TournamentsPage`.
-- Keyboard and screen-reader users must get labels, focus rings and no decorative noise — forms, backdrop control, icon buttons and focus-visible CSS.
+- Long tournament/game names must not clip cards — Task 3 tests `line-clamp-2` and `min-w-0` wrappers.
+- Missing or mis-keyed art must not blank a card — Task 2 tests all seven files and manifest keys; Task 3 tests gradient fallback remains behind art.
+- Reduced motion must stop Framer Motion, not just CSS — Task 4 tests `Ticker`/`HoloCard` data attributes and reduced-motion branch.
+- Filter controls must be labelled, keyboard-operable and shareable — Task 5 tests URL helper parsing/serialization and pressed states.
+- Premium motion must not animate layout or background position — Task 1 tests the CSS contract.
 
 ---
 
-## File Structure
-
-### Created
-
-- `e2e/design.spec.ts` — computed-style and motion/accessibility browser assertions.
-- `src/data/gameArt.ts` — typed game-ID → local art/source map.
-- `src/test/gameArt.test.ts` — manifest and asset-file checks.
-- `src/test/gameArtRender.test.tsx` — art rendering and fallback checks.
-- `src/test/homeHero.test.tsx` — real-data selection and empty-state checks.
-- `src/lib/heroTournament.ts` — pure hero tournament selection rule.
-- `public/games/*.webp` — seven official artwork files.
-- `public/games/CREDITS.md` — source attribution and rights note.
-- `src/components/home/LiveTournamentCard.tsx` — home hero card using repository data.
-
-### Modified
-
-- `src/index.css`, `tailwind.config.js`, `index.html` — tokens, global a11y/touch rules, theme color.
-- `src/components/layout/AppShell.tsx`, `src/components/motion/Motion.tsx`, `src/components/ui/primitives.tsx`.
-- `src/components/cards/GameCard.tsx`, `src/components/cards/TournamentCard.tsx`.
-- `src/pages/LandingPage.tsx`, `GamesPage.tsx`, `TournamentsPage.tsx`, `LeaderboardsPage.tsx`, `AuthPage.tsx`, `DashboardPage.tsx`, `ProfilePage.tsx`, `TeamsPage.tsx`, `NotificationsPage.tsx`, `admin/AdminPage.tsx`.
-- `src/test/setup.ts` if matchMedia helpers are needed for motion tests.
-- `e2e/visual.spec.ts-snapshots/*.png` — regenerated baselines.
-
----
-
-### Task 1: Arena Floor tokens and global CSS
+### Task 1: Crystal Broadcast token layer and global motion contract
 
 **Files:**
-- Create: `e2e/design.spec.ts`
-- Modify: `src/index.css`, `tailwind.config.js`, `index.html`
+- Modify: `src/index.css`
+- Modify: `tailwind.config.js`
+- Modify: `index.html`
+- Test: `src/test/design-tokens.test.ts`
 
 **Interfaces:**
-- Consumes: nothing.
-- Produces: CSS custom properties `--pitch`, `--court`, `--sideline`, `--gold`, `--crowd`, `--chalk`; Tailwind colors `pitch`, `court`, `sideline`, `gold`, `crowd`, `chalk`.
+- Consumes: spec palette and motion rules.
+- Produces: CSS custom properties `--obsidian`, `--deep`, `--glass`, `--ice`, `--champagne`, `--platinum`; Tailwind colors `ice`, `champagne`, `coral`; theme-color `#05080d`.
 
-- [ ] **Step 1: Write the failing browser test**
+- [ ] **Step 1: Write the failing token-contract test**
 
-```ts
-// e2e/design.spec.ts
-import { expect, test } from '@playwright/test'
-
-test('Arena Floor tokens render on the home page', async ({ page }) => {
-  await page.goto('/')
-  const s = await page.evaluate(() => {
-    const root = getComputedStyle(document.documentElement)
-    const body = getComputedStyle(document.body)
-    const h1 = document.querySelector('h1')!
-    return {
-      colorScheme: root.colorScheme,
-      bg: body.backgroundColor,
-      font: getComputedStyle(h1).fontFamily,
-      gold: root.getPropertyValue('--gold').trim(),
-      pitch: root.getPropertyValue('--pitch').trim(),
-    }
-  })
-  expect(s.colorScheme).toContain('dark')
-  expect(s.bg).toBe('rgb(7, 18, 15)')
-  expect(s.font).toContain('Space Grotesk')
-  expect(s.gold).toBe('#F3BA05')
-  expect(s.pitch).toBe('#07120F')
-})
-```
+Create `src/test/design-tokens.test.ts` with `node:fs` reads of `src/index.css`, `tailwind.config.js`, and `index.html`. Assert:
+  - CSS contains `:root` and exact declarations `--obsidian: #05080d;`, `--deep: #0a1018;`, `--glass: rgba(255, 255, 255, 0.075);`, `--ice: #7ee7ff;`, `--champagne: #d9c6a5;`, `--platinum: #eef4ff;`.
+  - CSS does not match `/transition:\s*all/` or `/background-position/`.
+  - CSS contains `@keyframes crystal-drift`, `@keyframes crystal-sheen`, `@keyframes scan-sweep`, and a `@media (prefers-reduced-motion: reduce)` block.
+  - Tailwind config contains `ice: '#7ee7ff'`, `champagne: '#d9c6a5'`, and `coral: '#ff6b6b'`.
+  - `index.html` contains `content="#05080d"`.
 
 - [ ] **Step 2: Run it to verify it fails**
 
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts --grep "Arena Floor tokens"`
-Expected: FAIL on color-scheme/background/token values.
+Run `npm test -- src/test/design-tokens.test.ts`. Expected: FAIL because the files still use the old volt/green palette and shimmer background-position keyframes.
 
-- [ ] **Step 3: Replace token layer and global rules**
+- [ ] **Step 3: Implement the Crystal Broadcast token layer**
 
-In `src/index.css`: define the six tokens with the exact spec hex values; set `html { color-scheme: dark }`, `body { background: var(--pitch); touch-action: manipulation; -webkit-tap-highlight-color: transparent }`; add pointer-fine `overscroll-behavior: none`; replace `.aurora-mesh` decoration with sparse court lines; change `.skip-link` to animate `transform`; replace `transition-all` with explicit properties; use `:focus-visible` for fields; add safe-area insets on the shell. In `tailwind.config.js`, map the six colors. In `index.html`, set `<meta name="theme-color" content="#07120F">`.
+In `src/index.css`, define the six exact tokens plus legacy aliases used by components (`--ink-950` → obsidian, `--volt` → champagne, `--aqua` → ice, `--ember` → coral, `--text` → platinum). Rebuild gradient tokens with ice/violet/champagne. Restyle `.aurora-mesh` into a glass broadcast backdrop: keep `overflow: clip`, use three blurred orb layers animated by `crystal-drift` (transform only). Restyle `.glass`, `.glass-gradient`, `.surface`, `.interactive`, `.holo`, `.eyebrow`, `.gradient-rule`, `.chip`, `.live-ring`, `.skeleton`, `.scanlines`, `.divider-gradient`, `.numeric`, focus ring, selection, scrollbar, and skip-link. `.btn` and `.field` must use explicit transitions only. `.btn-aurora` gets a `::after` sheen animated by `crystal-sheen` using transform. `.crystal-scan::after` uses `scan-sweep` with transform. `.skeleton::after` replaces background-position shimmer with transform. Keep the existing minimum-contrast utility ramp and reduced-motion block; ensure `prefers-reduced-motion` leaves content visible.
 
-- [ ] **Step 4: Run the test to verify it passes**
+In `tailwind.config.js`, replace color/shadow/background/keyframe/animation definitions with Crystal Broadcast values; remove `shimmer`, `auroraShift`, and any background-position keyframes; add `crift`, `csheen`, and `scan` animations if needed.
 
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts --grep "Arena Floor tokens"`
-Expected: PASS.
+In `index.html`, set `theme-color` to `#05080d`.
+
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run `npm test -- src/test/design-tokens.test.ts`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green, no warnings.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add e2e/design.spec.ts src/index.css tailwind.config.js index.html
-git commit -m "feat: add Arena Floor design tokens"
+git add src/index.css tailwind.config.js index.html src/test/design-tokens.test.ts
+git commit -m "feat: build Crystal Broadcast token layer"
 ```
 
 ---
 
-### Task 2: Official artwork files and manifest
+### Task 2: Official local artwork manifest and credits
 
 **Files:**
-- Create: `public/games/codm.webp`, `pubgm.webp`, `freefire.webp`, `fc-mobile.webp`, `efootball.webp`, `8ball.webp`, `chess.webp`, `public/games/CREDITS.md`, `src/data/gameArt.ts`, `src/test/gameArt.test.ts`
+- Create: `src/data/gameArt.ts`
+- Create: `src/test/gameArt.test.ts`
+- Create: `public/games/CREDITS.md`
+- Include existing files: `public/games/codm.jpg`, `pubgm.jpg`, `freefire.jpg`, `fc-mobile.jpg`, `efootball.jpg`, `8ball.jpg`, `chess.jpg`
 
 **Interfaces:**
 - Consumes: `GameId` from `@/types`.
-- Produces: `gameArt: Record<GameId, { src: string; sourceUrl: string; sourceName: string }>`.
+- Produces: `gameArt: Record<GameId, { src: string; sourceUrl: string; sourceName: string; packageName: string }>` and `getGameArt(id: string | undefined): GameArt | undefined`.
 
-- [ ] **Step 1: Write the failing test**
+- [ ] **Step 1: Write the failing manifest test**
 
-```ts
-// src/test/gameArt.test.ts
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { gameArt } from '@/data/gameArt'
-import { games } from '@/data/fixtures/games'
-
-describe('official game art', () => {
-  for (const game of games) {
-    it(`${game.id} has a local WebP and a source URL`, () => {
-      const art = gameArt[game.id]
-      expect(art.src).toContain(`/games/${game.id}.webp`)
-      expect(art.sourceUrl).toMatch(/^https:\/\//)
-      expect(art.sourceName.length).toBeGreaterThan(0)
-      expect(existsSync(resolve(process.cwd(), 'public/games', `${game.id}.webp`))).toBe(true)
-    })
-  }
-})
-```
+Create `src/test/gameArt.test.ts`. Use `node:fs` and `node:path`. For each of the seven `GameId` values, assert:
+  - `gameArt[id].src` equals the exact `/games/<id>.jpg` path (`fc-mobile.jpg`, `8ball.jpg` included).
+  - `existsSync(path.join(process.cwd(), 'public', gameArt[id].src.slice(1)))` is true.
+  - `sourceUrl` starts with `https://play.google.com/store/apps/details?id=` and includes the correct package name.
+  - `sourceName` is a non-empty publisher/game label.
+  - `CREDITS.md` includes all seven source URLs.
 
 - [ ] **Step 2: Run it to verify it fails**
 
-Run: `npx vitest run src/test/gameArt.test.ts`
-Expected: FAIL — `src/data/gameArt.ts` not found.
+Run `npm test -- src/test/gameArt.test.ts`. Expected: FAIL on missing module.
 
-- [ ] **Step 3: Add assets, credits and manifest**
+- [ ] **Step 3: Implement manifest and credits**
 
-Download current official key art from the publisher/brand pages cited in the spec (Activision, PUBG Mobile brand assets / Level Infinite, Garena Free Fire, EA SPORTS, Konami eFootball, Miniclip, Chess.com brand resources), convert to WebP at the filenames above, and write `CREDITS.md` with one row per game including source name, URL and rights note. Implement `gameArt` using `import.meta.env.BASE_URL` and the exact source URLs used.
+Create `src/data/gameArt.ts` with exact object keys and values. Use package IDs: `com.activision.callofduty.shooter`, `com.tencent.ig`, `com.dts.freefireth`, `com.ea.gp.fifamobile`, `jp.konami.pesam`, `com.miniclip.eightballpool`, `com.chess`. Create `public/games/CREDITS.md` listing each file, official Google Play listing URL, direct `play-lh.googleusercontent.com` source URL, and a note that artwork remains the property of its respective publisher and is used here as official identification/editorial reference.
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [ ] **Step 4: Run tests to verify they pass**
 
-Run: `npx vitest run src/test/gameArt.test.ts`
-Expected: PASS — 7 tests.
+Run `npm test -- src/test/gameArt.test.ts`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add public/games src/data/gameArt.ts src/test/gameArt.test.ts
-git commit -m "feat: add official game artwork manifest"
+git commit -m "feat: bundle official game artwork"
 ```
 
 ---
 
-### Task 3: Game art rendering and fallback
+### Task 3: Art backdrops in cards and detail heroes
 
 **Files:**
-- Modify: `src/components/cards/GameCard.tsx`, `src/pages/GamesPage.tsx`
-- Test: `src/test/gameArtRender.test.tsx`
+- Create: `src/components/art/GameArt.tsx`
+- Create: `src/test/gameArtRender.test.tsx`
+- Modify: `src/components/cards/GameCard.tsx`
+- Modify: `src/components/cards/TournamentCard.tsx`
+- Modify: `src/pages/GamesPage.tsx`
+- Modify: `src/pages/TournamentsPage.tsx`
 
 **Interfaces:**
-- Consumes: `gameArt` from Task 2.
-- Produces: no new public interface.
+- Consumes: `gameArt`, `getGameArt` from Task 2; `Game`, `Tournament`, `GameId` from `@/types`.
+- Produces: `GameArtBackdrop({ gameId, className?, eager? })` and `GameArtStrip({ className? })`; both render decorative images with `alt=""` and `aria-hidden="true"`.
 
-- [ ] **Step 1: Write failing render tests**
+- [ ] **Step 1: Write the failing render tests**
 
-```tsx
-// src/test/gameArtRender.test.tsx
-// Render GameCard for 'codm' inside QueryClientProvider + MemoryRouter.
-// Assert:
-// - container.querySelector('img') has src containing '/games/codm.webp'
-// - alt === '', width and height are set, loading === 'lazy'
-// - the gradient art block is still present as the bottom layer
-// Then mock gameArt with an empty object and assert no <img> renders.
-```
+Create `src/test/gameArtRender.test.tsx` and assert:
+  - `GameArtBackdrop` with `gameId="codm"` renders `img[src="/games/codm.jpg"][alt=""]` with `aria-hidden="true"` and keeps a gradient fallback element with an inline `background` style.
+  - `GameArtStrip` renders seven images using all seven `/games/*.jpg` paths.
+  - `GameCard` for the CODM fixture renders its official art image, `alt=""`, and the short-name badge.
+  - `TournamentCard` for a fixture renders the art image for `tournament.gameId`, and its title/description elements have `line-clamp-2`; metadata wrapper has `min-w-0`.
+  - `GameDetailPage` and `TournamentDetailPage` heroes render the correct art image for their game IDs. Wrap navigational components in `MemoryRouter`; wrap query-driven pages in `QueryClientProvider` with a fresh `QueryClient` and `retry: false`.
 
 - [ ] **Step 2: Run it to verify it fails**
 
-Run: `npx vitest run src/test/gameArtRender.test.tsx`
-Expected: FAIL — no image element.
+Run `npm test -- src/test/gameArtRender.test.tsx`. Expected: FAIL because `GameArt` module does not exist and cards still show icons/gradients.
 
-- [ ] **Step 3: Render art under existing overlays**
+- [ ] **Step 3: Implement art components and integrate**
 
-In `GameCard.tsx`, add an `<img>` as the bottom layer of the art block with explicit dimensions, `alt=""`, `object-cover`, and `loading="lazy"`. In `GamesPage.tsx` detail hero, add the image behind the existing wash/scrim with high priority. Keep gradient, icon and text layers above it.
+Create `GameArt.tsx`: `GameArtBackdrop` layers a gradient fallback, the decorative `<img>` (`object-cover`, `loading={eager ? 'eager' : 'lazy'}`), and a dark glass scrim; `getGameArt` drives src and a sensible gradient fallback for unknown IDs. `GameArtStrip` maps the seven fixture games into small art tiles with labels.
 
-- [ ] **Step 4: Run it to verify it passes**
+Update `GameCard` and `TournamentCard` to use `GameArtBackdrop` in their visual headers, keeping all existing text and links. Add `min-w-0`, `line-clamp-2`, and `tabular-nums`/`numeric` where values are shown. Update `GamesPage` list hero to include `GameArtStrip`; `GameDetailPage` hero to use `GameArtBackdrop` with `eager`. Update `TournamentsPage` list hero to include `GameArtStrip`; detail hero to use `GameArtBackdrop` with `eager`. Keep official art behind readable scrims.
 
-Run: `npx vitest run src/test/gameArtRender.test.tsx`
-Expected: PASS.
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run `npm test -- src/test/gameArtRender.test.tsx`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/components/cards/GameCard.tsx src/pages/GamesPage.tsx src/test/gameArtRender.test.tsx
-git commit -m "feat: render official game art"
+git add src/components/art src/test/gameArtRender.test.tsx src/components/cards src/pages/GamesPage.tsx src/pages/TournamentsPage.tsx
+git commit -m "feat: show official art across game surfaces"
 ```
 
 ---
 
-### Task 4: Tournament art rendering and long-text safety
+### Task 4: Crystal Broadcast landing hero and always-on motion
 
 **Files:**
-- Modify: `src/components/cards/TournamentCard.tsx`, `src/pages/TournamentsPage.tsx`
-- Test: `src/test/gameArtRender.test.tsx` (extend)
-
-**Interfaces:**
-- Consumes: `gameArt` from Task 2 and `Tournament.gameId`.
-- Produces: no new public interface.
-
-- [ ] **Step 1: Write failing tests**
-
-```tsx
-// Extend src/test/gameArtRender.test.tsx:
-// Render TournamentCard for a tournament with gameId 'pubgm'.
-// Assert <img src> contains '/games/pubgm.webp', alt === '', dimensions set.
-// Render with a very long title and prizePool and assert classes
-// 'min-w-0' and 'truncate' (or 'line-clamp-2') are present on the text nodes.
-```
-
-- [ ] **Step 2: Run it to verify it fails**
-
-Run: `npx vitest run src/test/gameArtRender.test.tsx`
-Expected: FAIL.
-
-- [ ] **Step 3: Implement banner art and truncation**
-
-In `TournamentCard.tsx` and `TournamentsPage.tsx` hero, layer linked game art under the current gradient/pattern/scrim. Add `min-w-0` to flex children and `truncate`/`line-clamp-2` to title and prize/currency nodes. Mark decorative `CalendarDays`, `MapPin`, `Users` icons `aria-hidden`.
-
-- [ ] **Step 4: Run it to verify it passes**
-
-Run: `npx vitest run src/test/gameArtRender.test.tsx`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/components/cards/TournamentCard.tsx src/pages/TournamentsPage.tsx src/test/gameArtRender.test.tsx
-git commit -m "feat: layer game art on tournament surfaces"
-```
-
----
-
-### Task 5: Home hero with real tournament data
-
-**Files:**
-- Create: `src/lib/heroTournament.ts`, `src/components/home/LiveTournamentCard.tsx`, `src/test/homeHero.test.tsx`
+- Create: `src/test/crystalMotion.test.tsx`
+- Modify: `src/components/motion/Motion.tsx`
 - Modify: `src/pages/LandingPage.tsx`
+- Modify: `e2e/design.spec.ts`
 
 **Interfaces:**
-- Consumes: `repository.getTournaments()` and `queryKeys.tournaments()`.
-- Produces: `selectHeroTournament(tournaments: Tournament[]): Tournament | undefined`.
+- Consumes: `GameArtStrip` from Task 3; repository/query data from `@/data`; Crystal Broadcast tokens from Task 1.
+- Produces: `ArenaLights()`, `CrystalScan()`, and `CrystalLiveCard({ tournament, game })` from `Motion.tsx`; `Ticker` and `HoloCard` expose `data-motion="on|off"`.
 
-- [ ] **Step 1: Write failing selection and render tests**
+- [ ] **Step 1: Write the failing motion tests**
 
-```ts
-describe('selectHeroTournament', () => {
-  it('prefers a featured registration tournament with the nearest startDate', () => { /* literals */ })
-  it('falls back to the nearest upcoming tournament', () => { /* literals */ })
-  it('returns undefined when no tournaments exist', () => { expect(selectHeroTournament([])).toBeUndefined() })
-})
+Create `src/test/crystalMotion.test.tsx`:
+  - `ArenaLights` renders exactly three spans with `data-crystal-orb` and `aria-hidden="true"`; each has a distinct `data-crystal-orb` value (`ice`, `violet`, `champagne`).
+  - `CrystalScan` renders one decorative element with `data-crystal-scan` and `aria-hidden="true"`.
+  - `Ticker` renders `data-motion="on"` when `matchMedia` returns `matches: false`, and `data-motion="off"` when it returns `matches: true` for `prefers-reduced-motion: reduce`.
+  - `HoloCard` renders `data-motion="on"` by default and `data-motion="off"` under reduced motion.
 
-// Render <LiveTournamentCard /> with mocked repository returning one real
-// tournament; assert its title and 'currentParticipants/maxParticipants' appear.
-// Mock empty data; assert EmptyState text 'No tournaments are open right now'
-// and a link to /tournaments appear.
-```
+Append to `e2e/design.spec.ts`:
+  - On `/`, `[data-crystal-orb]` has count 3 and `getComputedStyle(el).animationName` is not `none`.
+  - `[data-crystal-scan]` exists and its computed `animationName` is not `none`.
+  - `[data-motion="on"]` exists on the ticker; with `page.emulateMedia({ reducedMotion: 'reduce' })`, `[data-motion="off"]` exists and orb animationName is `none`.
+  - The hero live card contains the title of the first featured fixture tournament (`Volt Kraken Clash`) and not the old hardcoded standings labels.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [ ] **Step 2: Run the tests to verify they fail**
 
-Run: `npx vitest run src/test/homeHero.test.tsx`
-Expected: FAIL — `src/lib/heroTournament.ts` not found.
+Run `npm test -- src/test/crystalMotion.test.tsx` and `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`. Expected: FAIL because the new exports/components do not exist and the hero still uses hardcoded copy.
 
-- [ ] **Step 3: Implement selector and hero card**
+- [ ] **Step 3: Implement motion components and rebuild the hero**
 
-Implement `selectHeroTournament` exactly per the spec rule. Build `LiveTournamentCard` with `useQuery(queryKeys.tournaments(), repository.getTournaments)`, `CardSkeleton` while loading, real `EmptyState` when empty, and no invented numbers. Replace the current hero orbs in `LandingPage.tsx` with this component; keep ticker, stats, “How it works” and final CTA.
+In `Motion.tsx`, add a small `useMotionPreference()` hook that reads `window.matchMedia('(prefers-reduced-motion: reduce)')` and subscribes to changes. Add `ArenaLights` and `CrystalScan` decorative exports. Update `Ticker` to use framer-motion `x` transform only when motion is on; when off, render a static wrapped list. Update `HoloCard` to skip springs/hover lift when motion is off. Add `data-motion` attributes.
 
-- [ ] **Step 4: Run it to verify it passes**
+In `LandingPage.tsx`, query all tournaments via `queryKeys.tournaments({})`, derive `featured`, `live`, and active counts from real repository data, and replace the circular hero visual with `ArenaLights`, `CrystalScan`, a glass `CrystalLiveCard` driven by `featured[0] ?? live[0]`, and `GameArtStrip`. Replace invented stat values with derived values: games count, active tournament count, summed game player count, live event count. Keep ticker, CTA links, all existing sections, and loading/empty states. Use champagne/ice/gradient-text styling and keep `Reveal` staggering.
 
-Run: `npx vitest run src/test/homeHero.test.tsx`
-Expected: PASS.
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run `npm test -- src/test/crystalMotion.test.tsx`, `npm test`, `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`, `npm run typecheck`, and `npm run build`. Expected: all green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/lib/heroTournament.ts src/components/home/LiveTournamentCard.tsx src/test/homeHero.test.tsx src/pages/LandingPage.tsx
-git commit -m "feat: drive home hero from real tournaments"
+git add src/test/crystalMotion.test.tsx src/components/motion/Motion.tsx src/pages/LandingPage.tsx e2e/design.spec.ts
+git commit -m "feat: build Crystal Broadcast hero and motion"
 ```
 
 ---
 
-### Task 6: Motion always on, reduced-motion safe
+### Task 5: Shell polish, accessibility and shareable filter state
 
 **Files:**
-- Modify: `src/components/motion/Motion.tsx`, `src/components/layout/AppShell.tsx`
-- Test: `src/test/motion.test.tsx` (create), `e2e/design.spec.ts` (extend)
+- Create: `src/lib/filters.ts`
+- Create: `src/test/filters.test.ts`
+- Modify: `src/components/layout/AppShell.tsx`
+- Modify: `src/components/ui/primitives.tsx`
+- Modify: `src/pages/GamesPage.tsx`
+- Modify: `src/pages/TournamentsPage.tsx`
+- Modify: `e2e/design.spec.ts`
 
 **Interfaces:**
-- Consumes: `prefersReducedMotion()` from `Motion.tsx`.
-- Produces: `RevealOnce` component with one orchestrated load reveal.
+- Consumes: `CompetitionScope`, `TournamentFilters`, `TournamentStatus`, `DetailTab` types from `@/types` / local detail type.
+- Produces: `parseGamesScope(value: string | null): CompetitionScope | 'all'`, `gamesScopeToParam(scope: CompetitionScope | 'all'): string | null`, `parseTournamentFilters(params: URLSearchParams): TournamentFilters & { tab: string | null }`, `tournamentFiltersToParams(filters): URLSearchParams`.
 
-- [ ] **Step 1: Write failing tests**
+- [ ] **Step 1: Write the failing filter tests**
 
-```tsx
-// src/test/motion.test.tsx
-// With matchMedia matches:false, assert RevealOnce applies the transition class.
-// With matches:true, assert no transition class is applied.
-// Assert HoloCard does not register whileHover and Ticker does not animate
-// when reduced motion is active.
-```
+Create `src/test/filters.test.ts` and assert:
+  - `parseGamesScope(null)` and `parseGamesScope('team')` return expected values; unknown values return `'all'`.
+  - `gamesScopeToParam('all')` is `null`; `gamesScopeToParam('solo')` is `'solo'`.
+  - `parseTournamentFilters` reads `search`, `game`, `format`, `status`, `entry`, and `tab`; invalid status/entry/format values are ignored; `tab` is preserved.
+  - `tournamentFiltersToParams` omits empty/default values and preserves `game`/`tab`.
+  - Round-trip: parse then serialize returns equivalent params.
 
-- [ ] **Step 2: Run it to verify it fails**
+Append to `e2e/design.spec.ts`:
+  - On `/games`, clicking `Team play` sets `?scope=team`; reloading keeps the button pressed via `aria-pressed="true"`.
+  - On `/tournaments`, typing into the labelled search field and selecting a game updates `?search=...` and `?game=...`; the result count and filtered cards update.
+  - Filter buttons expose `aria-pressed`; the search input has an accessible name; tabs have `role="tablist"`/`role="tab"` and `aria-selected`.
 
-Run: `npx vitest run src/test/motion.test.tsx`
-Expected: FAIL.
+- [ ] **Step 2: Run the tests to verify they fail**
 
-- [ ] **Step 3: Implement motion changes**
+Run `npm test -- src/test/filters.test.ts` and `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`. Expected: FAIL on missing helpers and URL/a11y assertions.
 
-Add `RevealOnce` in `Motion.tsx`: one page-load reveal used by the shell/hero, enabled by default with no in-app toggle. Gate `HoloCard` springs and `Ticker` infinite animation on `prefersReducedMotion()`; under reduced motion render a static ticker strip. Remove per-section `Reveal` usage from cards. Animate only `transform`/`opacity`.
+- [ ] **Step 3: Implement filters, shell and a11y polish**
 
-- [ ] **Step 4: Run it to verify it passes**
+Create `src/lib/filters.ts` with the four exported helpers. Update `GamesPage` and `TournamentsPage` to use `useSearchParams` plus helpers instead of isolated `useState` for filter values; detail tabs use `?tab=`. Add `aria-pressed` to filter buttons, `label htmlFor`/`id` or `aria-label` to search, `role="tablist"`/`role="tab"`/`aria-selected`/`aria-controls` and a labelled `role="tabpanel"` in tournament detail. Add `EmptyState` when a filtered game list is empty. Add `aria-hidden="true"` to purely decorative icons in cards, buttons and shell where the adjacent text already names the control. In `primitives.tsx`, add `numeric` to numeric displays and explicit focus-visible styling; remove any remaining `transition-all`. In `AppShell.tsx`, keep absolute `/admin/overview` links, retain `overflow: clip` from CSS, add champagne hairlines and safe-area padding, and ensure the skip link remains keyboard reachable. Preserve all behavior and data seams.
 
-Run: `npx vitest run src/test/motion.test.tsx`
-Expected: PASS.
+- [ ] **Step 4: Run tests to verify they pass**
+
+Run `npm test -- src/test/filters.test.ts`, `npm test`, `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts`, `npm run typecheck`, and `npm run build`. Expected: all green.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/components/motion/Motion.tsx src/components/layout/AppShell.tsx src/test/motion.test.tsx e2e/design.spec.ts
-git commit -m "feat: default-on motion with reduced-motion fallback"
+git add src/lib/filters.ts src/test/filters.test.ts src/components/layout/AppShell.tsx src/components/ui/primitives.tsx src/pages/GamesPage.tsx src/pages/TournamentsPage.tsx e2e/design.spec.ts
+git commit -m "feat: polish shell and shareable filters"
 ```
 
 ---
 
-### Task 7: Shared primitives and shell accessibility
+### Task 6: Visual baselines and full verification
 
 **Files:**
-- Modify: `src/components/layout/AppShell.tsx`, `src/components/ui/primitives.tsx`, `src/index.css`
-- Test: `e2e/accessibility.spec.ts` (existing), `e2e/design.spec.ts` (extend)
+- Update: `e2e/visual.spec.ts-snapshots/*-win32.png`
+- No source changes expected.
 
 **Interfaces:**
-- Consumes: Arena Floor tokens.
-- Produces: no new interface.
+- Consumes: all prior tasks.
+- Produces: refreshed platform-specific baselines and a verification record in the commit message/report.
 
-- [ ] **Step 1: Write failing browser assertions**
+- [ ] **Step 1: Regenerate baselines**
 
-```ts
-// e2e/design.spec.ts: open mobile menu, assert notification backdrop is a
-// button with aria-label, popover has overscroll-behavior: contain, and
-// focused primary nav link shows a gold outline.
-```
+Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts --update-snapshots`. Expected: 15 screenshots updated for `*-win32.png`.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [ ] **Step 2: Verify the regenerated baselines**
 
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts --grep "shell accessibility"`
-Expected: FAIL.
+Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts`. Expected: all baseline tests pass with zero pixel diffs.
 
-- [ ] **Step 3: Fix shell and primitives**
+- [ ] **Step 3: Run full verification**
 
-Mark decorative `Info`/LivePulse/empty/error/stat icons `aria-hidden`. Replace click-only backdrop `<div>` with a labelled `<button>`. Add `overscroll-behavior: contain` and safe-area insets. Replace remaining `transition-all` in `Progress`/`StatTile` with explicit properties. Add `text-balance`, tabular numerals, `min-w-0` and truncation where flagged.
+Run in order: `npm test`, `npm run typecheck`, `npm run build`, `VITE_DATA_SOURCE=mock npx playwright test`, `npm audit --omit=dev`. Expected: 52+ tests pass, typecheck/build clean, full Playwright green with no new high/critical vulnerabilities. Smoke-check `/`, `/games`, `/games/codm`, `/tournaments`, `/tournaments/t_kraken`, and `/admin/overview` in browser; confirm official art, moving lights, correct focus rings, no Supabase changes.
 
-- [ ] **Step 4: Run it to verify it passes**
-
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts e2e/accessibility.spec.ts`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add src/components/layout/AppShell.tsx src/components/ui/primitives.tsx src/index.css e2e/design.spec.ts
-git commit -m "fix: shell and primitive accessibility"
+git add e2e/visual.spec.ts-snapshots
+git commit -m "test: refresh Crystal Broadcast visual baselines"
 ```
 
----
-
-### Task 8: Forms, URL state and content handling
-
-**Files:**
-- Modify: `src/pages/AuthPage.tsx`, `GamesPage.tsx`, `TournamentsPage.tsx`, `LandingPage.tsx`
-- Test: `e2e/design.spec.ts`, `src/test/formSemantics.test.tsx` (create)
-
-**Interfaces:**
-- Consumes: existing router and repository.
-- Produces: query-param names `scope`, `search`, `game`, `format`, `status`, `entry`, `tab`.
-
-- [ ] **Step 1: Write failing tests**
-
-```tsx
-// src/test/formSemantics.test.tsx: render AuthPage; assert each input has
-// name, autocomplete, spellCheck false where applicable, label, and inline
-// error with aria-live.
-// e2e/design.spec.ts: change tournament search and assert URL contains
-// '?search='; change games scope and assert '?scope='.
-```
-
-- [ ] **Step 2: Run them to verify they fail**
-
-Run: `npx vitest run src/test/formSemantics.test.tsx` and
-`$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts --grep "URL state"`
-Expected: FAIL.
-
-- [ ] **Step 3: Implement semantics and URL sync**
-
-Fix heading order in `AuthPage`; add `name`, `autocomplete`, `spellCheck={false}`, labels, inline errors, `aria-live` and loading state. Move Games `scope` and Tournaments `search/game/format/status/entry/tab` into query params. Add `EmptyState` to empty grids. Replace `...` with `…`, word numbers with numerals, add `text-balance`/tabular numerals, and convert “Full table →” to a proper link/tab control.
-
-- [ ] **Step 4: Run them to verify they pass**
-
-Run: `npx vitest run src/test/formSemantics.test.tsx` and
-`$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/design.spec.ts --grep "URL state"`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/pages/AuthPage.tsx src/pages/GamesPage.tsx src/pages/TournamentsPage.tsx src/pages/LandingPage.tsx src/test/formSemantics.test.tsx e2e/design.spec.ts
-git commit -m "fix: form semantics, URL filters and empty states"
-```
-
----
-
-### Task 9: Restyle remaining pages and regenerate baselines
-
-**Files:**
-- Modify: `src/pages/LeaderboardsPage.tsx`, `DashboardPage.tsx`, `ProfilePage.tsx`, `TeamsPage.tsx`, `NotificationsPage.tsx`, `admin/AdminPage.tsx`, `e2e/visual.spec.ts-snapshots/*.png`
-- Test: `e2e/visual.spec.ts`, full suite
-
-**Interfaces:**
-- Consumes: Arena Floor tokens and shell from earlier tasks.
-- Produces: no new interface.
-
-- [ ] **Step 1: Establish visual failure point**
-
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/visual.spec.ts`
-Expected: FAIL on all 15 baselines because the identity changed.
-
-- [ ] **Step 2: Restyle remaining surfaces**
-
-Apply the Arena Floor tokens, court lines, typography and dense-table treatment to the remaining pages. Keep behavior, routes and admin flows unchanged. Add tabular numerals and truncation to standings/tables.
-
-- [ ] **Step 3: Regenerate baselines deliberately**
-
-Run: `$env:VITE_DATA_SOURCE='mock'; npx playwright test e2e/visual.spec.ts --update-snapshots`
-Expected: 15 passed, PNGs updated.
-
-- [ ] **Step 4: Full verification**
-
-Run: `npm test`, `npm run typecheck`, `npm run build`, `$env:VITE_DATA_SOURCE='mock'; npx playwright test`, `npm audit --omit=dev`.
-Expected: all green; audit 0 vulnerabilities.
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add src/pages e2e/visual.spec.ts-snapshots
-git commit -m "feat: complete Arena Floor redesign and refresh baselines"
-```
+Final review uses `superpowers:finishing-a-development-branch`; no push or PR.
