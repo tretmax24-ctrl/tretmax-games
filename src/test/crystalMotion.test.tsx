@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
-import { ArenaLights, CrystalScan, HoloCard, Ticker, CrystalLiveCard } from '@/components/motion/Motion'
+import {
+  ArenaLights,
+  CrystalLiveCard,
+  CrystalScan,
+  HoloCard,
+  PageTransition,
+} from '@/components/motion/Motion'
 import { tournaments } from '@/data/fixtures/tournaments'
 
 type ChangeListener = (event: MediaQueryListEvent) => void
@@ -37,32 +43,36 @@ function mockMotionQuery(initial: boolean) {
   }
 }
 
-describe('Crystal Broadcast motion', () => {
-  it('renders exactly three decorative arena orbs with distinct values', () => {
-    const { container } = render(<ArenaLights />)
-    const orbs = Array.from(container.querySelectorAll('span[data-crystal-orb]'))
+describe('restrained motion contract', () => {
+  it('renders no decorative arena orbs or scan sweep', () => {
+    const orbs = render(<ArenaLights />)
+    const scans = render(<CrystalScan />)
 
-    expect(orbs).toHaveLength(3)
-    expect(orbs.map((orb) => orb.getAttribute('data-crystal-orb'))).toEqual(['ice', 'violet', 'champagne'])
-    for (const orb of orbs) {
-      expect(orb).toHaveAttribute('aria-hidden', 'true')
-    }
+    expect(orbs.container.querySelector('[data-crystal-orb]')).toBeNull()
+    expect(scans.container.querySelector('[data-crystal-scan]')).toBeNull()
   })
 
-  it('renders one decorative crystal scan element', () => {
-    const { container } = render(<CrystalScan />)
-    const scans = Array.from(container.querySelectorAll('[data-crystal-scan]'))
+  it('renders HoloCard as a plain surface without pointer-tracking variables', () => {
+    const { container } = render(
+      <HoloCard className="surface">
+        <div>card</div>
+      </HoloCard>,
+    )
+    const root = container.firstElementChild as HTMLElement
 
-    expect(scans).toHaveLength(1)
-    expect(scans[0]).toHaveAttribute('aria-hidden', 'true')
+    expect(root.tagName).toBe('DIV')
+    expect(root.style.getPropertyValue('--mx')).toBe('')
+    expect(root.style.getPropertyValue('--my')).toBe('')
+    expect(root.getAttribute('data-motion')).toBeNull()
+    expect(root).toHaveTextContent('card')
   })
 
-  it('runs the ticker by default and stops it under reduced motion', async () => {
+  it('reports motion state on PageTransition and honors reduced motion', async () => {
     const query = mockMotionQuery(false)
     const { container } = render(
-      <Ticker>
-        <span>item</span>
-      </Ticker>,
+      <PageTransition>
+        <div>page</div>
+      </PageTransition>,
     )
 
     expect(container.querySelector('[data-motion="on"]')).not.toBeNull()
@@ -72,28 +82,10 @@ describe('Crystal Broadcast motion', () => {
     await waitFor(() => expect(container.querySelector('[data-motion="off"]')).not.toBeNull())
   })
 
-  it('runs the holo card by default and stops its springs under reduced motion', async () => {
-    const query = mockMotionQuery(false)
-    const { container } = render(<HoloCard><div>card</div></HoloCard>)
-
-    expect(container.querySelector('[data-motion="on"]')).not.toBeNull()
-
-    query.setMatches(true)
-
-    await waitFor(() => expect(container.querySelector('[data-motion="off"]')).not.toBeNull())
-  })
-
-  it('animates the live card fill without throwing on easing', async () => {
+  it('renders the live card progress fill from repository data', async () => {
     mockMotionQuery(false)
-    const errors: unknown[] = []
-    const onError = (error: unknown) => errors.push(error)
-    window.addEventListener('error', onError)
-    try {
-      const { container } = render(<CrystalLiveCard tournament={tournaments[0]} />)
-      await waitFor(() => expect(container.querySelector('.origin-left')).not.toBeNull())
-      expect(errors).toHaveLength(0)
-    } finally {
-      window.removeEventListener('error', onError)
-    }
+    const { container } = render(<CrystalLiveCard tournament={tournaments[0]} />)
+
+    await waitFor(() => expect(container.querySelector('.origin-left')).not.toBeNull())
   })
 })

@@ -1,5 +1,4 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { AnimatePresence, animate, motion, useSpring, type Variants } from 'framer-motion'
 import { Trophy } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatLabels } from '@/data/fixtures/games'
@@ -15,8 +14,8 @@ export function prefersReducedMotion() {
 export type MotionPreference = 'on' | 'off'
 
 /**
- * Live OS reduced-motion preference. Motion is always on by default; this is
- * the only fallback, and it never hides content.
+ * Live OS reduced-motion preference. Motion is on by default; this is the only
+ * fallback, and it never hides content.
  */
 export function useMotionPreference(): MotionPreference {
   const [preference, setPreference] = useState<MotionPreference>(() =>
@@ -36,18 +35,11 @@ export function useMotionPreference(): MotionPreference {
   return preference
 }
 
-export const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } },
-}
-
 /**
- * Entrance animations are driven by a React state flip plus a CSS transition,
- * not by Framer Motion's rAF loop or CSS keyframes. This keeps content visible
- * in environments where no animation timeline runs (embedded preview panes,
- * throttled background tabs) while still animating smoothly in normal browsers.
+ * Entrance transitions use a short React state flip rather than an ambient
+ * timeline. Reduced-motion users start at the final frame.
  */
-function useEntrance(delay = 0, duration = 0.6) {
+function useEntrance(delay = 0) {
   const [mounted, setMounted] = useState(() => prefersReducedMotion())
   const [finished, setFinished] = useState(() => prefersReducedMotion())
   useEffect(() => {
@@ -57,16 +49,14 @@ function useEntrance(delay = 0, duration = 0.6) {
       return
     }
     const start = window.setTimeout(() => setMounted(true), 20)
-    const end = window.setTimeout(() => setFinished(true), (delay + duration) * 1000 + 120)
+    const end = window.setTimeout(() => setFinished(true), (delay + 0.16) * 1000 + 60)
     return () => {
       window.clearTimeout(start)
       window.clearTimeout(end)
     }
-  }, [delay, duration])
+  }, [delay])
   return {
     mounted,
-    // Removing the transition after the window forces the final style to apply
-    // even when the browser's animation timeline is frozen.
     transition: finished ? 'none' : undefined,
   }
 }
@@ -80,14 +70,14 @@ export function Reveal({
   className?: string
   delay?: number
 }) {
-  const { mounted, transition } = useEntrance(delay, 0.6)
+  const { mounted, transition } = useEntrance(delay)
   return (
     <div
       className={className}
       style={{
         opacity: mounted ? 1 : 0,
-        transform: mounted ? 'translateY(0)' : 'translateY(28px)',
-        transition: transition ?? `opacity 0.6s ${ease} ${delay}s, transform 0.6s ${ease} ${delay}s`,
+        transform: mounted ? 'translateY(0)' : 'translateY(8px)',
+        transition: transition ?? `opacity 160ms ${ease} ${delay}s, transform 160ms ${ease} ${delay}s`,
       }}
     >
       {children}
@@ -102,7 +92,7 @@ export function Stagger({ children, className }: { children: ReactNode; classNam
 export function StaggerItem({
   children,
   className,
-  delay = 0.04,
+  delay = 0,
 }: {
   children: ReactNode
   className?: string
@@ -112,14 +102,16 @@ export function StaggerItem({
 }
 
 export function PageTransition({ children, className }: { children: ReactNode; className?: string }) {
-  const { mounted, transition } = useEntrance(0, 0.35)
+  const motionState = useMotionPreference()
+  const { mounted, transition } = useEntrance(0)
   return (
     <div
+      data-motion={motionState}
       className={className}
       style={{
         opacity: mounted ? 1 : 0,
-        transform: mounted ? 'translateY(0)' : 'translateY(12px)',
-        transition: transition ?? `opacity 0.35s ${ease}, transform 0.35s ${ease}`,
+        transform: mounted ? 'translateY(0)' : 'translateY(8px)',
+        transition: transition ?? `opacity 160ms ${ease}, transform 160ms ${ease}`,
       }}
     >
       {children}
@@ -127,44 +119,14 @@ export function PageTransition({ children, className }: { children: ReactNode; c
   )
 }
 
-const arenaOrbs = [
-  { value: 'ice', className: 'left-[6%] top-[10%] h-72 w-72 bg-ice/25 blur-3xl', delay: '-2s' },
-  { value: 'violet', className: 'right-[4%] top-[28%] h-80 w-80 bg-violet/25 blur-3xl', delay: '-9s' },
-  { value: 'champagne', className: 'bottom-[10%] left-[26%] h-72 w-72 bg-champagne/20 blur-3xl', delay: '-15s' },
-] as const
-
-/**
- * Three independently drifting light orbs behind the hero glass card. Purely
- * decorative: the whole layer is hidden from assistive technology.
- */
-export function ArenaLights({ className }: { className?: string }) {
-  return (
-    <div aria-hidden="true" className={cn('pointer-events-none absolute inset-0 overflow-hidden', className)}>
-      {arenaOrbs.map((orb) => (
-        <span
-          key={orb.value}
-          data-crystal-orb={orb.value}
-          aria-hidden="true"
-          className={cn('absolute rounded-full motion-safe:animate-crift', orb.className)}
-          style={{ animationDelay: orb.delay }}
-        />
-      ))}
-    </div>
-  )
+/** Compatibility no-ops: the restrained design removes decorative overlays. */
+export function ArenaLights(_props: { className?: string }) {
+  return null
 }
 
-/** A single decorative scan band that sweeps down its positioned parent. */
-export function CrystalScan({ className }: { className?: string }) {
-  return (
-    <span
-      data-crystal-scan
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-transparent via-ice/15 to-transparent motion-safe:animate-scan',
-        className,
-      )}
-    />
-  )
+/** Compatibility no-op: the restrained design removes the scan sweep. */
+export function CrystalScan(_props: { className?: string }) {
+  return null
 }
 
 const tournamentStatusCopy: Record<TournamentStatus, string> = {
@@ -181,11 +143,10 @@ export interface CrystalLiveCardProps {
 }
 
 /**
- * Glass live card for the hero. Every value is derived from the real
- * tournament/game records passed in — nothing here is hardcoded copy.
+ * Operational tournament panel for the hero. Every value is derived from the
+ * repository records passed in — there is no hardcoded standings copy.
  */
 export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
-  const motionState = useMotionPreference()
   const capacity = Math.max(1, tournament.maxParticipants)
   const fill = Math.min(1, Math.max(0, tournament.currentParticipants / capacity))
   const full = tournament.currentParticipants >= tournament.maxParticipants
@@ -194,66 +155,54 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
     <article data-crystal-live-card className="relative min-w-0">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white shadow-glow-violet"
-            style={{ background: game?.gradient ?? 'var(--aurora)' }}
-          >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-line bg-surface-raised text-accent">
             <Trophy className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-champagne/80">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
               {tournament.status === 'live' && <LivePulse />}
               <span className="truncate">{tournamentStatusCopy[tournament.status]}</span>
             </p>
-            <p className="truncate font-display text-sm font-bold text-white">
+            <p className="truncate text-sm font-semibold text-text">
               {game?.shortName ?? tournament.gameId}
             </p>
           </div>
         </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white/70">
+        <span className="inline-flex shrink-0 items-center rounded border border-line px-2 py-1 text-xs font-medium text-muted">
           {tournament.featured ? 'Featured' : 'Open'}
         </span>
       </div>
 
-      <h2 className="mt-5 font-display text-2xl font-bold leading-tight text-white sm:text-[1.7rem]">
+      <h2 className="mt-5 font-display text-2xl font-semibold leading-tight text-text">
         {tournament.title}
       </h2>
-      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-white/55">{tournament.description}</p>
+      <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted">{tournament.description}</p>
 
       <div className="mt-5">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-white/40">
+        <div className="flex items-center justify-between gap-2 text-xs text-muted">
           <span>{full ? 'Bracket full' : 'Slots filled'}</span>
-          <span className="numeric shrink-0 text-white/70">
+          <span className="numeric shrink-0 text-text">
             {tournament.currentParticipants}/{tournament.maxParticipants}
           </span>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-          {motionState === 'on' ? (
-            <motion.div
-              className="h-full origin-left rounded-full bg-[var(--aurora)]"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: fill }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-            />
-          ) : (
-            <div
-              className="h-full origin-left rounded-full bg-[var(--aurora)]"
-              style={{ transform: `scaleX(${fill})` }}
-            />
-          )}
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
+          <div
+            className="origin-left rounded-full bg-accent"
+            style={{ width: `${fill * 100}%` }}
+          />
         </div>
       </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
+      <div className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Prize pool</p>
-          <p className="numeric mt-1 truncate font-display text-lg font-bold text-champagne">
+          <p className="text-xs text-muted">Prize pool</p>
+          <p className="numeric mt-1 truncate font-display text-lg font-semibold text-text">
             {formatCurrency(tournament.prizePool, tournament.currency)}
           </p>
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/40">Format</p>
-          <p className="mt-1 truncate font-display text-sm font-bold text-white">
+          <p className="text-xs text-muted">Format</p>
+          <p className="mt-1 truncate text-sm font-medium text-text">
             {formatLabels[tournament.format] ?? tournament.format}
           </p>
         </div>
@@ -262,102 +211,39 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
   )
 }
 
+/** Regular card surface without tilt, springs, or cursor tracking. */
 export function HoloCard({ children, className }: { children: ReactNode; className?: string }) {
-  const motionState = useMotionPreference()
-  const reduce = motionState === 'off'
-  const rotateX = useSpring(0, { stiffness: 220, damping: 24 })
-  const rotateY = useSpring(0, { stiffness: 220, damping: 24 })
+  return <div className={cn('holo', className)}>{children}</div>
+}
 
+/** Static semantic status dot; “live” is a state, not an animation. */
+export function LivePulse({ className }: { className?: string }) {
   return (
-    <motion.div
-      data-motion={motionState}
-      className={cn('holo', className)}
-      style={reduce ? undefined : { rotateX, rotateY, transformPerspective: 900 }}
-      onMouseMove={
-        reduce
-          ? undefined
-          : (event) => {
-              const rect = event.currentTarget.getBoundingClientRect()
-              const px = (event.clientX - rect.left) / rect.width
-              const py = (event.clientY - rect.top) / rect.height
-              event.currentTarget.style.setProperty('--mx', `${px * 100}%`)
-              event.currentTarget.style.setProperty('--my', `${py * 100}%`)
-              rotateX.set((0.5 - py) * 5)
-              rotateY.set((px - 0.5) * 5)
-            }
-      }
-      onMouseLeave={
-        reduce
-          ? undefined
-          : () => {
-              rotateX.set(0)
-              rotateY.set(0)
-            }
-      }
-      whileHover={reduce ? undefined : { y: -5 }}
-      transition={reduce ? undefined : { type: 'spring', stiffness: 260, damping: 22 }}
-    >
-      {children}
-    </motion.div>
+    <span
+      aria-hidden="true"
+      className={cn('inline-block h-2 w-2 shrink-0 rounded-full bg-danger', className)}
+    />
   )
 }
 
-export function LivePulse({ className }: { className?: string }) {
+/** Static numeric compatibility wrapper for call sites not yet migrated. */
+export function CountUp({ value, suffix = '', decimals = 0 }: { value: number; suffix?: string; decimals?: number }) {
   return (
-    <span className={cn('relative flex h-2.5 w-2.5', className)}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ember opacity-75" />
-      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ember" />
+    <span>
+      {value.toLocaleString('en-UG', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+      }) + suffix}
     </span>
   )
 }
 
-export function CountUp({ value, suffix = '', decimals = 0 }: { value: number; suffix?: string; decimals?: number }) {
-  const [display, setDisplay] = useState('0')
-
-  useEffect(() => {
-    const duration = 1200
-    const started = Date.now()
-    const format = (current: number) =>
-      current.toLocaleString('en-UG', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix
-    if (prefersReducedMotion()) {
-      setDisplay(format(value))
-      return
-    }
-    const timer = window.setInterval(() => {
-      const progress = Math.min(1, (Date.now() - started) / duration)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      setDisplay(format(value * eased))
-      if (progress >= 1) window.clearInterval(timer)
-    }, 32)
-    return () => window.clearInterval(timer)
-  }, [value, suffix, decimals])
-
-  return <span>{display}</span>
-}
-
+/** Static content wrapper; the restrained design removes the ambient ticker. */
 export function Ticker({ children }: { children: ReactNode }) {
   const motionState = useMotionPreference()
-
-  if (motionState === 'off') {
-    return (
-      <div className="relative overflow-hidden" data-motion="off">
-        <div className="flex flex-wrap gap-10">{children}</div>
-      </div>
-    )
-  }
-
   return (
-    <div className="relative overflow-hidden" data-motion="on">
-      <motion.div
-        className="flex w-max gap-10"
-        animate={{ x: ['0%', '-50%'] }}
-        transition={{ duration: 32, ease: 'linear', repeat: Infinity }}
-      >
-        {children}
-        {children}
-      </motion.div>
+    <div data-motion={motionState} className="relative overflow-hidden">
+      <div className="flex flex-wrap gap-4">{children}</div>
     </div>
   )
 }
-
-export { AnimatePresence, motion, animate }
