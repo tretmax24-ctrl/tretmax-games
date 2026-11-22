@@ -118,6 +118,60 @@ export interface BracketMatch {
   scheduledAt: string
 }
 
+/* ---------------- Matchups (full lifecycle model) ---------------- */
+
+export type MatchStatus =
+  | 'scheduled'
+  | 'check-in'
+  | 'in-progress'
+  | 'result-submitted'
+  | 'under-review'
+  | 'completed'
+  | 'cancelled'
+  | 'disputed'
+  | 'forfeited'
+
+export interface MatchParticipant {
+  id: string
+  label: string
+  seed: number
+  isTeam: boolean
+}
+
+export interface Match {
+  id: string
+  tournamentId: string
+  tournamentTitle: string
+  gameId: GameId
+  round: number
+  position: number
+  a: MatchParticipant | null
+  b: MatchParticipant | null
+  matchType: 'solo' | 'team'
+  scheduledAt: string
+  status: MatchStatus
+  scoreA?: number
+  scoreB?: number
+  winnerId?: string
+  refereeId?: string
+  resultEvidence?: string
+  resultNote?: string
+  verifiedAt?: string
+  checkedInA?: boolean
+  checkedInB?: boolean
+  submittedBy?: string
+  updatedAt?: string
+}
+
+export interface SubmitMatchResultInput {
+  scoreA: number
+  scoreB: number
+  evidence: string
+  submittedBy: string
+}
+
+export type { RoleCategory, StaffAssignment, TeamMembership, TeamRole } from '@/lib/rbac'
+
 export interface Standing {
   rank: number
   participantId: string
