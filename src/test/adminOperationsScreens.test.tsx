@@ -67,4 +67,36 @@ describe('admin operations screens', () => {
     await waitFor(() => expect(screen.queryByText('@KampalaKid')).not.toBeInTheDocument())
     expect(screen.getByText('@SniperGirlUG')).toBeInTheDocument()
   })
+
+  it('shows review workload and status filters with pressed state', async () => {
+    renderAdmin('/admin/results')
+    expect(document.querySelector('[data-admin-screen="results"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelectorAll('[data-admin-filter][aria-pressed="true"]').length).toBe(1))
+    await waitFor(() => expect(document.querySelector('[data-admin-distribution]')).toBeInTheDocument())
+  })
+
+  it('shows dispute distribution and keeps resolution actions', async () => {
+    renderAdmin('/admin/disputes')
+    expect(document.querySelector('[data-admin-screen="disputes"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-distribution]')).toBeInTheDocument())
+    expect(await screen.findAllByRole('button', { name: /Resolve|Start review|Dismiss|Reopen case/ })).not.toHaveLength(0)
+  })
+
+  it('filters the activity log by action', async () => {
+    renderAdmin('/admin/audit')
+    expect(document.querySelector('[data-admin-screen="audit"]')).toBeInTheDocument()
+    const filter = await screen.findByLabelText('Filter activity by action')
+    await screen.findByRole('option', { name: 'Result submitted' })
+    fireEvent.change(filter, { target: { value: 'Result submitted' } })
+    expect(document.querySelectorAll('[data-admin-distribution]').length).toBeGreaterThan(0)
+    await waitFor(() => expect(document.querySelectorAll('[data-admin-audit-entry]')).toHaveLength(2))
+  })
+
+  it('filters the activity log by actor', async () => {
+    renderAdmin('/admin/audit')
+    const filter = await screen.findByLabelText('Filter activity by actor')
+    await screen.findByRole('option', { name: 'Demo Admin' })
+    fireEvent.change(filter, { target: { value: 'Demo Admin' } })
+    await waitFor(() => expect(document.querySelectorAll('[data-admin-audit-entry]')).toHaveLength(2))
+  })
 })

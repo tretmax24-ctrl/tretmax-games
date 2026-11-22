@@ -56,3 +56,49 @@ export function MetricText({ className, children, ...rest }: HTMLAttributes<HTML
     </span>
   )
 }
+
+type DistributionDatum = { label: string; value: number }
+type DistributionTone = 'violet' | 'aqua' | 'ember' | 'volt'
+
+const distributionToneClass: Record<DistributionTone, string> = {
+  violet: 'bg-violet',
+  aqua: 'bg-aqua',
+  ember: 'bg-ember',
+  volt: 'bg-volt',
+}
+
+/** Compact count distribution shared by the operational screens. */
+export function AdminDistribution({
+  data,
+  tone = 'violet',
+  emptyLabel = 'No distribution yet',
+}: {
+  data: DistributionDatum[]
+  tone?: DistributionTone
+  emptyLabel?: string
+}) {
+  const max = Math.max(1, ...data.map((datum) => datum.value))
+  return (
+    <div data-admin-distribution className="space-y-3">
+      {data.length === 0 ? (
+        <p className="text-xs text-white/40">{emptyLabel}</p>
+      ) : (
+        data.map((datum) => (
+          <div key={datum.label} className="space-y-1.5">
+            <div className="flex items-baseline justify-between gap-3 text-[11px]">
+              <span className="truncate text-white/60">{datum.label}</span>
+              <MetricText className="font-semibold text-white/80">{datum.value}</MetricText>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+              <div
+                aria-hidden="true"
+                className={cn('h-full rounded-full', distributionToneClass[tone])}
+                style={{ width: `${Math.max(3, (datum.value / max) * 100)}%` }}
+              />
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  )
+}
