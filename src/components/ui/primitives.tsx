@@ -101,6 +101,124 @@ export function Badge({
   )
 }
 
+/* ---------------- Competition-control primitives ---------------- */
+export function Panel({
+  children,
+  className,
+  tight = false,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { tight?: boolean }) {
+  return (
+    <div className={cn('panel', tight && 'panel-tight', className)} {...props}>
+      {children}
+    </div>
+  )
+}
+
+export function DataRow({
+  label,
+  value,
+  meta,
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { label?: ReactNode; value?: ReactNode; meta?: ReactNode }) {
+  return (
+    <div className={cn('data-row', className)} {...props}>
+      {label !== undefined && <span className="text-xs font-medium text-muted">{label}</span>}
+      {children ?? (value !== undefined && <span className="numeric text-sm font-semibold text-text">{value}</span>)}
+      {meta !== undefined && <span className="text-xs text-muted">{meta}</span>}
+    </div>
+  )
+}
+
+export function Metric({
+  label,
+  value,
+  suffix,
+  hint,
+  icon,
+  className,
+}: {
+  label: string
+  value: ReactNode
+  suffix?: string
+  hint?: string
+  icon?: ReactNode
+  className?: string
+}) {
+  return (
+    <Panel tight className={className}>
+      <div className="flex items-start justify-between gap-3">
+        <span className="text-xs font-medium text-muted">{label}</span>
+        {icon && <span className="text-muted">{icon}</span>}
+      </div>
+      <div className="mt-3 flex items-baseline gap-1.5">
+        <span className="numeric font-display text-3xl font-semibold text-text">{value}</span>
+        {suffix && <span className="numeric text-sm text-muted">{suffix}</span>}
+      </div>
+      {hint && <p className="mt-2 text-xs leading-relaxed text-muted">{hint}</p>}
+    </Panel>
+  )
+}
+
+type StatusTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
+
+export function StatusChip({
+  tone = 'neutral',
+  children,
+  className,
+  dot,
+}: {
+  tone?: StatusTone
+  children: ReactNode
+  className?: string
+  dot?: boolean
+}) {
+  return (
+    <span className={cn('status-chip', className)} data-tone={tone}>
+      {dot && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
+      {children}
+    </span>
+  )
+}
+
+export function ProgressBar({
+  value,
+  max = 100,
+  label,
+  tone = 'accent',
+  className,
+}: {
+  value: number
+  max?: number
+  label?: string
+  tone?: StatusTone
+  className?: string
+}) {
+  const percent = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
+  return (
+    <div>
+      {label && (
+        <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
+          <span className="text-muted">{label}</span>
+          <span className="numeric text-text">{Math.round(percent)}%</span>
+        </div>
+      )}
+      <div
+        className={cn('progress-track', className)}
+        role="progressbar"
+        aria-label={label ?? 'Progress'}
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={Math.round(value)}
+      >
+        <span data-tone={tone} style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  )
+}
+
 /* ---------------- Avatar ---------------- */
 export function Avatar({
   name,
@@ -136,11 +254,8 @@ export function Avatar({
 /* ---------------- Progress bar ---------------- */
 export function Progress({ value, className }: { value: number; gradient?: string; className?: string }) {
   return (
-    <div className={cn('h-1.5 w-full overflow-hidden rounded-sm bg-surface-raised', className)}>
-      <div
-        className="h-full rounded-sm bg-accent"
-        style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
-      />
+    <div className={cn('progress-track', className)}>
+      <span className="bg-accent" style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
     </div>
   )
 }
@@ -221,7 +336,7 @@ export function EmptyState({
   icon?: ReactNode
 }) {
   return (
-    <div className="surface flex flex-col items-center justify-center px-6 py-14 text-center">
+    <div className="panel flex flex-col items-center justify-center px-6 py-14 text-center">
       <div className="mb-4 grid h-12 w-12 place-items-center rounded-md border border-line bg-surface-raised text-muted">
         {icon ?? <Inbox className="h-5 w-5" />}
       </div>
@@ -234,7 +349,7 @@ export function EmptyState({
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="surface flex flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="panel flex flex-col items-center justify-center px-6 py-12 text-center">
       <div className="grid h-12 w-12 place-items-center rounded-md border border-danger/40 bg-danger/10 text-danger">
         <AlertTriangle className="h-5 w-5" />
       </div>
@@ -256,7 +371,7 @@ export function Skeleton({ className }: { className?: string }) {
 
 export function CardSkeleton() {
   return (
-    <div className="surface p-5">
+    <div className="panel p-5">
       <Skeleton className="h-36 w-full" />
       <Skeleton className="mt-5 h-4 w-2/3" />
       <Skeleton className="mt-3 h-3 w-full" />
@@ -283,7 +398,7 @@ export function StatTile({
   hint?: string
 }) {
   return (
-    <div className="surface flex h-full flex-col p-5">
+    <div className="panel flex h-full flex-col p-5">
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-medium text-muted">{label}</span>
         {icon && (

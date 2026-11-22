@@ -46,6 +46,13 @@ const forbidden = [
 ]
 
 describe('page-level chrome guard', () => {
+  it('routes shared components through competition-control primitives', () => {
+    const source = readFileSync(path.join(repoRoot, 'src/components/ui/primitives.tsx'), 'utf8')
+    for (const className of ['panel', 'panel-tight', 'data-row', 'status-chip', 'progress-track']) {
+      expect(source, `primitives should use ${className}`).toContain(className)
+    }
+  })
+
   for (const relativePath of taskFiles) {
     it(`${relativePath} has no legacy decorative chrome`, () => {
       const source = readFileSync(path.join(repoRoot, relativePath), 'utf8')
