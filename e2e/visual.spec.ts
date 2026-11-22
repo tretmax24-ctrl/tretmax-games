@@ -13,14 +13,15 @@ const routes: VisualRoute[] = [
 
 /**
  * Pixel baselines catch visual regressions that DOM assertions cannot see —
- * a broken gradient, clipped card, or shifted layout still passes axe and the
- * overflow test. Reduced motion is forced so Lottie, CountUp, the ticker and
- * entrance transitions all settle at a deterministic frame before capture.
+ * a clipped card or shifted layout still passes axe and the overflow test.
+ * Reduced motion and the persisted pause flag settle every entrance, number
+ * and connector at a deterministic final frame before capture.
  */
 for (const route of routes) {
   test(`${route.name} matches its visual baseline`, async ({ page }) => {
     test.setTimeout(90_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(() => localStorage.setItem('tretmax:motion', 'paused'))
     if (route.auth === 'operator') {
       await page.addInitScript(() => {
         localStorage.setItem('tretmax:auth:v1', JSON.stringify({
@@ -38,8 +39,8 @@ for (const route of routes) {
       fullPage: true,
       animations: 'disabled',
       caret: 'hide',
-      // Blurred aurora gradients and SVG filters antialias a few pixels
-      // differently between captures; ignore sub-visual noise, not layout shifts.
+      // Antialiasing varies a few pixels between captures; ignore sub-visual
+      // noise, not layout shifts.
       threshold: 0.2,
       maxDiffPixelRatio: 0.005,
       // Full-page captures on the tall marketing/dashboard pages (up to ~4600px)

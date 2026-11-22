@@ -22,6 +22,7 @@ import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
 import { Avatar, Badge, Button } from '@/components/ui/primitives'
+import { MotionControls } from '@/components/motion/MotionControls'
 import { notificationIcons } from '@/components/ui/notificationIcons'
 
 const navItems = [
@@ -301,6 +302,7 @@ function Header() {
           )}
         </nav>
         <div className="flex items-center gap-2">
+          <MotionControls />
           <Link
             to="/tournaments"
             className="hidden h-9 w-9 place-items-center rounded-md border border-line bg-surface-raised text-muted transition-opacity hover:text-text sm:grid"

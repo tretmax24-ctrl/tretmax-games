@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
+import { ProgressBar } from '@/components/ui/primitives'
+import { isMotionPaused, useMotionPaused } from './MotionControls'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatLabels } from '@/data/fixtures/games'
 import type { Game, Tournament, TournamentStatus } from '@/types'
@@ -7,54 +9,54 @@ import type { Game, Tournament, TournamentStatus } from '@/types'
 const ease = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
 
-export function prefersReducedMotion() {
+function osPrefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.(reducedMotionQuery).matches === true
+}
+
+/** True for OS reduced motion or the in-app pause control. */
+export function prefersReducedMotion() {
+  return osPrefersReducedMotion() || isMotionPaused()
 }
 
 export type MotionPreference = 'on' | 'off'
 
-/**
- * Live OS reduced-motion preference. Motion is on by default; this is the only
- * fallback, and it never hides content.
- */
+/** Live OS preference plus the persisted pause control. Motion never hides content. */
 export function useMotionPreference(): MotionPreference {
-  const [preference, setPreference] = useState<MotionPreference>(() =>
-    typeof window !== 'undefined' && window.matchMedia?.(reducedMotionQuery).matches ? 'off' : 'on',
-  )
+  const paused = useMotionPaused()
+  const [osReduced, setOsReduced] = useState(osPrefersReducedMotion)
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return
     const query = window.matchMedia(reducedMotionQuery)
-    const update = (matches: boolean) => setPreference(matches ? 'off' : 'on')
-    update(query.matches)
-    const onChange = (event: MediaQueryListEvent) => update(event.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
+    const update = (event?: MediaQueryListEvent) => setOsReduced(event ? event.matches : query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
   }, [])
 
-  return preference
+  return paused || osReduced ? 'off' : 'on'
 }
 
-/**
- * Entrance transitions use a short React state flip rather than an ambient
- * timeline. Reduced-motion users start at the final frame.
- */
+/** Short one-shot entrance; a disabled preference starts at the final frame. */
 function useEntrance(delay = 0) {
-  const [mounted, setMounted] = useState(() => prefersReducedMotion())
-  const [finished, setFinished] = useState(() => prefersReducedMotion())
+  const enabled = useMotionPreference() === 'on'
+  const [mounted, setMounted] = useState(!enabled)
+  const [finished, setFinished] = useState(!enabled)
+
   useEffect(() => {
-    if (prefersReducedMotion()) {
+    if (!enabled) {
       setMounted(true)
       setFinished(true)
       return
     }
     const start = window.setTimeout(() => setMounted(true), 20)
-    const end = window.setTimeout(() => setFinished(true), (delay + 0.16) * 1000 + 60)
+    const end = window.setTimeout(() => setFinished(true), delay * 1000 + 220)
     return () => {
       window.clearTimeout(start)
       window.clearTimeout(end)
     }
-  }, [delay])
+  }, [delay, enabled])
+
   return {
     mounted,
     transition: finished ? 'none' : undefined,
@@ -111,7 +113,7 @@ export function PageTransition({ children, className }: { children: ReactNode; c
       style={{
         opacity: mounted ? 1 : 0,
         transform: mounted ? 'translateY(0)' : 'translateY(8px)',
-        transition: transition ?? `opacity 160ms ${ease}, transform 160ms ${ease}`,
+        transition: motionState === 'off' ? 'none' : (transition ?? `opacity 160ms ${ease}, transform 160ms ${ease}`),
       }}
     >
       {children}
@@ -119,14 +121,83 @@ export function PageTransition({ children, className }: { children: ReactNode; c
   )
 }
 
-/** Compatibility no-ops: the restrained design removes decorative overlays. */
+/** Compatibility no-op: decorative orbs are removed from the design system. */
 export function ArenaLights(_props: { className?: string }) {
   return null
 }
 
-/** Compatibility no-op: the restrained design removes the scan sweep. */
+/** Compatibility no-op: the scan sweep is removed from the design system. */
 export function CrystalScan(_props: { className?: string }) {
   return null
+}
+
+/**
+ * Counts to a real value once. Reduced motion and the pause control render the
+ * final number immediately; no interval or ambient loop is ever started.
+ */
+export function AnimatedNumber({
+  value,
+  suffix = '',
+  decimals = 0,
+  className,
+}: {
+  value: number
+  suffix?: string
+  decimals?: number
+  className?: string
+}) {
+  const motionState = useMotionPreference()
+  const [current, setCurrent] = useState(() => (motionState === 'off' ? value : 0))
+
+  useEffect(() => {
+    if (motionState === 'off') {
+      setCurrent(value)
+      return
+    }
+    const duration = 240
+    const startedAt = performance.now()
+    let frame = 0
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / duration)
+      const eased = 1 - (1 - progress) ** 3
+      setCurrent(value * eased)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+      else setCurrent(value)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, motionState])
+
+  const text = current.toLocaleString('en-UG', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }) + suffix
+
+  return <span className={cn('numeric', className)}>{text}</span>
+}
+
+type ProgressTone = 'accent' | 'success' | 'warning' | 'danger' | 'info'
+
+/** Accessible progress with a numeric label; width is the only animated value. */
+export function ProgressTrack({
+  value,
+  max = 100,
+  label,
+  tone = 'accent',
+  className,
+}: {
+  value: number
+  max?: number
+  label: string
+  tone?: ProgressTone
+  className?: string
+}) {
+  const motionState = useMotionPreference()
+  return (
+    <div data-motion={motionState} className={cn('motion-surface', className)}>
+      <ProgressBar value={value} max={max} label={label} tone={tone} />
+    </div>
+  )
 }
 
 const tournamentStatusCopy: Record<TournamentStatus, string> = {
@@ -142,10 +213,7 @@ export interface CrystalLiveCardProps {
   game?: Game
 }
 
-/**
- * Operational tournament panel for the hero. Every value is derived from the
- * repository records passed in — there is no hardcoded standings copy.
- */
+/** Operational tournament panel driven only by repository records. */
 export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
   const capacity = Math.max(1, tournament.maxParticipants)
   const fill = Math.min(1, Math.max(0, tournament.currentParticipants / capacity))
@@ -211,7 +279,7 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
   )
 }
 
-/** Regular card surface without tilt, springs, or cursor tracking. */
+/** Regular card surface without tilt, springs or cursor tracking. */
 export function HoloCard({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={cn('holo', className)}>{children}</div>
 }
@@ -226,19 +294,12 @@ export function LivePulse({ className }: { className?: string }) {
   )
 }
 
-/** Static numeric compatibility wrapper for call sites not yet migrated. */
+/** Compatibility wrapper; real numbers now animate once via AnimatedNumber. */
 export function CountUp({ value, suffix = '', decimals = 0 }: { value: number; suffix?: string; decimals?: number }) {
-  return (
-    <span>
-      {value.toLocaleString('en-UG', {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-      }) + suffix}
-    </span>
-  )
+  return <AnimatedNumber value={value} suffix={suffix} decimals={decimals} />
 }
 
-/** Static content wrapper; the restrained design removes the ambient ticker. */
+/** Static content wrapper; the ambient ticker is removed. */
 export function Ticker({ children }: { children: ReactNode }) {
   const motionState = useMotionPreference()
   return (

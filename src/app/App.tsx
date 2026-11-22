@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { configurationError } from '@/data'
 import { queryClient } from '@/lib/query'
 import { AppShell } from '@/components/layout/AppShell'
+import { useMotionPaused } from '@/components/motion/MotionControls'
 import { useAuth } from '@/store/useAuth'
 import { RequireAuth } from './RequireAuth'
 import { RequireAdmin } from './RequireAdmin'
@@ -84,6 +85,8 @@ function AppRoutes() {
 }
 
 export function App() {
+  const motionPaused = useMotionPaused()
+
   if (configurationError) {
     return (
       <main className="mx-auto flex min-h-screen max-w-xl items-center px-6" role="alert">
@@ -100,9 +103,9 @@ export function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* The custom entrance hook, CountUp and Lottie already honour this media
-          query — this brings Framer Motion's own animations in line with it. */}
-      <MotionConfig reducedMotion="user">
+      {/* Entrance hooks, number updates and Framer Motion all share the same
+          OS preference and persisted pause control. */}
+      <MotionConfig reducedMotion={motionPaused ? 'always' : 'user'}>
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>

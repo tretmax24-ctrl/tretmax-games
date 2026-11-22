@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test'
 /**
  * Crystal Broadcast design contract for the landing hero.
  *
- * Motion is always on by default; OS prefers-reduced-motion is the only
- * fallback. These assertions pin the decorative layers, the motion-state
- * attributes, and the requirement that the hero live card is driven by real
- * repository data instead of hardcoded standings copy.
+ * Motion is on by default; OS prefers-reduced-motion and the persisted pause
+ * control are the two off switches. These assertions pin the decorative layers,
+ * the motion-state attributes, and the requirement that the hero live card is
+ * driven by real repository data instead of hardcoded standings copy.
  */
 test.describe('Crystal Broadcast hero', () => {
   test('omits the legacy arena orbs and scan sweep', async ({ page }) => {
@@ -23,6 +23,20 @@ test.describe('Crystal Broadcast hero', () => {
 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(page.locator('[data-motion="off"]').first()).toBeVisible()
+  })
+
+  test('pause control is labelled and persists across reload', async ({ page }) => {
+    await page.goto('/')
+
+    const pause = page.getByRole('button', { name: 'Pause motion' })
+    await expect(pause).toBeVisible()
+    await pause.click()
+
+    await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('tretmax:motion'))).toBe('paused')
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible()
   })
 
   test('hero live card shows the first featured fixture tournament', async ({ page }) => {
@@ -131,8 +145,8 @@ test.describe('Crystal Ops command center', () => {
   })
 
   test('runs a match from generation through referee approval into the public bracket', async ({ page }) => {
-    // This workflow spans four navigations and a role switch; under parallel
-    // workers mobile can exceed the 30s default even though every step passes.
+    // This workflow spans five navigations and a real staff assignment; under
+    // parallel workers mobile can exceed the 30s default even when every step passes.
     test.slow()
     await page.goto('/admin/matches')
     await page.getByRole('button', { name: 'Generate bracket' }).click()
@@ -156,7 +170,10 @@ test.describe('Crystal Ops command center', () => {
     await expect(card).toContainText(/result submitted/i)
 
     await page.goto('/admin/staff')
-    await page.getByLabel('Preview role').selectOption('match_referee')
+    await page.locator('#staff-user-id').fill('p_you')
+    await page.locator('#staff-role').selectOption('match_referee')
+    await page.getByRole('button', { name: 'Assign role' }).click()
+    await expect(page.getByText('Staff assignment saved.')).toBeVisible()
     await page.goto('/admin/matches')
     const reviewCard = page.locator(`[data-match-id="${matchId}"]`)
     await reviewCard.getByLabel(/^Review note for /).fill('Evidence checked')
