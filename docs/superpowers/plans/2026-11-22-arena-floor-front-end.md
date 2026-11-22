@@ -49,9 +49,9 @@
 
 Create `src/test/design-tokens.test.ts` with `node:fs` reads of `src/index.css`, `tailwind.config.js`, and `index.html`. Assert:
   - CSS contains `:root` and exact declarations `--obsidian: #05080d;`, `--deep: #0a1018;`, `--glass: rgba(255, 255, 255, 0.075);`, `--ice: #7ee7ff;`, `--champagne: #d9c6a5;`, `--platinum: #eef4ff;`.
-  - CSS does not match `/transition:\s*all/` or `/background-position/`.
+  - CSS does not match `/transition:\s*all/`, `/transition-all/`, or `/background-position/`.
   - CSS contains `@keyframes crystal-drift`, `@keyframes crystal-sheen`, `@keyframes scan-sweep`, and a `@media (prefers-reduced-motion: reduce)` block.
-  - Tailwind config contains `ice: '#7ee7ff'`, `champagne: '#d9c6a5'`, and `coral: '#ff6b6b'`.
+  - Tailwind config contains `ice: '#7ee7ff'`, `champagne: '#d9c6a5'`, and `coral: '#ff6b6b'`, and does not contain `backgroundPosition`, `shimmer`, or `auroraShift`.
   - `index.html` contains `content="#05080d"`.
 
 - [ ] **Step 2: Run it to verify it fails**
