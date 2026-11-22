@@ -8,48 +8,62 @@ const css = readFileSync(path.join(repoRoot, 'src/index.css'), 'utf8')
 const tailwindConfig = readFileSync(path.join(repoRoot, 'tailwind.config.js'), 'utf8')
 const html = readFileSync(path.join(repoRoot, 'index.html'), 'utf8')
 
-describe('Crystal Broadcast design token contract', () => {
-  it('defines the obsidian/glass/ice/champagne/platinum token ramp in :root', () => {
+const tokens: Record<string, string> = {
+  canvas: '#070a0f',
+  surface: '#0d131c',
+  'surface-raised': '#121a25',
+  border: '#202a38',
+  text: '#edf1f6',
+  muted: '#9aa6b8',
+  accent: '#d8c3a0',
+  'accent-strong': '#e9d8b8',
+  'accent-ink': '#15120d',
+  success: '#5fd1a1',
+  warning: '#e5b567',
+  danger: '#f0777b',
+  info: '#7bafd4',
+}
+
+describe('restrained esports design token contract', () => {
+  it('defines the restrained palette in :root', () => {
     expect(css).toContain(':root')
-    expect(css).toContain('--obsidian: #05080d;')
-    expect(css).toContain('--deep: #0a1018;')
-    expect(css).toContain('--glass: rgba(255, 255, 255, 0.075);')
-    expect(css).toContain('--ice: #7ee7ff;')
-    expect(css).toContain('--champagne: #d9c6a5;')
-    expect(css).toContain('--platinum: #eef4ff;')
+    for (const [name, value] of Object.entries(tokens)) {
+      expect(css).toContain(`--${name}: ${value};`)
+    }
   })
 
-  it('animates only via transform and never uses transition: all or background-position', () => {
-    expect(css).not.toMatch(/transition:\s*all/)
-    expect(css).not.toMatch(/transition-all/)
-    expect(css).not.toMatch(/background-position/)
+  it('removes glass, blur, glow, gradient-border and ambient decoration', () => {
+    for (const forbidden of [
+      'backdrop-filter',
+      'blur(',
+      'conic-gradient',
+      'crystal-drift',
+      'crystal-sheen',
+      'scan-sweep',
+      '.holo::after',
+      '.glass-gradient::before',
+    ]) {
+      expect(css, `CSS should not contain ${forbidden}`).not.toContain(forbidden)
+    }
   })
 
-  it('defines the crystal broadcast keyframes and reduced-motion fallback', () => {
-    expect(css).toContain('@keyframes crystal-drift')
-    expect(css).toContain('@keyframes crystal-sheen')
-    expect(css).toContain('@keyframes scan-sweep')
+  it('keeps explicit transitions and the reduced-motion fallback', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
+    expect(css).not.toMatch(/transition:\s*all/)
+    expect(css).not.toContain('transition-all')
+    expect(css).not.toContain('background-position')
   })
 
-  it('maps the Crystal Broadcast tailwind colors and drops legacy motion tokens', () => {
-    expect(tailwindConfig).toContain("ice: '#7ee7ff'")
-    expect(tailwindConfig).toContain("champagne: '#d9c6a5'")
-    expect(tailwindConfig).toContain("coral: '#ff6b6b'")
-    expect(tailwindConfig).not.toContain('backgroundPosition')
-    expect(tailwindConfig).not.toContain('shimmer')
-    expect(tailwindConfig).not.toContain('auroraShift')
+  it('maps Tailwind aliases to the restrained palette and drops decorative scales', () => {
+    expect(tailwindConfig).toContain("champagne: '#d8c3a0'")
+    expect(tailwindConfig).toContain("ice: '#7bafd4'")
+    expect(tailwindConfig).toContain("coral: '#f0777b'")
+    for (const forbidden of ['aurora:', 'sunset:', 'glow:', "'glow-violet'", "'glow-aqua'", "'glow-ember'"]) {
+      expect(tailwindConfig, `Tailwind should not contain ${forbidden}`).not.toContain(forbidden)
+    }
   })
 
-  it('sets the crystal obsidian theme color', () => {
-    expect(html).toContain('content="#05080d"')
-  })
-
-  it('contains the crystal scan overlay within its host and keeps the aurora sheen behind the label', () => {
-    expect(css).toMatch(/\.crystal-scan\s*\{[^}]*overflow:\s*hidden/)
-    expect(css).toMatch(/\.crystal-scan::after\s*\{[^}]*pointer-events:\s*none/)
-    expect(css).toMatch(/\.btn-aurora\s*\{[^}]*isolation:\s*isolate/)
-    expect(css).toMatch(/\.btn-aurora::after\s*\{[^}]*z-index:\s*-1/)
-    expect(css).toContain('rgba(255, 255, 255, 0.3)')
+  it('sets the restrained canvas theme color', () => {
+    expect(html).toContain('content="#070a0f"')
   })
 })

@@ -3,43 +3,54 @@
 @tailwind utilities;
 
 :root {
-  /* Crystal Broadcast tokens */
-  --obsidian: #05080d;
-  --deep: #0a1018;
-  --glass: rgba(255, 255, 255, 0.075);
-  --ice: #7ee7ff;
-  --champagne: #d9c6a5;
-  --platinum: #eef4ff;
+  /* Restrained esports palette. */
+  --canvas: #070a0f;
+  --surface: #0d131c;
+  --surface-raised: #121a25;
+  --border: #202a38;
+  --text: #edf1f6;
+  --muted: #9aa6b8;
+  --accent: #d8c3a0;
+  --accent-strong: #e9d8b8;
+  --accent-ink: #15120d;
+  --success: #5fd1a1;
+  --warning: #e5b567;
+  --danger: #f0777b;
+  --info: #7bafd4;
 
-  /* Legacy aliases retained for components mid-migration. */
-  --ink-950: #05080d;
-  --ink-900: #0a1018;
-  --ink-800: #121a27;
-  --ink-700: #1a2434;
-  --ink-600: #25314a;
-  --volt: #d9c6a5;
-  --aqua: #7ee7ff;
-  --ember: #ff6b6b;
-  --violet: #8b5cf6;
-  --magenta: #ff2e7e;
-  --text: #eef4ff;
-  --text-strong: #f4f8ff;
-  --text-muted: #b8c4d6;
+  /* Legacy aliases retained so unmigrated call sites render in the new system. */
+  --obsidian: var(--canvas);
+  --deep: var(--surface);
+  --glass: rgba(13, 19, 28, 0.96);
+  --ice: var(--info);
+  --champagne: var(--accent);
+  --platinum: var(--text);
+  --ink-950: var(--canvas);
+  --ink-900: var(--surface);
+  --ink-800: var(--surface-raised);
+  --ink-700: var(--border);
+  --ink-600: var(--muted);
+  --volt: var(--accent);
+  --aqua: var(--info);
+  --ember: var(--danger);
+  --violet: var(--muted);
+  --magenta: var(--danger);
+  --text-strong: var(--text);
+  --text-muted: var(--muted);
 
-  /* Gradient ramps */
-  --aurora: linear-gradient(135deg, #7ee7ff 0%, #8b5cf6 52%, #d9c6a5 100%);
-  --aurora-soft: linear-gradient(135deg, rgba(126, 231, 255, 0.2), rgba(139, 92, 246, 0.16) 52%, rgba(217, 198, 165, 0.18));
-  --ember-grad: linear-gradient(120deg, #ff6b6b 0%, #ff2e7e 55%, #8b5cf6 100%);
-  --ice-grad: linear-gradient(120deg, #7ee7ff, #8b5cf6);
-  --mint-grad: linear-gradient(120deg, #d9c6a5, #eef4ff);
-
-  /* Surfaces & borders */
-  --surface-1: rgba(255, 255, 255, 0.06);
-  --surface-2: rgba(10, 16, 24, 0.72);
-  --glass-border: linear-gradient(135deg, rgba(217, 198, 165, 0.45), rgba(139, 92, 246, 0.12) 45%, rgba(126, 231, 255, 0.4));
-  --glass-border-soft: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.1));
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --shadow-panel: 0 24px 70px -40px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  /* Flat compatibility values for arbitrary utility call sites. */
+  --aurora: var(--accent);
+  --aurora-soft: rgba(216, 195, 160, 0.12);
+  --ember-grad: var(--danger);
+  --ice-grad: var(--info);
+  --mint-grad: var(--accent-strong);
+  --surface-1: var(--surface-raised);
+  --surface-2: var(--surface);
+  --glass-border: var(--border);
+  --glass-border-soft: var(--border);
+  --border-hairline: var(--border);
+  --shadow-panel: none;
+  --shadow-dialog: 0 18px 48px -28px rgba(0, 0, 0, 0.8);
 }
 
 * {
@@ -53,21 +64,21 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--obsidian);
-  color: var(--platinum);
+  background: var(--canvas);
+  color: var(--text);
   font-family: Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid rgba(217, 198, 165, 0.9);
-  outline-offset: 3px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: rgba(217, 198, 165, 0.32);
-  color: #fff;
+  background: rgba(216, 195, 160, 0.28);
+  color: var(--text);
 }
 
 ::-webkit-scrollbar {
@@ -75,336 +86,187 @@ body {
   height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--obsidian);
+  background: var(--canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(217, 198, 165, 0.5), rgba(126, 231, 255, 0.28));
+  background: var(--border);
   border-radius: 999px;
-  border: 2px solid var(--obsidian);
+  border: 2px solid var(--canvas);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(217, 198, 165, 0.65), rgba(126, 231, 255, 0.4));
+  background: var(--ink-600);
 }
 
 @layer components {
-  /* ---- Accessible keyboard shortcut ---- */
   .skip-link {
     position: fixed;
     left: 1rem;
     top: -5rem;
     z-index: 100;
-    border-radius: 12px;
-    background: linear-gradient(135deg, var(--champagne), var(--ice));
+    border-radius: 6px;
+    background: var(--accent);
     padding: 0.75rem 1.25rem;
     font-size: 0.875rem;
-    font-weight: 700;
-    color: #0a1018;
+    font-weight: 600;
+    color: var(--accent-ink);
   }
   .skip-link:focus {
     top: 1rem;
   }
 
-  /* ---- Glass broadcast backdrop: three blurred orbs drifting on transform ---- */
   .aurora-mesh {
     position: relative;
     isolation: isolate;
-    /* The ::before glow extends past the shell for the drift animation, but
-       both axes must be clipped: overflow-x alone leaves the vertical bleed
-       scrollable and creates empty space below the footer. Clip (not hidden)
-       avoids creating a scroll container, so sticky header positioning keeps
-       working. */
     overflow: clip;
   }
-  .aurora-mesh::before {
-    content: '';
-    position: absolute;
-    inset: -20%;
-    z-index: -2;
-    background:
-      radial-gradient(38% 42% at 12% 8%, rgba(126, 231, 255, 0.2), transparent 70%),
-      radial-gradient(44% 46% at 88% 12%, rgba(139, 92, 246, 0.26), transparent 72%),
-      radial-gradient(46% 50% at 62% 92%, rgba(217, 198, 165, 0.18), transparent 70%);
-    filter: blur(30px);
-    animation: crystal-drift 18s ease-in-out infinite alternate;
-  }
-  .aurora-mesh::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
-    mix-blend-mode: overlay;
+
+  .glass,
+  .glass-gradient,
+  .surface {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: none;
   }
 
-  /* ---- Glass surfaces with gradient borders ---- */
-  .glass {
-    position: relative;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(13, 20, 30, 0.55));
-    border: 1px solid rgba(217, 198, 165, 0.18);
-    border-radius: 20px;
-    backdrop-filter: blur(18px);
-    box-shadow: var(--shadow-panel);
-  }
-  .glass-gradient {
-    position: relative;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(13, 20, 30, 0.55));
-    border-radius: 20px;
-    backdrop-filter: blur(18px);
-    box-shadow: var(--shadow-panel);
-  }
-  /* Account and notification surfaces sit over bright game art, so they stay nearly opaque. */
   .menu-panel {
     position: relative;
-    background: linear-gradient(160deg, rgba(24, 33, 47, 0.97), rgba(8, 12, 19, 0.98));
-    border-radius: 20px;
-    backdrop-filter: blur(24px);
-    box-shadow: var(--shadow-panel), 0 24px 60px -24px rgba(0, 0, 0, 0.95);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-dialog);
   }
-  .glass-gradient::before,
+
   .gradient-border::before,
-  .menu-panel::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--glass-border);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
-    pointer-events: none;
-  }
   .gradient-border-soft::before {
-    background: var(--glass-border-soft);
+    content: none;
   }
 
-  /* ---- Lightweight secondary surface ---- */
-  .surface {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 16px;
-  }
-
-  /* ---- Hover lift for interactive surfaces ---- */
   .interactive {
-    transition:
-      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 0.28s ease,
-      box-shadow 0.28s ease,
-      opacity 0.28s ease;
+    transition: opacity 140ms ease;
   }
   .interactive:hover {
-    transform: translateY(-4px);
-    border-color: rgba(217, 198, 165, 0.4);
-    box-shadow: 0 22px 55px -30px rgba(217, 198, 165, 0.35), var(--shadow-panel);
+    opacity: 0.88;
   }
   .interactive:active {
-    transform: translateY(-1px);
+    opacity: 0.76;
   }
 
-  /* ---- Holographic cursor-tracking card ---- */
-  .holo::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-    background: radial-gradient(
-      420px circle at var(--mx, 50%) var(--my, 50%),
-      rgba(126, 231, 255, 0.14),
-      rgba(139, 92, 246, 0.08) 35%,
-      transparent 65%
-    );
-  }
-  .holo:hover::after {
-    opacity: 1;
+  .holo {
+    position: relative;
   }
 
-  /* ---- Gradient text ---- */
-  .gradient-text {
-    background: var(--aurora);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .gradient-text-ember {
-    background: var(--ember-grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-  .gradient-text-ice {
-    background: var(--ice-grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
+  .gradient-text,
+  .gradient-text-ember,
+  .gradient-text-ice,
   .gradient-text-mint {
-    background: var(--mint-grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    background: none;
+    color: var(--text);
+    -webkit-text-fill-color: currentColor;
   }
 
-  /* ---- Eyebrow / section accents ---- */
   .eyebrow {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: rgba(217, 198, 165, 0.9);
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
   }
   .eyebrow::before {
     content: '';
-    width: 1.5rem;
+    width: 0.75rem;
     height: 1px;
-    background: linear-gradient(90deg, var(--champagne), var(--ice));
-  }
-  .gradient-rule {
-    height: 2px;
-    width: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--champagne), var(--ice));
+    background: var(--border);
   }
 
-  /* ---- Buttons ---- */
+  .gradient-rule {
+    height: 1px;
+    width: 100%;
+    background: var(--border);
+  }
+
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold transition-transform duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne/70 disabled:cursor-not-allowed disabled:opacity-50;
-    will-change: transform;
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-opacity duration-150 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn:active:not(:disabled) {
-    transform: translateY(1px) scale(0.985);
+    opacity: 0.82;
   }
   .btn-aurora {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    color: #0a1018;
-    background: linear-gradient(120deg, var(--champagne), var(--ice) 55%, #8b5cf6);
-    box-shadow: 0 10px 34px -12px rgba(126, 231, 255, 0.55);
-  }
-  .btn-aurora::after {
-    content: '';
-    position: absolute;
-    top: -25%;
-    bottom: -25%;
-    left: -50%;
-    width: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3) 50%, transparent);
-    transform: translateX(-100%) skewX(-12deg);
-    animation: crystal-sheen 2.8s ease-in-out infinite;
-    pointer-events: none;
-    z-index: -1;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 1px solid var(--accent);
+    box-shadow: none;
   }
   .btn-aurora:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 16px 42px -12px rgba(126, 231, 255, 0.65);
+    opacity: 0.9;
   }
   .btn-ghost {
-    color: var(--text-strong);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border);
   }
   .btn-ghost:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(217, 198, 165, 0.35);
+    background: var(--surface-raised);
+    opacity: 1;
   }
 
-  /* ---- Inputs ---- */
   .field {
-    @apply w-full rounded-xl border border-white/10 bg-ink-900/70 px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:ring-2 focus:ring-champagne/40;
-    transition-property: border-color, background-color, box-shadow;
-    transition-duration: 200ms;
+    @apply w-full rounded-md border bg-surface px-3 py-2.5 text-sm text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent/50;
+    border-color: var(--border);
+    transition: opacity 140ms ease;
   }
   .field:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: var(--muted);
   }
   .field:focus {
-    background: rgba(10, 16, 24, 0.92);
-    box-shadow: 0 0 0 4px rgba(217, 198, 165, 0.08);
+    background: var(--surface-raised);
   }
 
-  /* ---- Chips / badges ---- */
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-white/70;
+    @apply inline-flex items-center gap-1.5 rounded border border-solid bg-surface-raised px-2.5 py-1 text-xs font-medium text-muted;
+    border-color: var(--border);
   }
   .chip:hover {
-    border-color: rgba(217, 198, 165, 0.3);
-    color: var(--text-strong);
+    border-color: var(--accent);
+    color: var(--text);
   }
 
-  /* ---- Live conic ring ---- */
   .live-ring {
     position: relative;
   }
-  .live-ring::before {
-    content: '';
-    position: absolute;
-    inset: -2px;
-    border-radius: inherit;
-    background: conic-gradient(from 0deg, var(--champagne), var(--ice), #8b5cf6, var(--champagne));
-    animation: spin-slow 4s linear infinite;
-    z-index: -1;
-  }
 
-  /* ---- Skeleton shimmer via transform ---- */
   .skeleton {
-    position: relative;
-    overflow: hidden;
-    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.04) 75%);
-  }
-  .skeleton::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09) 50%, transparent);
-    animation: shimmer 1.8s linear infinite;
+    background: var(--surface-raised);
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
 
-  /* ---- Scanline overlay ---- */
   .scanlines::before {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.022) 0px, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 4px);
+    border: 1px solid var(--border);
+    border-radius: inherit;
   }
 
-  /* ---- Crystal scan sweep ---- */
   .crystal-scan {
     position: relative;
     overflow: hidden;
   }
-  .crystal-scan::after {
-    content: '';
-    position: absolute;
-    top: -100%;
-    left: 0;
-    right: 0;
-    height: 200%;
-    background: linear-gradient(180deg, transparent, rgba(126, 231, 255, 0.16) 50%, transparent);
-    animation: scan-sweep 3.2s ease-in-out infinite;
-    pointer-events: none;
-  }
 
-  /* ---- Angular clip ---- */
   .clip-angle {
-    clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    clip-path: none;
   }
 
   .divider-gradient {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(217, 198, 165, 0.4), rgba(126, 231, 255, 0.35), transparent);
+    background: var(--border);
   }
 
-  /* ---- Numeric display ---- */
   .numeric {
     font-family: 'Space Grotesk', system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
@@ -412,7 +274,7 @@ body {
   }
 }
 
-/* Minimum-contrast ramp for muted white text on the obsidian surfaces.
+/* Minimum-contrast ramp for muted white text on the dark surfaces.
    These intentionally override Tailwind's literal opacity values (so /30
    renders at 52%, not 30%) to keep helper copy above WCAG AA. The real-browser
    axe audit in e2e/accessibility.spec.ts enforces this — do not lower these
@@ -426,41 +288,20 @@ body {
   .text-white\/45 { color: rgb(255 255 255 / 0.64); }
   .text-white\/50 { color: rgb(255 255 255 / 0.68); }
   .text-white\/55 { color: rgb(255 255 255 / 0.72); }
+
+  .rounded-lg { border-radius: 6px; }
+  .rounded-xl { border-radius: 8px; }
+  .rounded-2xl { border-radius: 8px; }
+  .rounded-3xl { border-radius: 12px; }
 }
 
-@keyframes crystal-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(2%, -2%, 0) scale(1.06); }
-  100% { transform: translate3d(-2%, 2%, 0) scale(1.02); }
-}
-
-@keyframes crystal-sheen {
-  0% { transform: translateX(-100%) skewX(-12deg); }
-  60% { transform: translateX(300%) skewX(-12deg); }
-  100% { transform: translateX(300%) skewX(-12deg); }
-}
-
-@keyframes scan-sweep {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100%); }
-}
-
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
-}
-
-@keyframes spin-slow {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 1; }
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 0.9; }
 }
 
 .animate-pulse-glow {
-  animation: pulse-glow 2.4s ease-in-out infinite;
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
