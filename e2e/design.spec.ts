@@ -138,11 +138,15 @@ test.describe('Crystal Ops command center', () => {
     await expect(page.getByRole('link', { name: 'Activity log' })).toHaveAttribute('href', '/admin/audit')
   })
 
-  test('keeps every rail link visible on mobile', async ({ page }) => {
+  test('keeps every owner rail link visible on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('[data-admin-rail] a')).toHaveCount(6)
-    for (const href of ['overview', 'tournaments', 'registrations', 'results', 'disputes', 'audit']) {
+    await expect(page.locator('[data-admin-rail] a')).toHaveCount(12)
+    for (const href of [
+      'overview', 'tournaments', 'players', 'matches', 'finance', 'content', 'staff', 'settings',
+      'registrations', 'results', 'disputes', 'audit',
+    ]) {
       await expect(page.locator(`[data-admin-rail] a[href="/admin/${href}"]`)).toBeVisible()
     }
+    await expect(page.locator('[data-admin-legacy] a[href="/admin/audit"]')).toBeVisible()
   })
 })

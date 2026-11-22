@@ -2,21 +2,46 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Clock3 } from 'lucide-react'
 import { repository } from '@/data'
+import { useAccess } from '@/lib/access'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
+import { adminModulesFor, primaryRole, roleMeta, type AdminModule } from '@/lib/rbac'
 import { formatDateTime } from '@/lib/utils'
 import { AdminRail } from '@/components/admin/AdminRail'
 import { Badge, Button } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import { AuditScreen } from './AuditScreen'
+import { ContentScreen } from './ContentScreen'
 import { DisputesScreen } from './DisputesScreen'
+import { FinanceScreen } from './FinanceScreen'
+import { MatchesScreen } from './MatchesScreen'
 import { OverviewScreen } from './OverviewScreen'
+import { PlayersScreen } from './PlayersScreen'
 import { RegistrationsScreen } from './RegistrationsScreen'
 import { ResultsScreen } from './ResultsScreen'
+import { SettingsScreen } from './SettingsScreen'
+import { StaffScreen } from './StaffScreen'
 import { TournamentsScreen } from './TournamentsScreen'
+
+/** Direct URLs are gated with the same permissions that hide the rail links. */
+function ModuleRoute({
+  module,
+  modules,
+  children,
+}: {
+  module: AdminModule
+  modules: AdminModule[]
+  children: React.ReactNode
+}) {
+  return modules.includes(module) ? <>{children}</> : <Navigate to="/admin/overview" replace />
+}
 
 export function AdminPage() {
   const { data: metrics, dataUpdatedAt } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
+  const access = useAccess()
+  const modules = adminModulesFor(access)
+  const role = roleMeta[primaryRole(access)]
+  const isOwner = modules.length === 8
   const refreshedAt = metrics
     ? `Updated ${formatDateTime(new Date(dataUpdatedAt).toISOString())}`
     : 'Waiting for data'
@@ -24,7 +49,7 @@ export function AdminPage() {
   return (
     <PageTransition>
       <div className="flex min-h-screen flex-col bg-obsidian-950 lg:flex-row">
-        <AdminRail />
+        <AdminRail visibleModules={modules} showLegacy={isOwner} />
         <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           <header className="relative mb-7 overflow-hidden border-b border-white/[0.08] pb-6">
             <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-violet/20 blur-[80px]" />
@@ -32,6 +57,7 @@ export function AdminPage() {
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge tone="violet" dot>Command center</Badge>
+                  <Badge tone={role.tone}>{role.shortLabel}</Badge>
                   <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
                 </div>
                 <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -56,8 +82,14 @@ export function AdminPage() {
 
           <Routes>
             <Route index element={<Navigate to="/admin/overview" replace />} />
-            <Route path="overview" element={<OverviewScreen />} />
-            <Route path="tournaments" element={<TournamentsScreen />} />
+            <Route path="overview" element={<ModuleRoute module="overview" modules={modules}><OverviewScreen /></ModuleRoute>} />
+            <Route path="tournaments" element={<ModuleRoute module="tournaments" modules={modules}><TournamentsScreen /></ModuleRoute>} />
+            <Route path="players" element={<ModuleRoute module="players" modules={modules}><PlayersScreen /></ModuleRoute>} />
+            <Route path="matches" element={<ModuleRoute module="matches" modules={modules}><MatchesScreen /></ModuleRoute>} />
+            <Route path="finance" element={<ModuleRoute module="finance" modules={modules}><FinanceScreen /></ModuleRoute>} />
+            <Route path="content" element={<ModuleRoute module="content" modules={modules}><ContentScreen /></ModuleRoute>} />
+            <Route path="staff" element={<ModuleRoute module="staff" modules={modules}><StaffScreen /></ModuleRoute>} />
+            <Route path="settings" element={<ModuleRoute module="settings" modules={modules}><SettingsScreen /></ModuleRoute>} />
             <Route path="registrations" element={<RegistrationsScreen />} />
             <Route path="results" element={<ResultsScreen />} />
             <Route path="disputes" element={<DisputesScreen />} />

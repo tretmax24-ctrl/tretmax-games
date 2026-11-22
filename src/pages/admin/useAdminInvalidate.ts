@@ -7,5 +7,6 @@ export function useAdminInvalidate() {
     queryClient.invalidateQueries({ queryKey: ['admin'] })
     queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    queryClient.invalidateQueries({ queryKey: ['matches'] })
   }
 }

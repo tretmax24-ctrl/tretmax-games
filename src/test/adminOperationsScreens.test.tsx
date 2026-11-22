@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
 import { AdminPage } from '@/pages/admin/AdminPage'
+import { useAuth } from '@/store/useAuth'
 
 // Recharts' ResponsiveContainer needs this browser API, which jsdom lacks.
 class ResizeObserverStub {
@@ -13,6 +14,7 @@ class ResizeObserverStub {
 Object.defineProperty(globalThis, 'ResizeObserver', { value: ResizeObserverStub, writable: true })
 
 function renderAdmin(initialPath: string) {
+  useAuth.setState({ playerId: 'p_you', role: 'admin', demoRole: 'owner' })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
