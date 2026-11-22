@@ -1,9 +1,10 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Check, Gamepad2, ListFilter, Users } from 'lucide-react'
 import { repository } from '@/data'
 import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
+import { gamesScopeToParam, parseGamesScope } from '@/lib/filters'
 import { gameIcons } from '@/lib/gameIcons'
 import { cn, formatNumber } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
@@ -11,13 +12,23 @@ import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
 import { Avatar, Badge, Button, CardSkeleton, EmptyState, Progress } from '@/components/ui/primitives'
 import { PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
-import { useState } from 'react'
 import type { CompetitionScope, Game } from '@/types'
 
 export function GamesPage() {
   const { data: games, isLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
-  const [scope, setScope] = useState<CompetitionScope | 'all'>('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const scope = parseGamesScope(searchParams.get('scope'))
   const filtered = games?.filter((game) => scope === 'all' || game.scope === scope || game.scope === 'both') ?? []
+
+  const setScope = (next: CompetitionScope | 'all') => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      const value = gamesScopeToParam(next)
+      if (value === null) params.delete('scope')
+      else params.set('scope', value)
+      return params
+    })
+  }
 
   return (
     <PageTransition>
@@ -26,7 +37,7 @@ export function GamesPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <Badge tone="aqua" className="mb-5">
-              <Gamepad2 className="h-3 w-3" />
+              <Gamepad2 className="h-3 w-3" aria-hidden="true" />
               7 battlegrounds
             </Badge>
             <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
@@ -38,16 +49,18 @@ export function GamesPage() {
             <GameArtStrip className="mt-8" />
           </Reveal>
           <div className="mt-8 flex flex-wrap items-center gap-2">
-            <ListFilter className="mr-1 h-4 w-4 text-white/35" />
+            <ListFilter className="mr-1 h-4 w-4 text-white/35" aria-hidden="true" />
             {(['all', 'solo', 'team'] as const).map((option) => (
               <button
                 key={option}
                 onClick={() => setScope(option)}
+                aria-pressed={scope === option}
                 className={cn(
                   'rounded-full border px-4 py-2 text-xs font-semibold capitalize transition',
                   scope === option
                     ? 'border-volt/50 bg-volt/10 text-volt'
                     : 'border-white/10 bg-white/5 text-white/50 hover:border-white/25 hover:text-white/80',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/70 focus-visible:ring-offset-2',
                 )}
               >
                 {option === 'all' ? 'All games' : `${option} play`}
@@ -63,6 +76,11 @@ export function GamesPage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[1, 2, 3, 4, 5, 6, 7].map((i) => <CardSkeleton key={i} />)}
           </div>
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            title="No games match this filter"
+            description="The selected scope filters out every game on this page. Switch back to All games to see everything."
+          />
         ) : (
           <Stagger className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {filtered.map((game) => (
@@ -119,13 +137,13 @@ export function GameDetailPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-ink-950 via-ink-950/85 to-ink-950/25" />
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <Link to="/games" className="mb-8 inline-flex items-center gap-2 text-xs text-white/50 transition hover:text-volt">
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             All games
           </Link>
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="flex items-center gap-6">
               <div className="grid h-24 w-24 shrink-0 place-items-center rounded-3xl shadow-2xl" style={{ background: game.gradient }}>
-                <Icon className="h-12 w-12 text-white" strokeWidth={1.6} />
+                <Icon className="h-12 w-12 text-white" strokeWidth={1.6} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="mb-3 flex flex-wrap gap-2">
@@ -139,7 +157,7 @@ export function GameDetailPage() {
             <Link to={`/tournaments?game=${game.id}`}>
               <Button size="lg">
                 Find tournaments
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </Link>
           </div>
@@ -184,7 +202,7 @@ export function GameDetailPage() {
                 {game.rules.map((rule, index) => (
                   <div key={rule} className="flex items-center gap-3 py-3.5">
                     <span className="grid h-6 w-6 place-items-center rounded-lg bg-volt/10 text-volt">
-                      <Check className="h-3.5 w-3.5" />
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                     <span className="text-sm text-white/60">{rule}</span>
                     <span className="ml-auto font-display text-xs text-white/25">{String(index + 1).padStart(2, '0')}</span>
@@ -254,7 +272,7 @@ export function GameDetailPage() {
             )}
 
             <div className="glass-gradient flex items-center gap-3 p-5">
-              <Users className="h-5 w-5 text-aqua" />
+              <Users className="h-5 w-5 text-aqua" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-white/50">
                 Looking for a squad? <Link to="/teams" className="font-semibold text-aqua hover:underline">Browse teams</Link> and find your fit.
               </p>

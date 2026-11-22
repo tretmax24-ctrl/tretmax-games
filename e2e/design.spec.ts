@@ -62,3 +62,61 @@ test.describe('Crystal Broadcast hero', () => {
     }
   })
 })
+
+test.describe('Shell polish, accessibility and shareable filters', () => {
+  test('games scope filter sets ?scope=team and stays pressed after reload', async ({ page }) => {
+    await page.goto('/games')
+
+    const teamButton = page.getByRole('button', { name: 'team play' })
+    await expect(teamButton).toBeVisible()
+    await expect(teamButton).toHaveAttribute('aria-pressed', 'false')
+
+    await teamButton.click()
+    await expect(page).toHaveURL(/[?&]scope=team/)
+    await expect(teamButton).toHaveAttribute('aria-pressed', 'true')
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'team play' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('tournament search and game select update the URL and the result list', async ({ page }) => {
+    await page.goto('/tournaments')
+    await expect(page.getByText('10 tournaments found')).toBeVisible()
+
+    const search = page.getByLabel('Search tournaments')
+    await expect(search).toBeVisible()
+    await search.fill('kraken')
+
+    await expect(page).toHaveURL(/[?&]search=kraken/)
+    await expect(page.getByText('1 tournament found')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Volt Kraken Clash' })).toBeVisible()
+
+    await page.getByLabel('Filter by game').selectOption({ label: 'Call of Duty: Mobile' })
+    await expect(page).toHaveURL(/[?&]game=codm/)
+    await expect(page.getByRole('link', { name: 'Volt Kraken Clash' })).toBeVisible()
+    await expect(page.getByText('1 tournament found')).toBeVisible()
+  })
+
+  test('filter buttons expose aria-pressed; search input is named; detail tabs are semantic', async ({ page }) => {
+    await page.goto('/games')
+    await expect(page.getByRole('button', { name: 'All games' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'solo play' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByRole('button', { name: 'team play' })).toHaveAttribute('aria-pressed', 'false')
+
+    await page.goto('/tournaments')
+    await expect(page.getByRole('button', { name: 'All events' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Registering' })).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByLabel('Search tournaments')).toBeVisible()
+
+    await page.goto('/tournaments/t_kraken')
+    const tablist = page.getByRole('tablist')
+    await expect(tablist).toBeVisible()
+    const selected = tablist.getByRole('tab', { name: 'Overview' })
+    await expect(selected).toHaveAttribute('aria-selected', 'true')
+    const controlsId = await selected.getAttribute('aria-controls')
+    expect(controlsId).toBeTruthy()
+    const panel = page.locator(`[id="${controlsId}"]`)
+    await expect(panel).toBeVisible()
+    await expect(panel).toHaveAttribute('aria-labelledby', await selected.getAttribute('id'))
+  })
+})

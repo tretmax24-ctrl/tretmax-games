@@ -59,8 +59,8 @@ function Logo() {
   return (
     <Link to="/" className="group flex items-center gap-2.5" aria-label="TRETMAX Games home">
       <span className="relative grid h-9 w-9 place-items-center overflow-hidden rounded-xl bg-aurora text-ink-950 shadow-glow ring-1 ring-white/20 transition duration-300 group-hover:shadow-glow-aqua">
-        <Swords className="relative h-5 w-5" strokeWidth={2.4} />
-        <span className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent opacity-0 transition duration-500 group-hover:opacity-100" />
+        <Swords className="relative h-5 w-5" strokeWidth={2.4} aria-hidden="true" />
+        <span className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/40 to-transparent opacity-0 transition duration-500 group-hover:opacity-100" aria-hidden="true" />
       </span>
       <span className="leading-none">
         <span className="block font-display text-lg font-bold tracking-tight gradient-text">TRETMAX</span>{' '}
@@ -79,7 +79,7 @@ function DemoBanner() {
       aria-label="Demo notice"
       className="relative z-[60] flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-[linear-gradient(90deg,rgba(255,94,58,0.18),rgba(255,46,126,0.18),rgba(139,92,246,0.18))] px-4 py-1.5 text-center text-[11px] font-medium text-white/75 backdrop-blur-sm"
     >
-      <Info className="h-3.5 w-3.5 text-ember" />
+      <Info className="h-3.5 w-3.5 text-ember" aria-hidden="true" />
       <span className="rounded-full border border-ember/30 bg-ember/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-widest text-ember">
         {modeNote('Local demo', 'Supabase demo')}
       </span>
@@ -92,7 +92,7 @@ function DemoBanner() {
         className="ml-1 rounded-md p-1 text-white/45 transition hover:bg-white/10 hover:text-white"
         aria-label="Dismiss notice"
       >
-        <X className="h-3.5 w-3.5" />
+        <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
     </div>
   )
@@ -117,7 +117,7 @@ function NotificationBell() {
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className="h-[18px] w-[18px]" />
+        <Bell className="h-[18px] w-[18px]" aria-hidden="true" />
         {unread > 0 && (
           <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-sunset px-1 text-[9px] font-bold text-white shadow-glow-ember">
             {unread}
@@ -219,7 +219,7 @@ function UserMenu() {
         }}
       >
         <Avatar name={handle ?? email ?? 'Player'} gradient={avatarGradient} size="sm" />
-        <ChevronDown className={cn('h-3.5 w-3.5 text-white/50 transition', open && 'rotate-180')} />
+        <ChevronDown className={cn('h-3.5 w-3.5 text-white/50 transition', open && 'rotate-180')} aria-hidden="true" />
       </button>
       {open && (
         <>
@@ -248,7 +248,7 @@ function UserMenu() {
                 role="menuitem"
                 className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-white/70 transition hover:bg-white/[0.07] hover:text-white"
               >
-                <Icon className="h-4 w-4 text-white/40" />
+                <Icon className="h-4 w-4 text-white/40" aria-hidden="true" />
                 {label}
               </Link>
             ))}
@@ -263,7 +263,7 @@ function UserMenu() {
                 role="menuitem"
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-aqua transition hover:bg-aqua/10"
               >
-                <ShieldCheck className="h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Back to player view
               </button>
             )}
@@ -274,7 +274,7 @@ function UserMenu() {
                 role="menuitem"
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-aqua transition hover:bg-aqua/10"
               >
-                <ShieldCheck className="h-4 w-4" />
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 Admin console
               </Link>
             )}
@@ -293,7 +293,7 @@ function UserMenu() {
                 role="menuitem"
                 className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-violet transition hover:bg-violet/10"
               >
-                <Shield className="h-4 w-4" />
+                <Shield className="h-4 w-4" aria-hidden="true" />
                 Demo command center
               </button>
             )}
@@ -312,7 +312,7 @@ function UserMenu() {
               role="menuitem"
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-xs text-ember transition hover:bg-ember/10"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4" aria-hidden="true" />
               Sign out
             </button>
             {menuError && <p role="alert" className="px-3 pb-2 text-[11px] text-ember">{menuError}</p>}
@@ -335,7 +335,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-ink-950/85 backdrop-blur-xl">
       <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-volt/25 to-transparent" aria-hidden="true" />
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
         <Logo />
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
           {navItems.map(({ to, label }) => (
@@ -373,7 +373,7 @@ function Header() {
                 )
               }
             >
-              <Shield className="h-3.5 w-3.5" />
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
               Command center
             </NavLink>
           )}
@@ -384,7 +384,7 @@ function Header() {
             className="hidden h-10 w-10 place-items-center rounded-xl border border-white/10 bg-white/5 text-white/55 transition hover:border-volt/40 hover:text-volt sm:grid"
             aria-label="Browse tournaments"
           >
-            <Search className="h-4 w-4" />
+            <Search className="h-4 w-4" aria-hidden="true" />
           </Link>
           <NotificationBell />
           <UserMenu />
@@ -397,7 +397,7 @@ function Header() {
             aria-label="Toggle navigation"
             aria-expanded={mobileOpen}
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
           </button>
         </div>
       </div>
@@ -417,7 +417,7 @@ function Header() {
                   )
                 }
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4" aria-hidden="true" />
                 {label}
               </NavLink>
             ))}
@@ -426,7 +426,7 @@ function Header() {
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white/65 transition hover:bg-white/5 hover:text-white"
             >
-              <CircleUserRound className="h-4 w-4" />
+              <CircleUserRound className="h-4 w-4" aria-hidden="true" />
               Dashboard
             </Link>
             {role === 'admin' && (
@@ -435,7 +435,7 @@ function Header() {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-3 rounded-xl bg-violet/10 px-4 py-3 text-sm font-medium text-violet"
               >
-                <Shield className="h-4 w-4" />
+                <Shield className="h-4 w-4" aria-hidden="true" />
                 Command center
               </Link>
             )}
@@ -479,7 +479,7 @@ function Footer() {
               Uganda's competitive gaming ecosystem. Built for players, teams and the tournaments that bring them together.
             </p>
             <div className="mt-5 flex items-center gap-2">
-              <LivePulse />
+              <span aria-hidden="true"><LivePulse /></span>
               <span className="text-xs text-white/55">Platform online · Season 3</span>
             </div>
           </div>
@@ -530,9 +530,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       <DemoBanner />
       <Header />
-      <main id="main-content" tabIndex={-1} className="flex-1 outline-none">
+      <div className="divider-gradient" aria-hidden="true" />
+      <main id="main-content" tabIndex={-1} className="flex-1 outline-none pb-[env(safe-area-inset-bottom)]">
         {children}
       </main>
+      <div className="divider-gradient" aria-hidden="true" />
       <Footer />
     </div>
   )

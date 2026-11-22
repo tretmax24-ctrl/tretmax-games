@@ -18,6 +18,7 @@ import {
 import { repository } from '@/data'
 import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
+import { parseTournamentFilters } from '@/lib/filters'
 import { cn, formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
 import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
@@ -25,7 +26,7 @@ import { Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorState, Progress }
 import { LivePulse, PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
 import { LottieAsset } from '@/components/motion/LottieAsset'
 import { useAuth } from '@/store/useAuth'
-import type { TournamentFilters, TournamentStatus } from '@/types'
+import type { TournamentStatus } from '@/types'
 
 const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
   { value: 'all', label: 'All events' },
@@ -36,24 +37,20 @@ const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
 ]
 
 export function TournamentsPage() {
-  const [searchParams] = useSearchParams()
-  const [search, setSearch] = useState('')
-  const [gameId, setGameId] = useState(searchParams.get('game') ?? '')
-  const [format, setFormat] = useState('')
-  const [status, setStatus] = useState<TournamentStatus | 'all'>('all')
-  const [entryType, setEntryType] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const filters = useMemo(() => parseTournamentFilters(searchParams), [searchParams])
 
+  const updateFilter = (key: 'search' | 'game' | 'format' | 'status' | 'entry', value: string) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      if (value) params.set(key, value)
+      else params.delete(key)
+      return params
+    })
+  }
+
+  const status = filters.status ?? 'all'
   const { data: games } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
-  const filters = useMemo(
-    () => ({
-      search: search || undefined,
-      gameId: (gameId || undefined) as TournamentFilters['gameId'],
-      format: (format || undefined) as TournamentFilters['format'],
-      status: status === 'all' ? undefined : status,
-      entryType: (entryType || undefined) as TournamentFilters['entryType'],
-    }),
-    [search, gameId, format, status, entryType],
-  )
   const { data: tournaments, isLoading } = useQuery({
     queryKey: queryKeys.tournaments(filters),
     queryFn: () => repository.getTournaments(filters),
@@ -66,7 +63,7 @@ export function TournamentsPage() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <Reveal>
             <Badge tone="ember" className="mb-5">
-              <Trophy className="h-3 w-3" />
+              <Trophy className="h-3 w-3" aria-hidden="true" />
               The competition hub
             </Badge>
             <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
@@ -86,23 +83,24 @@ export function TournamentsPage() {
         <div className="glass mb-8 p-4">
           <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <label className="relative">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" aria-hidden="true" />
               <input
                 className="field pl-10"
                 placeholder="Search tournaments..."
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                aria-label="Search tournaments"
+                value={filters.search ?? ''}
+                onChange={(event) => updateFilter('search', event.target.value)}
               />
             </label>
-            <select className="field" aria-label="Filter by game" value={gameId} onChange={(event) => setGameId(event.target.value)}>
+            <select className="field" aria-label="Filter by game" value={filters.gameId ?? ''} onChange={(event) => updateFilter('game', event.target.value)}>
               <option value="">All games</option>
               {games?.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
             </select>
-            <select className="field" aria-label="Filter by format" value={format} onChange={(event) => setFormat(event.target.value)}>
+            <select className="field" aria-label="Filter by format" value={filters.format ?? ''} onChange={(event) => updateFilter('format', event.target.value)}>
               <option value="">All formats</option>
               {Object.entries(formatLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-            <select className="field" aria-label="Filter by entry type" value={entryType} onChange={(event) => setEntryType(event.target.value)}>
+            <select className="field" aria-label="Filter by entry type" value={filters.entryType ?? ''} onChange={(event) => updateFilter('entry', event.target.value)}>
               <option value="">Any entry</option>
               <option value="free">Free entry</option>
               <option value="paid">Paid entry</option>
@@ -112,12 +110,14 @@ export function TournamentsPage() {
             {statuses.map((option) => (
               <button
                 key={option.value}
-                onClick={() => setStatus(option.value)}
+                onClick={() => updateFilter('status', option.value === 'all' ? '' : option.value)}
+                aria-pressed={status === option.value}
                 className={cn(
                   'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition',
                   status === option.value
                     ? 'border-volt/50 bg-volt/10 text-volt'
                     : 'border-white/10 text-white/45 hover:border-white/25 hover:text-white/80',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne/70 focus-visible:ring-offset-2',
                 )}
               >
                 {option.label}
@@ -148,7 +148,7 @@ export function TournamentsPage() {
           <EmptyState
             title="No tournaments match those filters"
             description="Try clearing a filter or exploring a different game."
-            action={<Button variant="ghost" onClick={() => { setSearch(''); setGameId(''); setFormat(''); setStatus('all'); setEntryType('') }}>Clear filters</Button>}
+            action={<Button variant="ghost" onClick={() => setSearchParams(new URLSearchParams())}>Clear filters</Button>}
           />
         )}
       </section>
@@ -162,11 +162,26 @@ export function TournamentsPage() {
 
 type DetailTab = 'overview' | 'bracket' | 'standings' | 'rules'
 
+const DETAIL_TABS: readonly DetailTab[] = ['overview', 'bracket', 'standings', 'rules']
+
+function isDetailTab(value: string | null): value is DetailTab {
+  return value !== null && DETAIL_TABS.includes(value as DetailTab)
+}
+
 export function TournamentDetailPage() {
   const { tournamentId = '' } = useParams()
   const queryClient = useQueryClient()
   const { playerId } = useAuth()
-  const [tab, setTab] = useState<DetailTab>('overview')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const detailFilters = parseTournamentFilters(searchParams)
+  const tab: DetailTab = isDetailTab(detailFilters.tab) ? detailFilters.tab : 'overview'
+  const setTab = (next: DetailTab) => {
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous)
+      params.set('tab', next)
+      return params
+    })
+  }
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   const { data: tournament, isLoading, isError } = useQuery({
@@ -255,7 +270,7 @@ export function TournamentDetailPage() {
                 { icon: Swords, label: 'Format', value: formatLabels[tournament.format] ?? tournament.format },
               ].map(({ icon: Icon, label, value }) => (
                 <div key={label} className="glass p-4">
-                  <Icon className="mb-3 h-4 w-4 text-volt/70" />
+                  <Icon className="mb-3 h-4 w-4 text-volt/70" aria-hidden="true" />
                   <p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p>
                   <p className="mt-1 font-display text-sm font-bold tabular-nums text-white">{value}</p>
                 </div>
@@ -263,14 +278,19 @@ export function TournamentDetailPage() {
             </div>
 
             {/* Tabs */}
-            <div className="mb-5 flex flex-wrap gap-1 border-b border-white/[0.08]">
+            <div role="tablist" aria-label="Tournament details" className="mb-5 flex flex-wrap gap-1 border-b border-white/[0.08]">
               {tabs.map((item) => (
                 <button
                   key={item.id}
+                  id={`tab-${item.id}`}
+                  role="tab"
+                  aria-selected={tab === item.id}
+                  aria-controls={`tabpanel-${item.id}`}
                   onClick={() => setTab(item.id)}
                   className={cn(
                     'relative px-4 py-3 text-xs font-semibold transition',
                     tab === item.id ? 'text-volt' : 'text-white/45 hover:text-white/80',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne/70 focus-visible:ring-offset-2',
                   )}
                 >
                   {item.label}
@@ -279,79 +299,77 @@ export function TournamentDetailPage() {
               ))}
             </div>
 
-            {tab === 'overview' && (
-              <div className="space-y-4">
-                <div className="glass-gradient p-6">
-                  <h3 className="font-display text-base font-bold text-white">About this event</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-white/55">{tournament.description}</p>
-                  <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                    {[
-                      { icon: MapPin, label: 'Region', value: tournament.region },
-                      { icon: Clock3, label: 'Registration closes', value: formatDateTime(tournament.registrationDeadline) },
-                      { icon: ShieldCheck, label: 'Check-in', value: tournament.checkInRequired ? 'Required' : 'Not required' },
-                      { icon: Trophy, label: 'Entry', value: formatCurrency(tournament.entryFee, tournament.currency) },
-                    ].map(({ icon: Icon, label, value }) => (
-                      <div key={label} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
-                        <Icon className="h-4 w-4 text-white/40" />
-                        <div>
-                          <p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p>
-                          <p className="text-xs font-medium text-white/85">{value}</p>
-                        </div>
+            <div role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview" hidden={tab !== 'overview'} className="space-y-4">
+              <div className="glass-gradient p-6">
+                <h3 className="font-display text-base font-bold text-white">About this event</h3>
+                <p className="mt-3 text-sm leading-relaxed text-white/55">{tournament.description}</p>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {[
+                    { icon: MapPin, label: 'Region', value: tournament.region },
+                    { icon: Clock3, label: 'Registration closes', value: formatDateTime(tournament.registrationDeadline) },
+                    { icon: ShieldCheck, label: 'Check-in', value: tournament.checkInRequired ? 'Required' : 'Not required' },
+                    { icon: Trophy, label: 'Entry', value: formatCurrency(tournament.entryFee, tournament.currency) },
+                  ].map(({ icon: Icon, label, value }) => (
+                    <div key={label} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3.5">
+                      <Icon className="h-4 w-4 text-white/40" aria-hidden="true" />
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p>
+                        <p className="text-xs font-medium text-white/85">{value}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-                {tournament.standings.length > 0 && (
-                  <div className="glass-gradient p-6">
-                    <div className="mb-4 flex items-center justify-between">
-                      <h3 className="font-display text-base font-bold text-white">Current standings</h3>
-                      <button onClick={() => setTab('standings')} className="text-xs text-volt hover:underline">Full table →</button>
                     </div>
-                    <StandingsTable standings={tournament.standings.slice(0, 3)} />
-                  </div>
-                )}
+                  ))}
+                </div>
               </div>
-            )}
+              {tournament.standings.length > 0 && (
+                <div className="glass-gradient p-6">
+                  <div className="mb-4 flex items-center justify-between">
+                    <h3 className="font-display text-base font-bold text-white">Current standings</h3>
+                    <button onClick={() => setTab('standings')} className="text-xs text-volt hover:underline">Full table →</button>
+                  </div>
+                  <StandingsTable standings={tournament.standings.slice(0, 3)} />
+                </div>
+              )}
+            </div>
 
-            {tab === 'bracket' && <BracketView tournament={tournament} />}
+            <div role="tabpanel" id="tabpanel-bracket" aria-labelledby="tab-bracket" hidden={tab !== 'bracket'}>
+              <BracketView tournament={tournament} />
+            </div>
 
-            {tab === 'standings' && (
-              tournament.standings.length ? (
+            <div role="tabpanel" id="tabpanel-standings" aria-labelledby="tab-standings" hidden={tab !== 'standings'}>
+              {tournament.standings.length ? (
                 <div className="glass-gradient p-6">
                   <h3 className="mb-5 font-display text-base font-bold text-white">Final standings</h3>
                   <StandingsTable standings={tournament.standings} showPrize />
                 </div>
               ) : (
                 <EmptyState title="Standings not published yet" description="Results will appear here once the tournament begins." />
-              )
-            )}
+              )}
+            </div>
 
-            {tab === 'rules' && (
-              <div className="space-y-4">
-                <div className="glass-gradient p-6">
-                  <h3 className="mb-4 font-display text-base font-bold text-white">Tournament rules</h3>
-                  <ol className="space-y-3">
-                    {tournament.rules.map((rule, index) => (
-                      <li key={rule} className="flex gap-3 text-sm text-white/60">
-                        <span className="font-display text-xs font-bold text-volt">{String(index + 1).padStart(2, '0')}</span>
-                        {rule}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-                <div className="glass-gradient p-6">
-                  <h3 className="mb-4 font-display text-base font-bold text-white">Eligibility</h3>
-                  <ul className="space-y-3">
-                    {tournament.eligibility.map((item) => (
-                      <li key={item} className="flex items-center gap-3 text-sm text-white/60">
-                        <CheckCircle2 className="h-4 w-4 text-volt" />
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+            <div role="tabpanel" id="tabpanel-rules" aria-labelledby="tab-rules" hidden={tab !== 'rules'} className="space-y-4">
+              <div className="glass-gradient p-6">
+                <h3 className="mb-4 font-display text-base font-bold text-white">Tournament rules</h3>
+                <ol className="space-y-3">
+                  {tournament.rules.map((rule, index) => (
+                    <li key={rule} className="flex gap-3 text-sm text-white/60">
+                      <span className="font-display text-xs font-bold text-volt">{String(index + 1).padStart(2, '0')}</span>
+                      {rule}
+                    </li>
+                  ))}
+                </ol>
               </div>
-            )}
+              <div className="glass-gradient p-6">
+                <h3 className="mb-4 font-display text-base font-bold text-white">Eligibility</h3>
+                <ul className="space-y-3">
+                  {tournament.eligibility.map((item) => (
+                    <li key={item} className="flex items-center gap-3 text-sm text-white/60">
+                      <CheckCircle2 className="h-4 w-4 text-volt" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
           </div>
 
           {/* Registration sidebar */}

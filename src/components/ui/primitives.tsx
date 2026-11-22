@@ -124,7 +124,7 @@ export function Progress({ value, gradient, className }: { value: number; gradie
   return (
     <div className={cn('h-1.5 w-full overflow-hidden rounded-full bg-white/8', className)}>
       <div
-        className="h-full rounded-full transition-all duration-700"
+        className="h-full rounded-full"
         style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: gradient ?? 'var(--aurora)' }}
       />
     </div>
@@ -283,7 +283,9 @@ export function StatTile({
 }) {
   const fill = gradient ?? 'var(--aurora)'
   return (
-    <div className="glass-gradient gradient-border-soft holo interactive group relative h-full overflow-hidden p-5">
+    <div
+      className="glass-gradient gradient-border-soft holo interactive group relative h-full overflow-hidden p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-champagne/70"
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full opacity-20 blur-3xl transition-opacity duration-300 group-hover:opacity-35"
@@ -299,7 +301,7 @@ export function StatTile({
       </div>
       <div className="relative mt-4 flex items-baseline gap-1.5">
         <span className="numeric font-display text-3xl font-bold text-white sm:text-[2rem]">{value}</span>
-        {suffix && <span className="text-sm font-medium text-white/50">{suffix}</span>}
+        {suffix && <span className="numeric text-sm font-medium text-white/50">{suffix}</span>}
       </div>
       {(trend || hint) && (
         <div className="relative mt-2 flex flex-wrap items-center gap-2 text-[11px]">
@@ -314,7 +316,7 @@ export function StatTile({
       )}
       <div className="relative mt-5 h-1 w-full overflow-hidden rounded-full bg-white/[0.06]">
         <div
-          className="h-full rounded-full transition-all duration-700 group-hover:brightness-125"
+          className="h-full rounded-full group-hover:brightness-125"
           style={{ width: '100%', background: fill }}
         />
       </div>
