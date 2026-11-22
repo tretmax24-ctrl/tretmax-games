@@ -15,19 +15,26 @@ import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
-import { Badge, Button, CardSkeleton, SectionHeading, StatTile } from '@/components/ui/primitives'
-import { CountUp, LivePulse, PageTransition, Reveal, Stagger, StaggerItem, Ticker } from '@/components/motion/Motion'
+import { GameArtStrip } from '@/components/art/GameArt'
+import { Badge, Button, CardSkeleton, SectionHeading, Skeleton, StatTile } from '@/components/ui/primitives'
+import { ArenaLights, CountUp, CrystalLiveCard, CrystalScan, PageTransition, Reveal, Stagger, StaggerItem, Ticker } from '@/components/motion/Motion'
 import { LottieAsset } from '@/components/motion/LottieAsset'
+
+const ACTIVE_TOURNAMENT_STATUSES = new Set(['registering', 'check-in', 'upcoming', 'live'])
 
 export function LandingPage() {
   const { data: games, isLoading: gamesLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
   const { data: tournaments, isLoading: tournamentsLoading } = useQuery({
-    queryKey: queryKeys.tournaments({ featured: true }),
+    queryKey: queryKeys.tournaments({}),
     queryFn: () => repository.getTournaments(),
   })
 
   const featured = tournaments?.filter((item) => item.featured || item.status === 'live').slice(0, 3) ?? []
   const live = tournaments?.filter((item) => item.status === 'live') ?? []
+  const activeTournaments = tournaments?.filter((item) => ACTIVE_TOURNAMENT_STATUSES.has(item.status)).length ?? 0
+  const totalPlayers = (games ?? []).reduce((sum, game) => sum + game.totalPlayers, 0)
+  const heroTournament = featured[0] ?? live[0]
+  const heroGame = heroTournament ? games?.find((game) => game.id === heroTournament.gameId) : undefined
 
   return (
     <PageTransition>
@@ -74,82 +81,67 @@ export function LandingPage() {
               </div>
             </Reveal>
             <Reveal delay={0.32}>
-              <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
-                {[
-                  { value: 7, suffix: ' games', label: 'supported' },
-                  { value: 52, suffix: 'K+', label: 'registered players' },
-                  { value: 27, suffix: '', label: 'active tournaments' },
-                ].map((stat) => (
-                  <div key={stat.label}>
-                    <div className="font-display text-2xl font-bold text-white">
-                      <CountUp value={stat.value} suffix={stat.suffix} />
+              {gamesLoading || tournamentsLoading ? (
+                <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4" aria-busy="true">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i}>
+                      <Skeleton className="h-7 w-24" />
+                      <Skeleton className="mt-2 h-3 w-20" />
                     </div>
-                    <div className="text-xs text-white/40">{stat.label}</div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-12 flex flex-wrap items-center gap-x-8 gap-y-4">
+                  {[
+                    { value: (games ?? []).length, suffix: '', label: 'games supported' },
+                    { value: totalPlayers, suffix: '', label: 'registered players' },
+                    { value: activeTournaments, suffix: '', label: 'active tournaments' },
+                    { value: live.length, suffix: '', label: 'live events' },
+                  ].map((stat) => (
+                    <div key={stat.label}>
+                      <div className="font-display text-2xl font-bold text-white">
+                        <CountUp value={stat.value} suffix={stat.suffix} />
+                      </div>
+                      <div className="text-xs text-white/40">{stat.label}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Reveal>
           </div>
 
-          {/* Hero visual — layered "arena" card */}
+          {/* Hero visual — Crystal Broadcast glass card over drifting lights */}
           <Reveal delay={0.2} className="relative">
-            <div className="relative mx-auto aspect-square w-full max-w-lg">
-              <div className="absolute inset-0 rounded-full bg-[conic-gradient(from_180deg,rgba(198,255,74,0.35),rgba(53,224,255,0.2),rgba(139,92,246,0.35),transparent_70%)] blur-2xl" />
-              <div className="absolute inset-6 rounded-full border border-white/10" />
-              <div className="absolute inset-16 rounded-full border border-dashed border-volt/20 animate-spin-slow" />
-              <div className="absolute inset-24 rounded-full border border-aqua/20" />
-
-              <div className="absolute left-1/2 top-1/2 w-[78%] -translate-x-1/2 -translate-y-1/2 rotate-[-4deg]">
-                <div className="glass-gradient scanlines clip-angle relative overflow-hidden p-6">
-                  <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[var(--aurora)] opacity-20 blur-3xl" />
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--ember-grad)]">
-                        <Trophy className="h-4 w-4 text-white" />
-                      </span>
-                      <div>
-                        <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Live now</p>
-                        <p className="font-display text-sm font-bold text-white">Dust Storm Invitational</p>
-                      </div>
-                    </div>
-                    <Badge tone="ember" dot>
-                      Live
-                    </Badge>
-                  </div>
-                  <div className="mt-6 space-y-2.5">
-                    {[
-                      { rank: '01', name: 'Phantom Squad', points: '98', color: 'linear-gradient(135deg,#C6FF4A,#35E0FF)', bar: 100 },
-                      { rank: '02', name: 'Royal Renegades', points: '87', color: 'linear-gradient(135deg,#F5B942,#FF3D3D)', bar: 88 },
-                      { rank: '03', name: 'Vortex Gaming', points: '76', color: 'linear-gradient(135deg,#FF5E3A,#FF2E7E)', bar: 77 },
-                    ].map((row) => (
-                      <div key={row.rank} className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
-                        <span className="font-display text-xs font-bold text-white/35">{row.rank}</span>
-                        <span className="h-7 w-7 rounded-lg" style={{ background: row.color }} />
-                        <span className="flex-1 text-xs font-medium text-white/85">{row.name}</span>
-                        <span className="font-display text-sm font-bold text-white">{row.points}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="mt-5 h-1 w-full rounded-full bg-[var(--aurora)] opacity-70" />
+            <div className="relative mx-auto w-full max-w-lg">
+              <ArenaLights />
+              {tournamentsLoading || gamesLoading ? (
+                <div className="glass-gradient relative overflow-hidden p-6 sm:p-8" aria-busy="true">
+                  <Skeleton className="h-10 w-40" />
+                  <Skeleton className="mt-5 h-7 w-3/4" />
+                  <Skeleton className="mt-3 h-3 w-full" />
+                  <Skeleton className="mt-2 h-3 w-5/6" />
+                  <Skeleton className="mt-6 h-1.5 w-full" />
                 </div>
-              </div>
-
-              <div className="absolute bottom-8 right-0 rotate-[6deg]">
-                <div className="glass flex items-center gap-3 px-4 py-3 shadow-glow-violet">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet/20 text-violet">
-                    <Crown className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-wider text-white/40">Your rank</p>
-                    <p className="font-display text-sm font-bold text-white">Master · 3,120 RP</p>
-                  </div>
+              ) : heroTournament ? (
+                <div className="glass-gradient relative overflow-hidden p-6 sm:p-8">
+                  <CrystalScan />
+                  <CrystalLiveCard tournament={heroTournament} game={heroGame} />
                 </div>
-              </div>
-              <div className="absolute left-0 top-10 -rotate-[6deg]">
-                <div className="glass flex items-center gap-2 px-3.5 py-2.5">
-                  <LivePulse />
-                  <span className="text-[11px] font-medium text-white/70">12 matches live</span>
+              ) : (
+                <div className="glass-gradient relative overflow-hidden p-6 text-center sm:p-8">
+                  <h2 className="relative font-display text-xl font-bold text-white">No featured tournament yet</h2>
+                  <p className="relative mt-2 text-sm leading-relaxed text-white/55">
+                    The next arena is being prepared. Check back soon.
+                  </p>
+                  <Link to="/tournaments" className="relative mt-5 inline-flex">
+                    <Button variant="ghost" size="sm">
+                      Browse tournaments
+                    </Button>
+                  </Link>
                 </div>
+              )}
+              <div className="mt-6">
+                <GameArtStrip />
               </div>
             </div>
           </Reveal>
