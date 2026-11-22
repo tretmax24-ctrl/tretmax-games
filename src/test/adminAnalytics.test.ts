@@ -187,4 +187,34 @@ describe('deriveAdminAnalytics', () => {
       { key: 'Dispute opened', label: 'Dispute opened', value: 1 },
     ])
   })
+
+  it('counts dismissed disputes as resolved in the fallback resolution rate', () => {
+    const result = deriveAdminAnalytics({
+      disputes: [dispute('d_1', 'resolved'), dispute('d_2', 'dismissed'), dispute('d_3', 'open')],
+    })
+    expect(result.reviewLoad.resolutionRate).toBe(67)
+  })
+
+  it('derives fallback KPI labels from registered players and non-completed events', () => {
+    const tournaments = [
+      { ...tournament('a', 'codm', 'live', { registered: ['p1', 'p2'] }), currentParticipants: 20 },
+      { ...tournament('b', 'codm', 'completed', { registered: ['p2', 'p3'] }), currentParticipants: 30 },
+    ]
+    const result = deriveAdminAnalytics({ tournaments })
+    expect(result.kpis.map((kpi) => kpi.value)).toEqual(['3', '1', '0', '0'])
+  })
+
+  it('ranks activity summary counts highest first', () => {
+    const result = deriveAdminAnalytics({
+      audit: [
+        auditEntry('au_1', 'Dispute opened'),
+        auditEntry('au_2', 'Result submitted'),
+        auditEntry('au_3', 'Result submitted'),
+      ],
+    })
+    expect(result.activitySummary).toEqual([
+      { key: 'Result submitted', label: 'Result submitted', value: 2 },
+      { key: 'Dispute opened', label: 'Dispute opened', value: 1 },
+    ])
+  })
 })

@@ -107,7 +107,9 @@ function activitySummaryFromAudit(audit: AuditEntry[]): CountDatum[] {
   for (const entry of audit) {
     counts.set(entry.action, (counts.get(entry.action) ?? 0) + 1)
   }
-  return [...counts.entries()].map(([key, value]) => ({ key, label: key, value }))
+  return [...counts.entries()]
+    .map(([key, value]) => ({ key, label: key, value }))
+    .sort((a, b) => b.value - a.value || a.key.localeCompare(b.key))
 }
 
 function trendSummary(trend: AdminTrendPoint[]): TrendSummary {
@@ -168,8 +170,8 @@ function averageReviewMinutes(submissions: ResultSubmission[]): number {
 
 function disputeResolutionRate(disputes: Dispute[]): number {
   if (disputes.length === 0) return 100
-  const resolved = disputes.filter((dispute) => dispute.status === 'resolved').length
-  return (resolved / disputes.length) * 100
+  const resolved = disputes.filter((dispute) => dispute.status === 'resolved' || dispute.status === 'dismissed').length
+  return Math.round((resolved / disputes.length) * 100)
 }
 
 function priorityQueue(submissions: ResultSubmission[], disputes: Dispute[]): PriorityItem[] {
@@ -216,9 +218,10 @@ export function deriveAdminAnalytics(input: AdminAnalyticsInput): AdminAnalytics
     disputes.filter((dispute) => dispute.status === 'open' || dispute.status === 'in-review').length
 
   const format = new Intl.NumberFormat('en-US')
-  const players =
-    metrics?.totalPlayers ?? tournaments.reduce((sum, tournament) => sum + tournament.currentParticipants, 0)
-  const activeTournaments = metrics?.activeTournaments ?? tournaments.length
+  const registeredPlayers = new Set(tournaments.flatMap((tournament) => tournament.registeredPlayerIds))
+  const players = metrics?.totalPlayers ?? registeredPlayers.size
+  const activeTournaments =
+    metrics?.activeTournaments ?? tournaments.filter((tournament) => tournament.status !== 'completed').length
   const kpis: AdminKpi[] = [
     { id: 'players', label: 'Players', value: format.format(players), detail: 'All registered players', tone: 'ice' },
     {

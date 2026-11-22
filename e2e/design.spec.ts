@@ -142,7 +142,7 @@ test.describe('Crystal Ops command center', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(page.locator('[data-admin-rail] a')).toHaveCount(6)
     for (const href of ['overview', 'tournaments', 'registrations', 'results', 'disputes', 'audit']) {
-      await expect(page.locator(`[data-admin-rail] a[href="/admin/${href}"]`)).toBeAttached()
+      await expect(page.locator(`[data-admin-rail] a[href="/admin/${href}"]`)).toBeVisible()
     }
   })
 })
