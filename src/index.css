@@ -153,7 +153,7 @@ body {
     backdrop-filter: blur(18px);
     box-shadow: var(--shadow-panel);
   }
-  /* Account popover sits over bright game art, so it stays nearly opaque. */
+  /* Account and notification surfaces sit over bright game art, so they stay nearly opaque. */
   .menu-panel {
     position: relative;
     background: linear-gradient(160deg, rgba(24, 33, 47, 0.97), rgba(8, 12, 19, 0.98));

@@ -90,7 +90,7 @@ export function NotificationsPage() {
                 key={item.id}
                 onClick={() => !item.read && markOne.mutate(item.id)}
                 className={cn(
-                  'glass-gradient flex w-full items-start gap-4 p-5 text-left transition hover:border-volt/25',
+                  'menu-panel flex w-full items-start gap-4 p-5 text-left transition hover:border-volt/25',
                   !item.read && 'ring-1 ring-volt/20',
                 )}
               >

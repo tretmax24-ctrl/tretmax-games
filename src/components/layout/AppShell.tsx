@@ -127,7 +127,7 @@ function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="glass-gradient gradient-border-soft absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden shadow-panel" role="dialog" aria-label="Notifications">
+          <div className="menu-panel gradient-border-soft absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden shadow-panel" role="dialog" aria-label="Notifications">
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="font-display text-sm font-semibold text-white">Notifications</span>
