@@ -1,26 +1,17 @@
 import { useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
-  Activity,
   ArrowRight,
-  CalendarDays,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Clock3,
   FileCheck2,
-  Flag,
   Gamepad2,
-  Info,
   ListChecks,
   Plus,
-  Radio,
   Shield,
   ShieldCheck,
-  Timer,
-  Trophy,
   Users,
   X,
   XCircle,
@@ -29,9 +20,12 @@ import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
-import { cn, formatDateTime, formatNumber } from '@/lib/utils'
-import { Badge, Button, EmptyState, StatTile } from '@/components/ui/primitives'
-import { PageTransition, prefersReducedMotion } from '@/components/motion/Motion'
+import { cn, formatDateTime } from '@/lib/utils'
+import { AdminRail } from '@/components/admin/AdminRail'
+import { ActionMessage, DemoNote } from '@/components/admin/AdminPrimitives'
+import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { PageTransition } from '@/components/motion/Motion'
+import { OverviewScreen } from './OverviewScreen'
 import type {
   CompetitionScope,
   DisputeStatus,
@@ -45,15 +39,6 @@ import type {
 /* Shared shell                                                               */
 /* -------------------------------------------------------------------------- */
 
-const adminTabs = [
-  { to: 'overview', label: 'Overview', icon: Activity },
-  { to: 'tournaments', label: 'Tournaments', icon: Trophy },
-  { to: 'registrations', label: 'Registrations', icon: Users },
-  { to: 'results', label: 'Result review', icon: FileCheck2 },
-  { to: 'disputes', label: 'Disputes', icon: Flag },
-  { to: 'audit', label: 'Activity log', icon: ListChecks },
-] as const
-
 function useAdminInvalidate() {
   const queryClient = useQueryClient()
   return () => {
@@ -63,210 +48,60 @@ function useAdminInvalidate() {
   }
 }
 
-function DemoNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-3 rounded-xl border border-aqua/20 bg-aqua/[0.05] px-4 py-3 text-[11px] leading-relaxed text-white/50">
-      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-aqua" />
-      <p>{children}</p>
-    </div>
-  )
-}
-
-function ActionMessage({ message, error }: { message?: string | null; error?: string | null }) {
-  if (!message && !error) return null
-  return (
-    <p
-      className={cn(
-        'rounded-lg border px-3 py-2 text-xs',
-        error ? 'border-ember/30 bg-ember/10 text-ember' : 'border-volt/30 bg-volt/10 text-volt',
-      )}
-    >
-      {error ?? message}
-    </p>
-  )
-}
-
 const tournamentStatuses: TournamentStatus[] = ['registering', 'check-in', 'upcoming', 'live', 'completed']
 
 export function AdminPage() {
+  const { data: metrics, dataUpdatedAt } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
+  const refreshedAt = metrics
+    ? `Updated ${formatDateTime(new Date(dataUpdatedAt).toISOString())}`
+    : 'Waiting for data'
+
   return (
     <PageTransition>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="relative mb-8 overflow-hidden">
-          <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-violet/20 blur-[90px]" />
-          <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Badge tone="violet" dot>Command center</Badge>
-                <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
+      <div className="flex min-h-screen flex-col bg-obsidian-950 lg:flex-row">
+        <AdminRail />
+        <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          <header className="relative mb-7 overflow-hidden border-b border-white/[0.08] pb-6">
+            <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-56 w-56 rounded-full bg-violet/20 blur-[80px]" />
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <Badge tone="violet" dot>Command center</Badge>
+                  <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
+                </div>
+                <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                  Operations <span className="gradient-text">overview</span>
+                </h1>
+                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-white/55">
+                  {modeNote(
+                    'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is local to your browser.',
+                    'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is written to Supabase with a server-side audit trail.',
+                  )}
+                </p>
+                <p data-admin-refreshed-at className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                  <Clock3 aria-hidden="true" className="h-3 w-3" />
+                  {refreshedAt}
+                </p>
               </div>
-              <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-                Operations <span className="gradient-text">overview</span>
-              </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/50">
-                {modeNote(
-                  'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is local to your browser.',
-                  'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is written to Supabase with a server-side audit trail.',
-                )}
-              </p>
+              <Link to="/dashboard">
+                <Button variant="ghost" size="sm">Back to player view <ArrowRight aria-hidden="true" className="h-4 w-4" /></Button>
+              </Link>
             </div>
-            <Link to="/dashboard">
-              <Button variant="ghost" size="sm">Back to player view <ArrowRight className="h-4 w-4" /></Button>
-            </Link>
-          </div>
+          </header>
+
+          <Routes>
+            <Route index element={<Navigate to="/admin/overview" replace />} />
+            <Route path="overview" element={<OverviewScreen />} />
+            <Route path="tournaments" element={<TournamentsScreen />} />
+            <Route path="registrations" element={<RegistrationsScreen />} />
+            <Route path="results" element={<ResultsScreen />} />
+            <Route path="disputes" element={<DisputesScreen />} />
+            <Route path="audit" element={<AuditScreen />} />
+            <Route path="*" element={<Navigate to="/admin/overview" replace />} />
+          </Routes>
         </div>
-
-        <nav className="mb-8 flex gap-1 overflow-x-auto rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1.5">
-          {adminTabs.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={`/admin/${to}`}
-              className={({ isActive }) =>
-                cn(
-                  'flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition',
-                  isActive ? 'bg-[var(--aurora)] text-ink-950' : 'text-white/55 hover:bg-white/5 hover:text-white',
-                )
-              }
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <Routes>
-          <Route index element={<Navigate to="/admin/overview" replace />} />
-          <Route path="overview" element={<OverviewScreen />} />
-          <Route path="tournaments" element={<TournamentsScreen />} />
-          <Route path="registrations" element={<RegistrationsScreen />} />
-          <Route path="results" element={<ResultsScreen />} />
-          <Route path="disputes" element={<DisputesScreen />} />
-          <Route path="audit" element={<AuditScreen />} />
-          <Route path="*" element={<Navigate to="/admin/overview" replace />} />
-        </Routes>
       </div>
     </PageTransition>
-  )
-}
-
-/* -------------------------------------------------------------------------- */
-/* Overview                                                                   */
-/* -------------------------------------------------------------------------- */
-
-function OverviewScreen() {
-  const { data: metrics } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
-  const { data: trend } = useQuery({ queryKey: queryKeys.adminTrend, queryFn: repository.getAdminTrend })
-  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
-  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
-  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: repository.getDisputes })
-
-  const pending = submissions?.filter((item) => item.status === 'pending') ?? []
-  const openDisputes = disputes?.filter((item) => item.status === 'open' || item.status === 'in-review') ?? []
-
-  return (
-    <div className="space-y-8">
-      <DemoNote>
-        {modeNote(
-          'Operational counters combine sample fixtures with your local demo actions. They are not live platform statistics.',
-          'Operational counters are computed from Supabase rows. Seeded content is sample data; no payments are processed.',
-        )}
-      </DemoNote>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Registered players" value={formatNumber(metrics?.totalPlayers ?? 0)} icon={<Users className="h-4 w-4" />} gradient="var(--aurora)" />
-        <StatTile label="Active tournaments" value={metrics?.activeTournaments ?? 0} icon={<Trophy className="h-4 w-4" />} gradient="linear-gradient(90deg,#35E0FF,#8B5CF6)" />
-        <StatTile label="Pending results" value={metrics?.pendingResults ?? 0} icon={<FileCheck2 className="h-4 w-4" />} gradient="linear-gradient(90deg,#8B5CF6,#FF2E7E)" />
-        <StatTile label="Open disputes" value={metrics?.openDisputes ?? 0} icon={<Flag className="h-4 w-4" />} gradient="linear-gradient(90deg,#FF5E3A,#FF2E7E)" />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Registrations today" value={metrics?.registrationsToday ?? 0} icon={<CalendarDays className="h-4 w-4" />} gradient="linear-gradient(90deg,#C6FF4A,#22C55E)" />
-        <StatTile label="Check-ins today" value={metrics?.checkedInToday ?? 0} icon={<ClipboardCheck className="h-4 w-4" />} gradient="linear-gradient(90deg,#35E0FF,#22C55E)" />
-        <StatTile label="Dispute resolution" value={`${metrics?.resolutionRate ?? 100}%`} icon={<ShieldCheck className="h-4 w-4" />} gradient="linear-gradient(90deg,#8B5CF6,#C6FF4A)" />
-        <StatTile label="Avg review time" value={`${metrics?.avgReviewMinutes ?? 0} min`} icon={<Timer className="h-4 w-4" />} gradient="linear-gradient(90deg,#FF2E7E,#8B5CF6)" />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <div className="glass p-6">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h2 className="font-display text-lg font-bold text-white">Weekly activity</h2>
-              <p className="mt-0.5 text-[11px] text-white/40">Sample operational trend · demo data</p>
-            </div>
-            <Badge tone="neutral">Last 7 days</Badge>
-          </div>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trend ?? []} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
-                <defs>
-                  <linearGradient id="adminRegistrations" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#C6FF4A" stopOpacity={0.45} />
-                    <stop offset="100%" stopColor="#C6FF4A" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="adminSubmissions" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#35E0FF" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#35E0FF" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="day" tick={{ fill: 'rgba(255,255,255,0.4)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: 'rgba(255,255,255,0.35)', fontSize: 11 }} axisLine={false} tickLine={false} />
-                <Tooltip
-                  contentStyle={{ background: '#131024', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 14, fontSize: 12 }}
-                  labelStyle={{ color: '#fff' }}
-                />
-                <Area type="monotone" dataKey="registrations" name="Registrations" stroke="#C6FF4A" strokeWidth={2} fill="url(#adminRegistrations)" isAnimationActive={!prefersReducedMotion()} />
-                <Area type="monotone" dataKey="submissions" name="Submissions" stroke="#35E0FF" strokeWidth={2} fill="url(#adminSubmissions)" isAnimationActive={!prefersReducedMotion()} />
-                <Line type="monotone" dataKey="disputes" name="Disputes" stroke="#FF5E3A" strokeWidth={2} dot={false} isAnimationActive={!prefersReducedMotion()} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="glass-gradient p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white">Needs attention</h3>
-              <Radio className="h-4 w-4 text-ember" />
-            </div>
-            <div className="space-y-3">
-              <Link to="/admin/results" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-violet/40">
-                <div>
-                  <p className="text-sm font-semibold text-white">{pending.length} result{pending.length === 1 ? '' : 's'} awaiting review</p>
-                  <p className="mt-0.5 text-[11px] text-white/40">Evidence metadata ready to inspect</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-white/30" />
-              </Link>
-              <Link to="/admin/disputes" className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] p-4 transition hover:border-ember/40">
-                <div>
-                  <p className="text-sm font-semibold text-white">{openDisputes.length} dispute{openDisputes.length === 1 ? '' : 's'} open</p>
-                  <p className="mt-0.5 text-[11px] text-white/40">Moderation queue · sample cases</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-white/30" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="glass-gradient p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white">Latest activity</h3>
-              <Link to="/admin/audit" className="text-[11px] font-semibold text-volt hover:underline">View all →</Link>
-            </div>
-            <div className="space-y-3">
-              {audit?.slice(0, 4).map((item) => (
-                <div key={item.id} className="flex gap-3">
-                  <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', item.tone === 'ember' ? 'bg-ember' : item.tone === 'volt' ? 'bg-volt' : item.tone === 'aqua' ? 'bg-aqua' : item.tone === 'violet' ? 'bg-violet' : 'bg-white/30')} />
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-white/85">{item.action} · {item.target}</p>
-                    <p className="text-[10px] text-white/35">{formatDateTime(item.at)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
   )
 }
 

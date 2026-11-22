@@ -120,3 +120,29 @@ test.describe('Shell polish, accessibility and shareable filters', () => {
     await expect(panel).toHaveAttribute('aria-labelledby', await selected.getAttribute('id'))
   })
 })
+
+test.describe('Crystal Ops command center', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+        playerId: 'p_demo', email: 'admin@tretmax.local', role: 'admin', handle: 'DemoAdmin',
+      }))
+    })
+    await page.goto('/admin/overview')
+  })
+
+  test('renders the rail and chart panels', async ({ page }) => {
+    await expect(page.locator('[data-admin-rail]')).toBeVisible()
+    await expect(page.locator('[data-admin-panel="pulse"]')).toBeVisible()
+    await expect(page.locator('[role="img"][aria-label^="Chart:"]').first()).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Activity log' })).toHaveAttribute('href', '/admin/audit')
+  })
+
+  test('keeps every rail link visible on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('[data-admin-rail] a')).toHaveCount(6)
+    for (const href of ['overview', 'tournaments', 'registrations', 'results', 'disputes', 'audit']) {
+      await expect(page.locator(`[data-admin-rail] a[href="/admin/${href}"]`)).toBeAttached()
+    }
+  })
+})
