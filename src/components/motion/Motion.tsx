@@ -233,7 +233,7 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
               className="h-full origin-left rounded-full bg-[var(--aurora)]"
               initial={{ scaleX: 0 }}
               animate={{ scaleX: fill }}
-              transition={{ duration: 0.9, ease }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
             />
           ) : (
             <div

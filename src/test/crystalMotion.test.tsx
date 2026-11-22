@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
-import { ArenaLights, CrystalScan, HoloCard, Ticker } from '@/components/motion/Motion'
+import { ArenaLights, CrystalScan, HoloCard, Ticker, CrystalLiveCard } from '@/components/motion/Motion'
+import { tournaments } from '@/data/fixtures/tournaments'
 
 type ChangeListener = (event: MediaQueryListEvent) => void
 
@@ -80,5 +81,19 @@ describe('Crystal Broadcast motion', () => {
     query.setMatches(true)
 
     await waitFor(() => expect(container.querySelector('[data-motion="off"]')).not.toBeNull())
+  })
+
+  it('animates the live card fill without throwing on easing', async () => {
+    mockMotionQuery(false)
+    const errors: unknown[] = []
+    const onError = (error: unknown) => errors.push(error)
+    window.addEventListener('error', onError)
+    try {
+      const { container } = render(<CrystalLiveCard tournament={tournaments[0]} />)
+      await waitFor(() => expect(container.querySelector('.origin-left')).not.toBeNull())
+      expect(errors).toHaveLength(0)
+    } finally {
+      window.removeEventListener('error', onError)
+    }
   })
 })
