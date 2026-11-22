@@ -51,7 +51,7 @@ function Logo() {
         <Swords className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span className="leading-tight">
-        <span className="block font-display text-base font-semibold tracking-tight text-text">TRETMAX</span>
+        <span className="block font-display text-base font-semibold tracking-tight text-text">TRETMAX</span>{' '}
         <span className="block text-xs font-medium text-muted">Games</span>
       </span>
     </Link>

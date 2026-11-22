@@ -14,7 +14,7 @@ export function computeRankPoints(wins: number, tournaments: number, winRatePct:
 
 const tierThresholds = [
   { label: 'Legend', floor: 8000, next: 12000, color: '#FF2E7E' },
-  { label: 'Grandmaster', floor: 5000, next: 8000, color: '#8B5CF6' },
+  { label: 'Grandmaster', floor: 5000, next: 8000, color: '#9B73F7' },
   { label: 'Master', floor: 3000, next: 5000, color: '#35E0FF' },
   { label: 'Diamond', floor: 1500, next: 3000, color: '#C6FF4A' },
   { label: 'Gold', floor: 600, next: 1500, color: '#F5B942' },
