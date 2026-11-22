@@ -52,7 +52,7 @@
   - `ReviewLoad = { pendingResults: number; openDisputes: number; avgReviewMinutes: number; resolutionRate: number }`
   - `PriorityItem = { id: string; kind: 'result' | 'dispute'; title: string; detail: string; status: string; href: string; at: string }`
 
-- [ ] **Step 1: Write the failing selector tests**
+- [x] **Step 1: Write the failing selector tests**
 
 Create `src/test/adminAnalytics.test.ts` with these cases and exact assertions:
 
@@ -144,21 +144,21 @@ describe('deriveAdminAnalytics', () => {
 
 Local fixture factories in the test must produce the smallest valid `Tournament`, `ResultSubmission`, `Dispute`, and `AuditEntry` objects; use `gameById.codm.shortName` and `gameById.chess.shortName` for game labels.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/adminAnalytics.test.ts`
 Expected: FAIL because `src/lib/adminAnalytics.ts` does not exist.
 
-- [ ] **Step 3: Implement `deriveAdminAnalytics`**
+- [x] **Step 3: Implement `deriveAdminAnalytics`**
 
 In `src/lib/adminAnalytics.ts`, implement the exported types and function. Rules: status/game/activity counts include only items present; order status and game counts by descending value then key; order the priority queue by dispute items before result items and then by `at` descending; use `metrics` values when supplied, otherwise derive counts from arrays; never mutate inputs; use `Intl.NumberFormat('en-US')` for KPI values.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run `npm test -- src/test/adminAnalytics.test.ts`
 Expected: 6 passed.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/lib/adminAnalytics.ts src/test/adminAnalytics.test.ts
@@ -186,7 +186,7 @@ git commit -m "feat: derive admin analytics from existing data"
   - DOM hooks for tests: `[data-admin-rail]`, `[data-admin-panel="pulse"]`, `[data-admin-panel="status-mix"]`, `[data-admin-panel="game-mix"]`, `[data-admin-panel="funnel"]`, `[data-admin-panel="review-load"]`, `[data-admin-panel="priority-queue"]`, `[data-admin-panel="activity-stream"]`, `[data-admin-kpi]`, `[data-admin-refreshed-at]`.
   - Chart wrappers carry `role="img"` and `aria-label` beginning `Chart:`.
 
-- [ ] **Step 1: Write the failing component test**
+- [x] **Step 1: Write the failing component test**
 
 Create `src/test/adminCommandCenter.test.tsx` with `ResizeObserver` and `matchMedia` stubs (copy the pattern from `src/test/admin-routing.test.tsx`), render `AdminPage` inside `QueryClientProvider` + `MemoryRouter` at `/admin/overview`, and assert:
 
@@ -253,21 +253,21 @@ test.describe('Crystal Ops command center', () => {
 })
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/adminCommandCenter.test.tsx` and `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts -g "Crystal Ops"`
 Expected: FAIL because the shell and panels do not exist.
 
-- [ ] **Step 3: Implement the shell and Overview**
+- [x] **Step 3: Implement the shell and Overview**
 
 In `AdminPrimitives.tsx`, export `AdminPanel`, `DemoNote`, `ActionMessage`, and `MetricText` (a `span` with `tabular-nums`). In `AdminRail.tsx`, build the rail from the existing `adminTabs` array moved out of `AdminPage` (same labels, icons, and absolute hrefs) and add `data-admin-rail`. In `AnalyticsPanels.tsx`, export `KpiStrip`, `PulseChart`, `StatusMix`, `GameMix`, `FunnelPanel`, `ReviewLoadPanel`, `PriorityQueue`, and `ActivityStream`. Use Recharts `AreaChart`/`Line`/`PieChart`/`BarChart` only, custom tooltip chrome using `var(--deep)` and champagne hairline, `isAnimationActive={!prefersReducedMotion()}`, and transform/opacity-only reveals. In `OverviewScreen.tsx`, query the five existing admin query keys, call `deriveAdminAnalytics`, and render all panels with explicit loading skeletons and empty states. In `AdminPage.tsx`, retain the existing route table and `PageTransition`, replace the inline header/tabs with `AdminRail` plus a command bar, and render `<OverviewScreen />` for the overview route.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run `npm test -- src/test/adminCommandCenter.test.tsx`, `npm test -- src/test/admin-routing.test.tsx`, then `VITE_DATA_SOURCE=mock npx playwright test e2e/design.spec.ts -g "Crystal Ops"`, `npm run typecheck`, `npm run build`.
 Expected: all green; no design-spec assertions from earlier tasks lost.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/components/admin/AdminPrimitives.tsx src/components/admin/AdminRail.tsx src/components/admin/AnalyticsPanels.tsx src/pages/admin/OverviewScreen.tsx src/pages/admin/AdminPage.tsx src/test/adminCommandCenter.test.tsx e2e/design.spec.ts
@@ -286,7 +286,7 @@ git commit -m "feat: build Crystal Ops command center"
 - Consumes: `AdminPanel`, `DemoNote`, `ActionMessage`, `MetricText` from Task 2; `repository`, `queryKeys`, `gameById`, `formatDateTime`, `formatNumber`.
 - Produces: named exports `TournamentsScreen()` and `RegistrationsScreen()`; DOM hooks `[data-admin-screen="tournaments"]`, `[data-admin-screen="registrations"]`, `[data-admin-stat]`, `[data-admin-table]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `src/test/adminOperationsScreens.test.tsx` with the same router/query/matchMedia setup as Task 2 and assert:
 
@@ -309,21 +309,21 @@ it('shows registration progress and named check-in controls', async () => {
 })
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/adminOperationsScreens.test.tsx`
 Expected: FAIL because the extracted screens and hooks do not exist.
 
-- [ ] **Step 3: Extract and polish both screens**
+- [x] **Step 3: Extract and polish both screens**
 
 Move the existing `TournamentsScreen` and `RegistrationsScreen` bodies verbatim first, then add: an event-health strip showing total events, live events, events at 80%+ capacity, and total registrations, all from `deriveAdminAnalytics({ tournaments })` without date-dependent logic; status and game filter selects in local state with accessible labels on the tournaments table; and a participant search field labelled “Search participants” that matches handle, player ID, or city. Keep form fields, validation, mutations, `ActionMessage`, `EmptyState`, and every existing `aria-label` unchanged. Add `data-admin-screen`, `data-admin-stat`, and `data-admin-table` hooks. Use `Badge tone` tokens instead of inline status colors and keep the capacity progress as a real percentage.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run `npm test -- src/test/adminOperationsScreens.test.tsx`, `npm test`, `npm run typecheck`, `npm run build`.
 Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/pages/admin/TournamentsScreen.tsx src/pages/admin/RegistrationsScreen.tsx src/pages/admin/AdminPage.tsx src/test/adminOperationsScreens.test.tsx
@@ -343,7 +343,7 @@ git commit -m "feat: polish tournament and registration admin screens"
 - Consumes: same primitives as Task 3; `deriveAdminAnalytics` for review/dispute/activity distributions.
 - Produces: named exports `ResultsScreen()`, `DisputesScreen()`, `AuditScreen()`; DOM hooks `[data-admin-screen="results"|"disputes"|"audit"]`, `[data-admin-filter]` with `aria-pressed`, `[data-admin-distribution]`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `src/test/adminOperationsScreens.test.tsx`:
 
@@ -373,21 +373,21 @@ it('filters the activity log by action', async () => {
 
 Use `fireEvent` from `@testing-library/react`; `@testing-library/user-event` is not a dependency.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 Run `npm test -- src/test/adminOperationsScreens.test.tsx`
 Expected: FAIL because the extracted screens and distribution hooks do not exist.
 
-- [ ] **Step 3: Extract and polish the three screens**
+- [x] **Step 3: Extract and polish the three screens**
 
 Move existing screen bodies verbatim, then add: a Results workload header (pending count, average review minutes, resolution rate) and a two-column review queue with evidence/details on the left and review note plus approve/reject on the right at desktop widths, stacking on mobile; a Disputes summary using status buckets (open → “Needs triage”, in-review → “In review”, resolved/dismissed → “Closed”) plus a distribution counting raw `reason` strings; and an Audit action-count distribution with a labelled “Filter activity by action” select. All three use `deriveAdminAnalytics`. Keep all mutation payloads, validation, empty states, and review-note requirements unchanged. Add the DOM hooks and make filter controls real buttons/selects with accessible names and `aria-pressed` where applicable.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Run `npm test -- src/test/adminOperationsScreens.test.tsx`, `npm test`, `npm run typecheck`, `npm run build`.
 Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/pages/admin/ResultsScreen.tsx src/pages/admin/DisputesScreen.tsx src/pages/admin/AuditScreen.tsx src/pages/admin/AdminPage.tsx src/test/adminOperationsScreens.test.tsx
@@ -406,21 +406,21 @@ git commit -m "feat: polish review dispute and activity screens"
 - Consumes: the complete implementation from Tasks 1–4.
 - Produces: updated visual baselines and a verification report.
 
-- [ ] **Step 1: Add admin routes to visual coverage**
+- [x] **Step 1: Add admin routes to visual coverage**
 
 Append `{ path: '/admin/overview', name: 'admin-overview' }` to the `routes` array in `e2e/visual.spec.ts`. Add an optional `auth?: 'demo-admin'` field to the route objects and, in the shared test body, call `page.addInitScript` with the Task 2 demo-admin localStorage payload only when `route.auth === 'demo-admin'`, before `page.goto`. Do not alter the existing five routes' assertions.
 
-- [ ] **Step 2: Regenerate baselines**
+- [x] **Step 2: Regenerate baselines**
 
 Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts --update-snapshots`
 Expected: new `admin-overview-*.png` baselines plus any intentional changed public baselines; no failures.
 
-- [ ] **Step 3: Verify baselines with no update flag**
+- [x] **Step 3: Verify baselines with no update flag**
 
 Run `VITE_DATA_SOURCE=mock npx playwright test e2e/visual.spec.ts`
 Expected: zero pixel diffs.
 
-- [ ] **Step 4: Run full verification in order**
+- [x] **Step 4: Run full verification in order**
 
 Run:
 ```bash
@@ -432,7 +432,7 @@ npm audit --omit=dev
 ```
 Expected: all green; report exact output summaries including any pre-existing advisories or chunk-size warnings.
 
-- [ ] **Step 5: Commit and report**
+- [x] **Step 5: Commit and report**
 
 ```bash
 git add e2e/visual.spec.ts e2e/visual.spec.ts-snapshots docs/superpowers/plans/2026-11-22-admin-command-center.md .superpowers/sdd/2026-11-22-admin-command-center/task-5-report.md

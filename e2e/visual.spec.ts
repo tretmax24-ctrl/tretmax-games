@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test'
 
-const routes = [
+type VisualRoute = { path: string; name: string; auth?: 'demo-admin' }
+
+const routes: VisualRoute[] = [
   { path: '/', name: 'home' },
   { path: '/games', name: 'games' },
   { path: '/tournaments', name: 'tournaments' },
   { path: '/leaderboards', name: 'leaderboards' },
   { path: '/auth', name: 'auth' },
+  { path: '/admin/overview', name: 'admin-overview', auth: 'demo-admin' },
 ]
 
 /**
@@ -18,6 +21,13 @@ for (const route of routes) {
   test(`${route.name} matches its visual baseline`, async ({ page }) => {
     test.setTimeout(90_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (route.auth === 'demo-admin') {
+      await page.addInitScript(() => {
+        localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+          playerId: 'p_demo', email: 'admin@tretmax.local', role: 'admin', handle: 'DemoAdmin',
+        }))
+      })
+    }
     await page.goto(route.path)
     await expect(page.locator('h1:visible')).toHaveCount(1)
     await page.evaluate(() => document.fonts.ready)
