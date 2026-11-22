@@ -135,7 +135,7 @@ git commit -m "feat: bundle official game artwork"
 - Consumes: `gameArt`, `getGameArt` from Task 2; `Game`, `Tournament`, `GameId` from `@/types`.
 - Produces: `GameArtBackdrop({ gameId, className?, eager? })` and `GameArtStrip({ className? })`; both render decorative images with `alt=""` and `aria-hidden="true"`.
 
-- [ ] **Step 1: Write the failing render tests**
+- [x] **Step 1: Write the failing render tests**
 
 Create `src/test/gameArtRender.test.tsx` and assert:
   - `GameArtBackdrop` with `gameId="codm"` renders `img[src="/games/codm.jpg"][alt=""]` with `aria-hidden="true"` and keeps a gradient fallback element with an inline `background` style.
@@ -144,21 +144,21 @@ Create `src/test/gameArtRender.test.tsx` and assert:
   - `TournamentCard` for a fixture renders the art image for `tournament.gameId`, and its title/description elements have `line-clamp-2`; metadata wrapper has `min-w-0`.
   - `GameDetailPage` and `TournamentDetailPage` heroes render the correct art image for their game IDs. Wrap navigational components in `MemoryRouter`; wrap query-driven pages in `QueryClientProvider` with a fresh `QueryClient` and `retry: false`.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run `npm test -- src/test/gameArtRender.test.tsx`. Expected: FAIL because `GameArt` module does not exist and cards still show icons/gradients.
 
-- [ ] **Step 3: Implement art components and integrate**
+- [x] **Step 3: Implement art components and integrate**
 
 Create `GameArt.tsx`: `GameArtBackdrop` layers a gradient fallback, the decorative `<img>` (`object-cover`, `loading={eager ? 'eager' : 'lazy'}`), and a dark glass scrim; `getGameArt` drives src and a sensible gradient fallback for unknown IDs. `GameArtStrip` maps the seven fixture games into small art tiles with labels.
 
 Update `GameCard` and `TournamentCard` to use `GameArtBackdrop` in their visual headers, keeping all existing text and links. Add `min-w-0`, `line-clamp-2`, and `tabular-nums`/`numeric` where values are shown. Update `GamesPage` list hero to include `GameArtStrip`; `GameDetailPage` hero to use `GameArtBackdrop` with `eager`. Update `TournamentsPage` list hero to include `GameArtStrip`; detail hero to use `GameArtBackdrop` with `eager`. Keep official art behind readable scrims.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run `npm test -- src/test/gameArtRender.test.tsx`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/components/art src/test/gameArtRender.test.tsx src/components/cards src/pages/GamesPage.tsx src/pages/TournamentsPage.tsx
