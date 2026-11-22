@@ -99,7 +99,7 @@ describe('deriveAdminAnalytics', () => {
     expect(result.kpis.map((kpi) => kpi.value)).toEqual(['0', '0', '0', '0'])
     expect(result.trendSummary).toEqual({
       totalRegistrations: 0, totalSubmissions: 0, totalDisputes: 0,
-      peakDay: 'â€”', peakRegistrations: 0, averageRegistrations: 0,
+      peakDay: '—', peakRegistrations: 0, averageRegistrations: 0,
     })
     expect(result.statusMix).toEqual([])
     expect(result.gameMix).toEqual([])
@@ -146,6 +146,18 @@ describe('deriveAdminAnalytics', () => {
       { label: 'Checked in', value: 2 },
       { label: 'Results submitted', value: 2 },
       { label: 'Approved', value: 1 },
+    ])
+  })
+
+  it('counts unique registered and checked-in players across tournaments in the funnel', () => {
+    const tournaments = [
+      tournament('a', 'codm', 'live', { registered: ['p1', 'p2'], checkedIn: ['p1'] }),
+      tournament('b', 'codm', 'registering', { registered: ['p2', 'p3'], checkedIn: ['p1', 'p2'] }),
+    ]
+    const result = deriveAdminAnalytics({ tournaments })
+    expect(result.funnel).toEqual([
+      { label: 'Registered', value: 3 },
+      { label: 'Checked in', value: 2 },
     ])
   })
 

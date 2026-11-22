@@ -76,7 +76,7 @@ const STATUS_LABELS: Record<TournamentStatus, string> = {
   completed: 'Completed',
 }
 
-const EMPTY_PEAK_DAY = 'â€”'
+const EMPTY_PEAK_DAY = '—'
 
 function toCounts<T extends string>(counts: Map<string, number>, labelOf: (key: T) => string): CountDatum<T>[] {
   return [...counts.entries()]
@@ -146,11 +146,11 @@ function trendSummary(trend: AdminTrendPoint[]): TrendSummary {
 }
 
 function funnel(tournaments: Tournament[], submissions: ResultSubmission[]): FunnelStage[] {
-  const registered = tournaments.reduce((sum, tournament) => sum + tournament.registeredPlayerIds.length, 0)
-  const checkedIn = tournaments.reduce((sum, tournament) => sum + tournament.checkedInPlayerIds.length, 0)
+  const registered = new Set(tournaments.flatMap((tournament) => tournament.registeredPlayerIds))
+  const checkedIn = new Set(tournaments.flatMap((tournament) => tournament.checkedInPlayerIds))
   return [
-    { label: 'Registered', value: registered },
-    { label: 'Checked in', value: checkedIn },
+    { label: 'Registered', value: registered.size },
+    { label: 'Checked in', value: checkedIn.size },
     { label: 'Results submitted', value: submissions.length },
     { label: 'Approved', value: submissions.filter((submission) => submission.status === 'approved').length },
   ].filter((stage) => stage.value > 0)
