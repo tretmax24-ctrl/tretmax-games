@@ -6,29 +6,7 @@ import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge, Button, CardSkeleton, EmptyState } from '@/components/ui/primitives'
 import { PageTransition, Reveal } from '@/components/motion/Motion'
-import type { AppNotification } from '@/types'
-
-const icons: Record<AppNotification['type'], string> = {
-  tournament: '🏆',
-  registration: '✅',
-  match: '🎯',
-  checkin: '⏰',
-  bracket: '🌳',
-  result: '📊',
-  team: '👥',
-  announcement: '📣',
-}
-
-const tones: Record<AppNotification['type'], 'volt' | 'aqua' | 'violet' | 'ember' | 'magenta' | 'neutral'> = {
-  tournament: 'violet',
-  registration: 'volt',
-  match: 'ember',
-  checkin: 'aqua',
-  bracket: 'violet',
-  result: 'volt',
-  team: 'aqua',
-  announcement: 'magenta',
-}
+import { notificationIcons, notificationTones } from '@/components/ui/notificationIcons'
 
 export function NotificationsPage() {
   const queryClient = useQueryClient()
@@ -49,13 +27,12 @@ export function NotificationsPage() {
 
   return (
     <PageTransition>
-      <section className="relative border-b border-white/[0.08] py-14">
-        <div className="pointer-events-none absolute right-1/3 top-0 h-72 w-72 rounded-full bg-magenta/15 blur-[120px]" />
+      <section className="border-b border-line py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <Reveal>
-            <Badge tone="magenta" className="mb-4"><Bell className="h-3 w-3" /> Communication hub</Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">Notifications</h1>
-            <p className="mt-3 text-sm text-white/50">Match alerts, bracket updates and platform announcements — all in one place.</p>
+            <Badge tone="accent" className="mb-4"><Bell className="h-3 w-3" strokeWidth={1.75} /> Communication hub</Badge>
+            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-text sm:text-4xl">Notifications</h1>
+            <p className="mt-3 text-sm text-muted">Match alerts, bracket updates and platform announcements — all in one place.</p>
           </Reveal>
         </div>
       </section>
@@ -68,8 +45,8 @@ export function NotificationsPage() {
                 key={option}
                 onClick={() => setFilter(option)}
                 className={cn(
-                  'rounded-full border px-4 py-2 text-xs font-semibold capitalize transition',
-                  filter === option ? 'border-volt/50 bg-volt/10 text-volt' : 'border-white/10 text-white/50 hover:text-white',
+                  'rounded-md border px-3 py-2 text-xs font-medium capitalize transition-opacity',
+                  filter === option ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-text',
                 )}
               >
                 {option} {option === 'unread' && unread > 0 && `(${unread})`}
@@ -90,21 +67,28 @@ export function NotificationsPage() {
                 key={item.id}
                 onClick={() => !item.read && markOne.mutate(item.id)}
                 className={cn(
-                  'menu-panel flex w-full items-start gap-4 p-5 text-left transition hover:border-volt/25',
-                  !item.read && 'ring-1 ring-volt/20',
+                  'surface flex w-full items-start gap-4 p-4 text-left transition-opacity hover:opacity-80',
+                  !item.read && 'border-accent/40',
                 )}
               >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/5 text-xl">{icons[item.type]}</span>
+                {(() => {
+                  const Icon = notificationIcons[item.type]
+                  return (
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded border border-line bg-surface-raised text-muted">
+                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  )
+                })()}
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-sm font-bold text-white">{item.title}</p>
-                    <Badge tone={tones[item.type]}>{item.type}</Badge>
-                    {!item.read && <span className="h-1.5 w-1.5 rounded-full bg-volt" />}
+                    <p className="font-display text-sm font-semibold text-text">{item.title}</p>
+                    <Badge tone={notificationTones[item.type]}>{item.type}</Badge>
+                    {!item.read && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-white/50">{item.body}</p>
-                  <p className="mt-2 text-[10px] text-white/30">{formatDateTime(item.createdAt)}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-muted">{item.body}</p>
+                  <p className="mt-2 text-[10px] text-muted">{formatDateTime(item.createdAt)}</p>
                 </div>
-                {!item.read && <span className="mt-1 text-[10px] font-semibold text-volt">Mark read</span>}
+                {!item.read && <span className="mt-1 text-[10px] font-semibold text-accent">Mark read</span>}
               </button>
             ))}
           </div>

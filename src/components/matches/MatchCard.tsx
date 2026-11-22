@@ -3,19 +3,19 @@ import type { BracketMatch, Match, MatchStatus } from '@/types'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/primitives'
 
-type Tone = 'volt' | 'aqua' | 'violet' | 'ember' | 'neutral'
+type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 
 const statusTone: Record<MatchStatus | BracketMatch['status'], Tone> = {
   scheduled: 'neutral',
-  'check-in': 'aqua',
-  'in-progress': 'volt',
-  live: 'volt',
-  'result-submitted': 'violet',
-  'under-review': 'violet',
-  completed: 'volt',
+  'check-in': 'warning',
+  'in-progress': 'success',
+  live: 'danger',
+  'result-submitted': 'info',
+  'under-review': 'warning',
+  completed: 'success',
   cancelled: 'neutral',
-  disputed: 'ember',
-  forfeited: 'ember',
+  disputed: 'danger',
+  forfeited: 'danger',
 }
 
 const statusLabel = (status: MatchStatus | BracketMatch['status']) =>
@@ -48,22 +48,24 @@ export function MatchCard({
   return (
     <article
       data-match-id={match.id}
-      className={cn(compact ? 'rounded-xl border border-white/[0.08] bg-white/[0.03] p-3' : 'glass p-5')}
+      className={cn(compact ? 'rounded-md border border-line bg-surface p-3' : 'surface p-5')}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-white/35">
+            <span className="text-xs text-muted">
               Round {match.round} · Match {match.position + 1}
             </span>
-            <Badge tone={statusTone[match.status]} dot>{statusLabel(match.status)}</Badge>
-            {full && match.matchType === 'team' && <Badge tone="violet">Team</Badge>}
+            <Badge tone={statusTone[match.status]} dot={match.status === 'live' || match.status === 'in-progress'}>
+              {statusLabel(match.status)}
+            </Badge>
+            {full && match.matchType === 'team' && <Badge tone="neutral">Team</Badge>}
           </div>
-          <h3 className={cn('font-display font-semibold text-white', compact ? 'mt-1.5 text-sm' : 'mt-2 text-base')}>
-            {aLabel} <span className="text-white/30">vs</span> {bLabel}
+          <h3 className={cn('font-display font-semibold text-text', compact ? 'mt-1.5 text-sm' : 'mt-2 text-lg')}>
+            {aLabel} <span className="text-muted">vs</span> {bLabel}
           </h3>
           {!compact && scheduledAt && (
-            <p className="mt-1 text-[10px] text-white/35">
+            <p className="mt-1 text-xs text-muted">
               {formatDateTime(scheduledAt)}
               {refereeId ? ` · Referee ${refereeId}` : ' · No referee assigned'}
             </p>
@@ -71,7 +73,7 @@ export function MatchCard({
         </div>
         {(scoreA !== undefined || scoreB !== undefined) && (
           <p className={cn(
-            'numeric rounded-lg border border-white/10 font-semibold text-white',
+            'numeric rounded-md border border-line font-semibold text-text',
             compact ? 'px-2 py-1 text-xs' : 'px-3 py-1.5 text-sm',
           )}
           >
@@ -81,14 +83,14 @@ export function MatchCard({
       </div>
 
       {!compact && winnerId && (
-        <p className="mt-3 text-xs text-volt">
+        <p className="mt-3 text-xs text-success">
           Winner: {[match.a, match.b].find((side) => side?.id === winnerId)?.label ?? winnerId}
         </p>
       )}
-      {evidence && <p className={cn('text-white/45', compact ? 'mt-1 text-[10px]' : 'mt-2 text-[11px]')}>Evidence: {evidence}</p>}
-      {note && <p className="mt-1 text-[11px] text-white/45">Review note: {note}</p>}
+      {evidence && <p className={cn('text-muted', compact ? 'mt-1 text-xs' : 'mt-2 text-xs')}>Evidence: {evidence}</p>}
+      {note && <p className="mt-1 text-xs text-muted">Review note: {note}</p>}
       {compact && statusLabel(match.status) === 'in progress' && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-ember">Live match</p>
+        <p className="mt-1.5 text-xs font-semibold text-danger">Live match</p>
       )}
 
       {children && <div className={cn(compact ? 'mt-3' : 'mt-4')}>{children}</div>}
