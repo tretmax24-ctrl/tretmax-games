@@ -274,6 +274,7 @@ body {
   }
   .btn-aurora {
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     color: #0a1018;
     background: linear-gradient(120deg, var(--champagne), var(--ice) 55%, #8b5cf6);
@@ -286,10 +287,11 @@ body {
     bottom: -25%;
     left: -50%;
     width: 100%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7) 50%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3) 50%, transparent);
     transform: translateX(-100%) skewX(-12deg);
     animation: crystal-sheen 2.8s ease-in-out infinite;
     pointer-events: none;
+    z-index: -1;
   }
   .btn-aurora:hover {
     transform: translateY(-2px);
@@ -369,6 +371,7 @@ body {
   /* ---- Crystal scan sweep ---- */
   .crystal-scan {
     position: relative;
+    overflow: hidden;
   }
   .crystal-scan::after {
     content: '';
@@ -379,6 +382,7 @@ body {
     height: 200%;
     background: linear-gradient(180deg, transparent, rgba(126, 231, 255, 0.16) 50%, transparent);
     animation: scan-sweep 3.2s ease-in-out infinite;
+    pointer-events: none;
   }
 
   /* ---- Angular clip ---- */

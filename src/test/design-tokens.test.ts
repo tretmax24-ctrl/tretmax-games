@@ -44,4 +44,12 @@ describe('Crystal Broadcast design token contract', () => {
   it('sets the crystal obsidian theme color', () => {
     expect(html).toContain('content="#05080d"')
   })
+
+  it('contains the crystal scan overlay within its host and keeps the aurora sheen behind the label', () => {
+    expect(css).toMatch(/\.crystal-scan\s*\{[^}]*overflow:\s*hidden/)
+    expect(css).toMatch(/\.crystal-scan::after\s*\{[^}]*pointer-events:\s*none/)
+    expect(css).toMatch(/\.btn-aurora\s*\{[^}]*isolation:\s*isolate/)
+    expect(css).toMatch(/\.btn-aurora::after\s*\{[^}]*z-index:\s*-1/)
+    expect(css).toContain('rgba(255, 255, 255, 0.3)')
+  })
 })
