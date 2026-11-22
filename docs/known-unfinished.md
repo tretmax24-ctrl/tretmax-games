@@ -47,7 +47,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 
 - Route-level code splitting, bundle analysis, unit/component tests (Vitest + Testing Library), automated axe-core accessibility checks and Playwright E2E tests at real mobile/tablet/desktop viewport sizes are in place. See `docs/deployment.md` for bundle figures.
 - The E2E suite caught and now prevents real defects: horizontal overflow from the decorative aurora mesh, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked demo banner, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (the ticker and chart animations never stopped, which also made screenshots unstable).
-- Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop and mobile, with animations captured at a deterministic reduced-motion frame.
+- Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop, tablet and mobile, with animations captured at a deterministic reduced-motion frame.
 - Automated snapshots cannot replace a full manual WCAG audit, and platform-specific baselines need deliberate regeneration after browser/OS upgrades.
 - Still missing: a full manual WCAG audit.
 

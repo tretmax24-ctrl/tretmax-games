@@ -6,7 +6,7 @@ This repository contains the local-demo vertical slice. It runs entirely in the 
 
 ## What works today
 
-- Responsive landing/discovery experience with animated "Chromatic Arena" design system
+- Responsive landing/discovery experience with a restrained esports design system
 - Demo authentication with protected player areas
 - Player dashboard, profile editing, achievements and tournament history
 - Seven supported games with dedicated game pages, rules, formats and per-game leaderboards
@@ -26,6 +26,10 @@ This repository contains the local-demo vertical slice. It runs entirely in the 
 
 React 18 · TypeScript · Vite · Tailwind CSS · Framer Motion · TanStack Query · Zustand · Recharts · React Router · Lottie · Supabase (optional)
 
+## Visual system
+
+The interface uses a restrained esports system: neutral dark surfaces (`#070A0F` canvas, `#0D131C` surface), one champagne accent, semantic success/warning/danger/info colors, Inter for UI and Space Grotesk for display and numeric text, 4/6/8/12 px radii, hairline borders, and 120–180 ms opacity/transform transitions. Decorative emoji, gradient washes, glass panels, blur orbs, conic rings, scan sweeps, cursor holo effects, fake live indicators and invented platform statistics have been removed from product chrome. Lucide SVG icons carry navigation and status semantics, and reduced-motion preferences are honored.
+
 ## Quick start
 
 ```bash
@@ -43,7 +47,7 @@ npm run e2e        # Playwright responsive + axe a11y + visual snapshots at 3 vi
 npm run analyze    # build with an interactive bundle report in dist/stats.html
 ```
 
-Screens are route-level code-split; the Lottie player uses the light SVG build and is loaded on demand. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled (the jsdom suite cannot evaluate contrast), and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `npx playwright test e2e/visual.spec.ts --update-snapshots` — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs in mock mode.
+Screens are route-level code-split; the Lottie player uses the light SVG build and is loaded on demand. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled (the jsdom suite cannot evaluate contrast), and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `cmd /c "set VITE_DATA_SOURCE=mock && npx playwright test e2e/visual.spec.ts --update-snapshots"` on Windows — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs in mock mode.
 
 ## Supabase mode
 
