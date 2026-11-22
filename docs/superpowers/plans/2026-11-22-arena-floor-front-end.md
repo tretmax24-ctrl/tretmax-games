@@ -91,7 +91,7 @@ git commit -m "feat: build Crystal Broadcast token layer"
 - Consumes: `GameId` from `@/types`.
 - Produces: `gameArt: Record<GameId, { src: string; sourceUrl: string; sourceName: string; packageName: string }>` and `getGameArt(id: string | undefined): GameArt | undefined`.
 
-- [ ] **Step 1: Write the failing manifest test**
+- [x] **Step 1: Write the failing manifest test**
 
 Create `src/test/gameArt.test.ts`. Use `node:fs` and `node:path`. For each of the seven `GameId` values, assert:
   - `gameArt[id].src` equals the exact `/games/<id>.jpg` path (`fc-mobile.jpg`, `8ball.jpg` included).
@@ -100,19 +100,19 @@ Create `src/test/gameArt.test.ts`. Use `node:fs` and `node:path`. For each of th
   - `sourceName` is a non-empty publisher/game label.
   - `CREDITS.md` includes all seven source URLs.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run `npm test -- src/test/gameArt.test.ts`. Expected: FAIL on missing module.
 
-- [ ] **Step 3: Implement manifest and credits**
+- [x] **Step 3: Implement manifest and credits**
 
 Create `src/data/gameArt.ts` with exact object keys and values. Use package IDs: `com.activision.callofduty.shooter`, `com.tencent.ig`, `com.dts.freefireth`, `com.ea.gp.fifamobile`, `jp.konami.pesam`, `com.miniclip.eightballpool`, `com.chess`. Create `public/games/CREDITS.md` listing each file, official Google Play listing URL, direct `play-lh.googleusercontent.com` source URL, and a note that artwork remains the property of its respective publisher and is used here as official identification/editorial reference.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run `npm test -- src/test/gameArt.test.ts`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add public/games src/data/gameArt.ts src/test/gameArt.test.ts
