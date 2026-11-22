@@ -14,7 +14,7 @@ class ResizeObserverStub {
 Object.defineProperty(globalThis, 'ResizeObserver', { value: ResizeObserverStub, writable: true })
 
 function renderAdmin(initialPath: string) {
-  useAuth.setState({ playerId: 'p_you', role: 'admin', demoRole: 'owner' })
+  useAuth.setState({ playerId: 'p_you', role: 'admin' })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>

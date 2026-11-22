@@ -16,30 +16,26 @@ function wrap(children: React.ReactNode) {
 
 beforeEach(() => {
   localStorage.clear()
-  useAuth.setState({ playerId: 'p_you', email: 'you@tretmax.local', role: 'admin', handle: 'you', demoRole: 'owner' })
+  useAuth.setState({ playerId: 'p_you', email: 'you@tretmax.local', role: 'admin', handle: 'you' })
 })
 
 describe('role visibility', () => {
-  it('shows the role category and an owner-only role preview in the account menu', async () => {
+  it('shows the account role without a role-preview or bypass control', () => {
     render(wrap(<AppShell><div /></AppShell>))
 
     fireEvent.click(screen.getByRole('button', { name: 'Open account menu' }))
-    expect(within(screen.getByRole('menu')).getByText('Owner / Super Admin', { selector: '[data-role-label] *' })).toBeInTheDocument()
-
-    const preview = within(screen.getByRole('menu')).getByLabelText('Preview role')
-    expect(preview).toHaveValue('owner')
-    fireEvent.change(preview, { target: { value: 'match_referee' } })
-
-    await waitFor(() => expect(within(screen.getByRole('menu')).getByText('Match Referee', { selector: '[data-role-label] *' })).toBeInTheDocument())
-    expect(within(screen.getByRole('menu')).getByLabelText('Preview role')).toHaveValue('match_referee')
+    const menu = within(screen.getByRole('menu'))
+    expect(menu.getByText('Owner / Super Admin', { selector: '[data-role-label] *' })).toBeInTheDocument()
+    expect(menu.queryByLabelText('Preview role')).toBeNull()
+    expect(menu.getByRole('menuitem', { name: 'Operations console' })).toHaveAttribute('href', '/admin/overview')
   })
 
-  it('shows role, access level and permissions on the profile', async () => {
-    useAuth.setState({ playerId: 'p_you', role: 'player', demoRole: 'team_captain' })
+  it('shows role, access level and permissions derived from repository memberships', async () => {
+    useAuth.setState({ playerId: 'p_you', role: 'player' })
     render(wrap(<ProfilePage />))
 
     await waitFor(() => expect(screen.getByText('Access & permissions')).toBeInTheDocument())
-    expect(screen.getByText('Team Captain')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Team Captain')).toBeInTheDocument())
     expect(screen.getByText('Access level')).toBeInTheDocument()
     expect(screen.getByText('Team')).toBeInTheDocument()
     expect(screen.getByText(/team\.manage/)).toBeInTheDocument()

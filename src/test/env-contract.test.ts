@@ -7,8 +7,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const exampleEnv = readFileSync(path.join(repoRoot, '.env.example'), 'utf8')
 
 describe('environment contract', () => {
-  it('documents the mock-default data-source flag and Supabase publishable key', () => {
-    expect(exampleEnv).toContain('VITE_DATA_SOURCE=mock')
+  it('documents the local-default data-source flag and Supabase publishable key', () => {
+    expect(exampleEnv).toContain('VITE_DATA_SOURCE=local')
     expect(exampleEnv).toContain('VITE_SUPABASE_URL=')
     expect(exampleEnv).toContain('VITE_SUPABASE_PUBLISHABLE_KEY=')
   })

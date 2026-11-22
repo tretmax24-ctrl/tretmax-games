@@ -9,18 +9,18 @@ src/features         (reserved for larger feature modules as they grow)
 src/data             repository contract + mock and Supabase implementations + fixtures
 src/lib              formatting, validation helpers, ranking math, query client,
                      Supabase client, auth adapter, data-source-aware copy
-src/store            Zustand client state (demo session or hydrated Supabase profile)
+src/store            Zustand client state (local workspace session or hydrated Supabase profile)
 supabase/            migrations (schema, RLS, triggers, seed, auth signup)
 ```
 
 Screens call `Repository` methods through TanStack Query and never call a concrete implementation. `src/data/index.ts` selects the implementation at module load:
 
-- `mockRepository` — default, browser-only, no network.
-- `supabaseRepository` — selected when `VITE_DATA_SOURCE=supabase` and both Supabase env values are present. Falls back to mock with a warning if configuration is incomplete.
+- `mockRepository` — the local workspace implementation: default, browser-only, no network.
+- `supabaseRepository` — selected when `VITE_DATA_SOURCE=supabase` and both Supabase env values are present. Incomplete configuration exposes `configurationError` and renders a setup screen; no local fallback is used.
 
 ## Data flow
 
-**Mock mode**
+**Local workspace**
 
 1. Component calls `useQuery({ queryKey, queryFn: repository.getX })`.
 2. The repository clones fixtures, overlays `localStorage` mutations, simulates latency, returns typed data.
@@ -48,8 +48,8 @@ Screens call `Repository` methods through TanStack Query and never call a concre
 - Route: `/admin/*` (guarded by `RequireAdmin`).
 - Screens: `src/pages/admin/AdminPage.tsx` — overview, tournaments, registrations, result review, disputes, activity log.
 - Admin reads/writes use the same `Repository` methods in both modes.
-- **Mock mode:** the role flag is cosmetic, stored in `localStorage`, and grants no real permission. The "Explore demo command center" button is a local preview.
-- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. The demo bypass is hidden. Non-admin users see "Admin access required" with no way to escalate. `user_roles` has no client INSERT/UPDATE/DELETE grant, and `audit_entries` is append-only via triggers.
+- **Local workspace:** the account role and repository staff/team assignments drive permissions. There is no role preview or one-click escalation.
+- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. Non-admin users see "Operations access required" with no way to escalate. `user_roles` has no client INSERT/UPDATE/DELETE grant, and `audit_entries` is append-only via triggers.
 
 ## Ranking methodology
 
@@ -71,4 +71,4 @@ Tiers: Rising → Gold → Diamond → Master → Grandmaster → Legend. This i
 - Roles live in `user_roles`; ownership lives in `profiles`. `auth.jwt()`/`user_metadata` are never used for authorization.
 - Owner role is assignable only through a protected server-side path, never through client state.
 - Service-role keys and payment secrets must never appear in client code or `VITE_` variables.
-- Mapping tests (`src/test/supabase-repository.test.ts`) and static seam tests (`src/test/data-seam.test.ts`) guard the repository boundary and the demo-bypass gating.
+- Mapping tests (`src/test/supabase-repository.test.ts`) and static seam tests (`src/test/data-seam.test.ts`, `src/test/demoSurfaceRemoval.test.ts`) guard the repository boundary and absence of client bypasses.

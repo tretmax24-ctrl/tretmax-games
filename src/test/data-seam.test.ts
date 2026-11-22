@@ -24,17 +24,19 @@ describe('repository seam', () => {
     expect(offenders).toEqual([])
   })
 
-  it('guards every demo role-bypass control behind mock mode', () => {
+  it('removes role-bypass controls from product UI', () => {
     const files = [
       'src/app/RequireAdmin.tsx',
       'src/pages/AuthPage.tsx',
       'src/components/layout/AppShell.tsx',
+      'src/pages/admin/StaffScreen.tsx',
     ]
 
     for (const relativePath of files) {
       const source = readFileSync(path.resolve(srcRoot, '..', relativePath), 'utf8')
-      if (!source.includes('signInAsDemoAdmin') && !source.includes('switchRole')) continue
-      expect(source, `${relativePath} must gate demo bypasses on mock mode`).toContain('isSupabaseMode')
+      for (const forbidden of ['signInAsDemoAdmin', 'switchRole', 'setDemoRole', 'Enable demo admin role', 'Preview role']) {
+        expect(source, `${relativePath} must not contain ${forbidden}`).not.toContain(forbidden)
+      }
     }
   })
 })

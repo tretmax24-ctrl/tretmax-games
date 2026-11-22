@@ -3,16 +3,18 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-export const isSupabaseConfigured = Boolean(url && publishableKey)
+const missing: string[] = []
+if (!url) missing.push('VITE_SUPABASE_URL')
+if (!publishableKey) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY')
 
-if (import.meta.env.VITE_DATA_SOURCE === 'supabase' && !isSupabaseConfigured) {
-  console.warn(
-    '[tretmax] VITE_DATA_SOURCE=supabase is missing VITE_SUPABASE_URL or ' +
-      'VITE_SUPABASE_PUBLISHABLE_KEY; falling back to mock repository.',
-  )
-}
+export const supabaseConfig = {
+  complete: missing.length === 0,
+  missing,
+} as const
 
-export const supabase: SupabaseClient | null = isSupabaseConfigured
+export const isSupabaseConfigured = supabaseConfig.complete
+
+export const supabase: SupabaseClient | null = supabaseConfig.complete
   ? createClient(url!, publishableKey!, {
       auth: {
         persistSession: true,

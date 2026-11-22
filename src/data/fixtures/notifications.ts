@@ -36,8 +36,8 @@ export const notifications: AppNotification[] = [
   {
     id: 'n_5',
     type: 'announcement',
-    title: 'Season 3 is live',
-    body: 'New ranked formats, fresh rewards and an expanded leaderboard.',
+    title: 'Ranked season is live',
+    body: 'New formats, fresh milestones and an expanded leaderboard.',
     createdAt: '2026-11-18T08:00:00Z',
     read: true,
   },

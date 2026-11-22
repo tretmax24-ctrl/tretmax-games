@@ -1,20 +1,20 @@
 # Known unfinished work
 
-Things explicitly **not implemented** in this slice. Nothing here is faked with dead buttons or fabricated "real" data. Mock mode remains the default; the notes below distinguish it from the opt-in Supabase mode.
+Things explicitly **not implemented** in this slice. Nothing here is faked with dead buttons or fabricated "real" data. The local workspace is the default; the notes below distinguish it from the opt-in Supabase mode.
 
 ## Backend & identity
 
-- Supabase mode is connected to the seeded `Tretmax Dev` project (schema, RLS, Auth, triggers, sample rows). It is **opt-in**; mock mode is still the default and needs no network.
+- Supabase mode uses a configured project's schema, RLS, Auth, triggers and rows. It is **opt-in**; the local workspace is still the default and needs no network.
 - Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel.
 - No Edge Functions in v1. Owner assignment is a protected server-side SQL operation (or a future Edge Function), not a UI action.
-- **Mock mode:** email authentication is a local demo session; no passwords are sent or stored. Permissions are simulated from the account-menu role preview; that preview has no server authority.
+- **Local workspace:** email authentication creates a local session; no passwords are sent or stored. Permissions come from the account role and repository staff/team assignments; there is no client role preview or bypass.
 - **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account privacy controls are still display-only.
-- There is no Supabase-mode E2E suite; Playwright runs against mock mode only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc. The new RLS helpers in migration `0007_rbac_matchups.sql` still need those smoke checks on a real project before production use.
+- There is no Supabase-mode E2E suite; Playwright runs against the local workspace only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc. The new RLS helpers in migration `0007_rbac_matchups.sql` still need those smoke checks on a real project before production use.
 
 ## Tournament engine
 
-- Single-elimination brackets can be generated from registrations and advance as referees approve results; the public bracket falls back to sample fixtures when no generated bracket exists. Publishing standings to external systems is not implemented.
-- Registration and check-in are enforced by database triggers in Supabase mode (status, deadline, capacity, existing registration). Mock mode simulates the same rules locally.
+- Single-elimination brackets can be generated from registrations and advance as referees approve results; the public bracket shows the configured fixture until a bracket is generated. Publishing standings to external systems is not implemented.
+- Registration and check-in are enforced by database triggers in Supabase mode (status, deadline, capacity, existing registration). The local workspace applies the same rules in repository code.
 - Tournament creation and status changes work in both modes. Editing existing tournament details, scheduling conflicts and real entry management are not implemented.
 - Match result review and dispute triage write real rows and audit entries in Supabase mode, but evidence is a text reference only: there is no file upload/storage or binding ruling system.
 
@@ -25,13 +25,13 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 ## Wallet & payments
 
 - Wallet UI, MTN Mobile Money, Airtel Money, deposits, withdrawals, payouts, refunds and the transaction ledger are **not active**. No financial operation can occur in this build, and no money tables exist.
-- Tournament entry fees and prize pools are descriptive sample configuration only; no money moves.
+- Tournament entry fees and prize pools are descriptive configuration only; no money moves.
 
 ## Administration
 
 **Crystal Ops command center is role-aware** in both modes: overview, tournaments, players, matches, finance, content, staff and settings modules, plus the legacy result/dispute/audit tools. Access is derived from seven role categories (Owner/Super Admin, tournament manager, match referee, finance officer, team captain, player and visitor) through `src/lib/rbac.ts`; in Supabase mode staff assignments are scoped by tournament and enforced by RLS.
 
-**Working in mock mode:** operational overview with derived telemetry, tournament creation and status changes, bracket generation, participant check-in, result submission and referee approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail. The account menu previews any role category; that preview is demo-only.
+**Working in the local workspace:** operational overview with derived telemetry, tournament creation and status changes, bracket generation, participant check-in, result submission and referee approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail. Access is derived from the account role and repository assignments.
 
 **Working in Supabase mode:** the same flows read and write Postgres rows (`matches`, `staff_assignments`, `team_members`). Owner assignment is a protected server-side SQL operation; `audit_entries` is append-only via triggers with no client update/delete grant. Lifecycle transitions and completed-match winners are validated by a database trigger, public reads omit unverified scores/evidence, and staff roles can be revoked from the Staff module with the removal appended to the audit log.
 
@@ -46,7 +46,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 ## Polish
 
 - Route-level code splitting, bundle analysis, unit/component tests (Vitest + Testing Library), automated axe-core accessibility checks and Playwright E2E tests at real mobile/tablet/desktop viewport sizes are in place. See `docs/deployment.md` for bundle figures.
-- The E2E suite caught and now prevents real defects: horizontal overflow from the decorative aurora mesh, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked demo banner, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (the ticker and chart animations never stopped, which also made screenshots unstable).
+- The E2E suite caught and now prevents real defects: horizontal overflow from decorative effects, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked notices, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (the ticker and chart animations never stopped, which also made screenshots unstable).
 - Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop, tablet and mobile, with animations captured at a deterministic reduced-motion frame.
 - Automated snapshots cannot replace a full manual WCAG audit, and platform-specific baselines need deliberate regeneration after browser/OS upgrades.
 - Still missing: a full manual WCAG audit.

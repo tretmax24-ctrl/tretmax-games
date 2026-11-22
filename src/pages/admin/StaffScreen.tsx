@@ -1,24 +1,21 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ShieldCheck, UserPlus } from 'lucide-react'
-import { isSupabaseMode, repository } from '@/data'
-import { hasPermission, primaryRole, roleMeta, type RoleCategory, type StaffAssignment, type StaffRole } from '@/lib/rbac'
+import { repository } from '@/data'
+import { hasPermission, primaryRole, roleMeta, type StaffAssignment, type StaffRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
-import { useAuth } from '@/store/useAuth'
 import { ActionMessage, AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
 import { formatDateTime } from '@/lib/utils'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
 const staffRoles: StaffRole[] = ['tournament_manager', 'match_referee', 'finance_officer']
-const categories = Object.keys(roleMeta) as RoleCategory[]
 
 /** Owner-only staff assignments plus the role catalogue shared with Settings. */
 export function StaffScreen() {
   const invalidate = useAdminInvalidate()
   const access = useAccess()
-  const { demoRole, setDemoRole } = useAuth()
   const { data: assignments } = useQuery({
     queryKey: queryKeys.staffAssignments,
     queryFn: repository.getStaffAssignments,
@@ -62,9 +59,7 @@ export function StaffScreen() {
   return (
     <div className="space-y-6" data-admin-screen="staff">
       <DemoNote>
-        {isSupabaseMode
-          ? 'Role writes are restricted by owner-only RLS policies and every change is appended to the audit log.'
-          : 'This is a local demo. The role preview below changes what you can see in this browser; it never grants server access.'}
+        Staff assignments determine operations access. In Supabase mode, writes are restricted by owner-only RLS policies and appended to the audit log.
       </DemoNote>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -73,24 +68,6 @@ export function StaffScreen() {
             <Badge tone={roleMeta[primaryRole(access)].tone} dot>{roleMeta[primaryRole(access)].label}</Badge>
             <Badge tone="neutral">{roleMeta[primaryRole(access)].accessLevel}</Badge>
           </div>
-          {!isSupabaseMode && (
-            <div className="mt-4">
-              <label htmlFor="staff-role-preview" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">
-                Preview role (mock only)
-              </label>
-              <select
-                id="staff-role-preview"
-                aria-label="Preview role"
-                className="mt-1.5 field"
-                value={demoRole}
-                onChange={(event) => setDemoRole(event.target.value as RoleCategory)}
-              >
-                {categories.map((category) => (
-                  <option key={category} value={category}>{roleMeta[category].label}</option>
-                ))}
-              </select>
-            </div>
-          )}
         </AdminPanel>
 
         <AdminPanel title="Staff assignments" subtitle="Global and tournament-scoped roles" action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-white/40" />}>

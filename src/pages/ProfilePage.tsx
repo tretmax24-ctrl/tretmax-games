@@ -202,7 +202,7 @@ export function ProfilePage() {
               <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-[11px] leading-relaxed text-white/45">
                 {isSupabaseMode
                   ? 'Permissions are enforced by Postgres/RLS and staff assignments scoped to tournaments.'
-                  : 'Mock role preview only — switch roles from the account menu to see how access changes.'}
+                  : 'Permissions come from your account role and local staff or team assignments.'}
               </p>
             </div>
 
@@ -231,8 +231,8 @@ export function ProfilePage() {
                   <div className="flex items-center justify-between"><span>Profile visibility</span><span className="text-white/80">Public</span></div>
                   <div className="flex items-center justify-between"><span>Account status</span><span className="text-volt">Active</span></div>
                 </div>
-                <p className="mt-5 rounded-xl border border-ember/20 bg-ember/[0.06] p-3 text-[11px] leading-relaxed text-white/45">
-                  Privacy controls are displayed for demonstration. Server-backed settings arrive with the Supabase integration.
+                <p className="mt-5 rounded-xl border border-line bg-raised p-3 text-[11px] leading-relaxed text-muted">
+                  Profile visibility is public for player identity and standings. Account settings that need server storage are not available in this release.
                 </p>
               </div>
             </Reveal>

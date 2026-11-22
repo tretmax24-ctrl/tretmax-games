@@ -41,7 +41,7 @@ interface PersistedState {
   playerPatches: Record<string, Partial<Player>>
   notifications: AppNotification[]
   teams: Team[]
-  /* Local demo admin state */
+  /* Local workspace operations state */
   adminTournaments: Tournament[]
   tournamentStatusPatches: Record<string, TournamentStatus>
   submissions: ResultSubmission[]
@@ -493,7 +493,7 @@ export const mockRepository: Repository = {
     pushAudit(state, {
       action: 'Check-in confirmed',
       target: tournament.title,
-      detail: `${player?.handle ?? playerId} checked in by demo admin`,
+      detail: `${player?.handle ?? playerId} checked in by an operator`,
       tone: 'aqua',
     })
     pushNotification(state, {

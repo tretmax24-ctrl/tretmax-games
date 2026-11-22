@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { configurationError } from '@/data'
 import { queryClient } from '@/lib/query'
 import { AppShell } from '@/components/layout/AppShell'
 import { useAuth } from '@/store/useAuth'
@@ -83,6 +84,20 @@ function AppRoutes() {
 }
 
 export function App() {
+  if (configurationError) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-xl items-center px-6" role="alert">
+        <div className="surface w-full p-8">
+          <h1 className="font-display text-2xl font-semibold text-text">Configuration required</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted">{configurationError}</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
+            Add the missing values to your environment and reload. The offline workspace is not used when Supabase mode is requested.
+          </p>
+        </div>
+      </main>
+    )
+  }
+
   return (
     <QueryClientProvider client={queryClient}>
       {/* The custom entrance hook, CountUp and Lottie already honour this media

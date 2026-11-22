@@ -6,16 +6,20 @@ import { hasPermission } from '@/lib/rbac'
 import { useAuth } from '@/store/useAuth'
 import { Button, EmptyState } from '@/components/ui/primitives'
 
-/**
- * In mock mode this is a demo guard: the role flag lives in localStorage and
- * can be changed by anyone. In Supabase mode the role comes from `user_roles`
- * via RLS, so there is deliberately no client-side bypass.
- */
+/** Admin access is derived from the account role and repository assignments. */
 export function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { playerId, loading, initialized, initialize, signInAsDemoAdmin } = useAuth()
+  const { playerId, loading, initialized, initialize } = useAuth()
   const access = useAccess()
   const location = useLocation()
   const canAdmin = hasPermission(access, 'admin.view')
+
+  if (access.loading) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
+        Checking your access…
+      </div>
+    )
+  }
 
   if (isSupabaseMode && loading) {
     return (
@@ -43,11 +47,7 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
       <div className="mx-auto max-w-3xl px-4 py-24">
         <EmptyState
           title="Sign in to continue"
-          description={
-            isSupabaseMode
-              ? 'Sign in with an account that has admin access to open the command center.'
-              : 'The command center preview requires a local demo session. Sign in first, then switch to the demo admin role.'
-          }
+          description="Sign in with an account that has operations access to open the command center."
           action={
             <Link to="/auth" state={{ from: location.pathname }}>
               <Button><ShieldAlert className="h-4 w-4" /> Sign in</Button>
@@ -62,16 +62,9 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-24">
         <EmptyState
-          title={isSupabaseMode ? 'Admin access required' : 'Demo admin role required'}
-          description={
-            isSupabaseMode
-              ? 'Your account does not have an admin role. Permissions are checked by the server.'
-              : 'This is a local preview of the command center. Enable the demo role to explore it — no real permissions are granted.'
-          }
+          title="Operations access required"
+          description="Your account does not have an admin or staff assignment. In Supabase mode permissions are enforced by the server."
           icon={<ShieldAlert className="h-6 w-6" />}
-          action={
-            !isSupabaseMode ? <Button onClick={() => void signInAsDemoAdmin()}>Enable demo admin role</Button> : undefined
-          }
         />
       </div>
     )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Check, Gamepad2, LockKeyhole, Mail, Shield, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Gamepad2, LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { isSupabaseMode } from '@/data'
 import { useAuth } from '@/store/useAuth'
 import { Button } from '@/components/ui/primitives'
@@ -17,7 +17,6 @@ export function AuthPage() {
   const location = useLocation()
   const signIn = useAuth((state) => state.signIn)
   const signUp = useAuth((state) => state.signUp)
-  const signInAsDemoAdmin = useAuth((state) => state.signInAsDemoAdmin)
   const destination = (location.state as { from?: string } | null)?.from ?? '/dashboard'
 
   const submit = async (event: React.FormEvent) => {
@@ -136,35 +135,15 @@ export function AuthPage() {
               </Button>
             </form>
 
-            <div className="mt-6 rounded-xl border border-aqua/20 bg-aqua/[0.06] p-4">
-              {isSupabaseMode ? (
-                <>
-                  <p className="flex items-center gap-2 text-xs font-semibold text-aqua"><Shield className="h-3.5 w-3.5" /> Supabase demo account</p>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
-                    Sign in with <span className="font-mono text-white/70">demo@tretmax.local</span> / <span className="font-mono text-white/70">DemoPass123!</span> to explore the seeded sample data. Admin access comes from the server, not this page.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="flex items-center gap-2 text-xs font-semibold text-aqua"><Check className="h-3.5 w-3.5" /> Demo authentication</p>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-white/45">
-                    Any valid email and 6+ character password works. No data is sent anywhere — the session is stored locally in your browser.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void signInAsDemoAdmin()
-                        .then(() => navigate('/admin/overview'))
-                        .catch((caught: unknown) => {
-                          setError(caught instanceof Error ? caught.message : 'Could not open the demo command center.')
-                        })
-                    }}
-                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-violet/30 bg-violet/10 px-3 py-2 text-[11px] font-semibold text-violet transition hover:bg-violet/20"
-                  >
-                    <Shield className="h-3.5 w-3.5" /> Explore demo command center
-                  </button>
-                </>
-              )}
+            <div className="mt-6 rounded-xl border border-line bg-raised p-4">
+              <p className="text-xs font-semibold text-text">
+                {isSupabaseMode ? 'Server-backed workspace' : 'Local workspace'}
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
+                {isSupabaseMode
+                  ? 'Use your registered account. Operations access is assigned by an administrator on the server.'
+                  : 'This browser stores your session and competition records. Use any valid email and a password of at least 6 characters.'}
+              </p>
             </div>
 
             <p className="mt-5 text-center text-[11px] leading-relaxed text-white/35">

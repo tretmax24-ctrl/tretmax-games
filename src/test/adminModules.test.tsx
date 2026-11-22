@@ -3,9 +3,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { repository } from '@/data'
+import type { AuthRole } from '@/lib/authAdapter'
+import type { StaffRole } from '@/lib/rbac'
 import { AdminPage } from '@/pages/admin/AdminPage'
 import { useAuth } from '@/store/useAuth'
-import type { RoleCategory } from '@/lib/rbac'
 
 class ResizeObserverStub {
   observe() {}
@@ -19,8 +20,8 @@ function LocationProbe() {
   return <span data-testid="location">{location.pathname}</span>
 }
 
-function renderAdmin(path: string, demoRole: RoleCategory = 'owner') {
-  useAuth.setState({ playerId: 'p_you', role: demoRole === 'owner' ? 'admin' : 'player', demoRole })
+function renderAdmin(path: string, role: AuthRole = 'admin') {
+  useAuth.setState({ playerId: 'p_you', email: null, role, handle: 'Operator' })
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
@@ -31,6 +32,11 @@ function renderAdmin(path: string, demoRole: RoleCategory = 'owner') {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+}
+
+async function assignStaffRole(role: StaffRole) {
+  await repository.setStaffAssignment({ userId: 'p_you', role })
+  useAuth.setState({ playerId: 'p_you', email: null, role: 'player', handle: 'Operator' })
 }
 
 beforeEach(() => localStorage.clear())
@@ -47,16 +53,18 @@ describe('role-aware admin modules', () => {
   })
 
   it('limits a referee to overview and matches and blocks direct staff access', async () => {
-    renderAdmin('/admin/staff', 'match_referee')
+    await assignStaffRole('match_referee')
+    renderAdmin('/admin/staff', 'player')
 
-    await waitFor(() => expect(document.querySelector('[data-admin-screen="matches"]')).toBeNull())
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Matches' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Activity log' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Matches' })).toBeInTheDocument()
   })
 
   it('blocks direct access to legacy owner tools for non-owners', async () => {
-    renderAdmin('/admin/audit', 'match_referee')
+    await assignStaffRole('match_referee')
+    renderAdmin('/admin/audit', 'player')
 
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/admin/overview'))
     expect(document.querySelector('[data-admin-screen="audit"]')).toBeNull()
@@ -64,7 +72,8 @@ describe('role-aware admin modules', () => {
   })
 
   it('gives finance officers a read-only money view', async () => {
-    renderAdmin('/admin/finance', 'finance_officer')
+    await assignStaffRole('finance_officer')
+    renderAdmin('/admin/finance', 'player')
 
     await waitFor(() => expect(document.querySelector('[data-admin-screen="finance"]')).toBeInTheDocument())
     expect(screen.getByText(/Money movement disabled/)).toBeInTheDocument()

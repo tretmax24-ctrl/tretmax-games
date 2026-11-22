@@ -1,9 +1,8 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Clock3 } from 'lucide-react'
-import { repository } from '@/data'
+import { isSupabaseMode, repository } from '@/data'
 import { useAccess } from '@/lib/access'
-import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { adminModulesFor, primaryRole, roleMeta, type AdminModule } from '@/lib/rbac'
 import { formatDateTime } from '@/lib/utils'
@@ -44,6 +43,13 @@ function OwnerRoute({ owner, children }: { owner: boolean; children: React.React
 export function AdminPage() {
   const { data: metrics, dataUpdatedAt } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
   const access = useAccess()
+  if (access.loading) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
+        Checking your access…
+      </div>
+    )
+  }
   const modules = adminModulesFor(access)
   const role = roleMeta[primaryRole(access)]
   const isOwner = modules.length === 8
@@ -62,16 +68,15 @@ export function AdminPage() {
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge tone="violet" dot>Command center</Badge>
                   <Badge tone={role.tone}>{role.shortLabel}</Badge>
-                  <Badge tone="ember">{modeNote('Local demo · no server RBAC', 'Supabase dev · server RBAC')}</Badge>
+                  <Badge tone="neutral">{isSupabaseMode ? 'Supabase workspace' : 'Local workspace'}</Badge>
                 </div>
                 <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
                   Operations overview
                 </h1>
                 <p className="mt-2 max-w-2xl text-xs leading-relaxed text-white/55">
-                  {modeNote(
-                    'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is local to your browser.',
-                    'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action here is written to Supabase with a server-side audit trail.',
-                  )}
+                  {isSupabaseMode
+                    ? 'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action is written to Supabase with a server-side audit trail.'
+                    : 'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action is stored in this browser workspace.'}
                 </p>
                 <p data-admin-refreshed-at className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                   <Clock3 aria-hidden="true" className="h-3 w-3" />

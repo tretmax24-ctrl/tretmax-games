@@ -66,6 +66,8 @@ export interface AccessContext {
   playerId: string | null
   staffAssignments: StaffAssignment[]
   teamMemberships: TeamMembership[]
+  /** True while contextual assignments for a non-owner are still loading. */
+  loading?: boolean
 }
 
 interface RoleMeta {

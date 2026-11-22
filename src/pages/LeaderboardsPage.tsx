@@ -35,7 +35,7 @@ export function LeaderboardsPage() {
           <Reveal>
             <Badge tone="violet" className="mb-5">
               <Crown className="h-3 w-3" />
-              Season 3 standings
+              Ranked standings
             </Badge>
             <h1 className="font-display text-4xl font-bold tracking-tight text-white">
               The leaderboard

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { repository } from '@/data'
@@ -40,12 +40,12 @@ function renderMatchesScreen() {
 
 beforeEach(() => {
   localStorage.clear()
-  useAuth.setState({ playerId: 'p_you', email: null, role: 'player', handle: null, demoRole: 'owner' })
+  useAuth.setState({ playerId: 'p_you', email: null, role: 'admin', handle: 'Operator' })
 })
 
 describe('generated matchups in the public bracket', () => {
   it('prefers generated matches and shows verified lifecycle state to visitors', async () => {
-    useAuth.setState({ playerId: null, demoRole: 'visitor' })
+    useAuth.setState({ playerId: null })
     await repository.generateMatches('t_kraken')
     const matches = await repository.getMatches('t_kraken')
     const match = matches.find((item) => item.a && item.b && item.status === 'scheduled')!
@@ -96,7 +96,6 @@ describe('admin match operations', () => {
     fireEvent.click(withinCard.getByRole('button', { name: 'Submit result' }))
     await waitFor(() => expect(withinCard.getByText(/result submitted/i)).toBeInTheDocument(), { timeout: 6000 })
 
-    act(() => useAuth.setState({ demoRole: 'match_referee' }))
     await waitFor(() => expect(withinCard.getByLabelText(`Review note for ${match.id}`)).toBeInTheDocument(), { timeout: 6000 })
     fireEvent.change(withinCard.getByLabelText(`Review note for ${match.id}`), { target: { value: 'Evidence checked' } })
     fireEvent.click(withinCard.getByRole('button', { name: `Approve result for ${match.id}` }))

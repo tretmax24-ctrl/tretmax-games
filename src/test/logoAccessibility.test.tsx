@@ -6,7 +6,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { useAuth } from '@/store/useAuth'
 
 beforeEach(() => {
-  useAuth.setState({ playerId: null, email: null, role: 'player', handle: null, demoRole: 'visitor' })
+  useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
 })
 
 test('logo accessible name contains its visible text', () => {

@@ -26,7 +26,7 @@ const setSupabaseEnv = (enabled: boolean) => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', enabled ? 'sb_publishable_test' : '')
 }
 
-describe('auth store role enforcement', () => {
+describe('auth store', () => {
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
@@ -38,22 +38,20 @@ describe('auth store role enforcement', () => {
     vi.unstubAllEnvs()
   })
 
-  it('keeps the local role switch in mock mode', async () => {
+  it('signs into the local workspace and persists the session', async () => {
     const { useAuth } = await import('@/store/useAuth')
 
-    useAuth.getState().switchRole('admin')
+    await useAuth.getState().signIn('operator@tretmax.local', 'password123')
 
-    expect(useAuth.getState().role).toBe('admin')
-  })
-
-  it('previews any role category in mock mode and persists it', async () => {
-    const { useAuth } = await import('@/store/useAuth')
-
-    useAuth.getState().setDemoRole('finance_officer')
-
-    expect(useAuth.getState().demoRole).toBe('finance_officer')
+    expect(useAuth.getState()).toMatchObject({
+      playerId: 'p_you',
+      email: 'operator@tretmax.local',
+      role: 'player',
+      handle: 'operator',
+    })
     expect(JSON.parse(localStorage.getItem('tretmax:auth:v1') ?? '{}')).toMatchObject({
-      demoRole: 'finance_officer',
+      email: 'operator@tretmax.local',
+      role: 'player',
     })
   })
 
@@ -61,9 +59,9 @@ describe('auth store role enforcement', () => {
     localStorage.setItem('tretmax:auth:v1', JSON.stringify({
       state: {
         playerId: 'p_you',
-        email: 'admin@tretmax.demo',
+        email: 'operator@tretmax.local',
         role: 'admin',
-        handle: 'DemoAdmin',
+        handle: 'Operator',
       },
       version: 0,
     }))
@@ -72,10 +70,9 @@ describe('auth store role enforcement', () => {
 
     expect(useAuth.getState()).toMatchObject({
       playerId: 'p_you',
-      email: 'admin@tretmax.demo',
+      email: 'operator@tretmax.local',
       role: 'admin',
-      handle: 'DemoAdmin',
-      demoRole: 'owner',
+      handle: 'Operator',
     })
   })
 
@@ -111,17 +108,14 @@ describe('auth store role enforcement', () => {
     expect(useAuth.getState().role).toBe('player')
   })
 
-  it('refuses client-side role escalation in Supabase mode', async () => {
+  it('never writes a Supabase session into the local workspace store', async () => {
     setSupabaseEnv(true)
+    authMocks.signOut.mockResolvedValue(undefined)
+    localStorage.setItem('tretmax:auth:v1', JSON.stringify({ playerId: 'stale' }))
     const { useAuth } = await import('@/store/useAuth')
-    useAuth.setState({ playerId: 'p_you', role: 'player' })
 
-    useAuth.getState().switchRole('admin')
-    await useAuth.getState().signInAsDemoAdmin()
-    useAuth.getState().setDemoRole('owner')
+    await useAuth.getState().signOut()
 
-    expect(useAuth.getState().role).toBe('player')
-    expect(useAuth.getState().demoRole).toBe('visitor')
-    expect(useAuth.getState().playerId).toBe('p_you')
+    expect(localStorage.getItem('tretmax:auth:v1')).toBe(JSON.stringify({ playerId: 'stale' }))
   })
 })

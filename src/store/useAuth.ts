@@ -10,20 +10,15 @@ import {
   type AuthProfile,
   type AuthRole,
 } from '@/lib/authAdapter'
-import type { RoleCategory } from '@/lib/rbac'
 
-const DEMO_KEY = 'tretmax:auth:v1'
-const ROLE_CATEGORIES: RoleCategory[] = [
-  'owner', 'tournament_manager', 'match_referee', 'finance_officer', 'team_captain', 'player', 'visitor',
-]
+/** Persistence key kept stable so existing local workspaces survive upgrades. */
+const WORKSPACE_KEY = 'tretmax:auth:v1'
 
 interface PersistedAuth {
   playerId: string | null
   email: string | null
   role: AuthRole
   handle: string | null
-  /** Mock-only role preview. Never affects server authorization. */
-  demoRole: RoleCategory
 }
 
 const emptyAuth: PersistedAuth = {
@@ -31,41 +26,35 @@ const emptyAuth: PersistedAuth = {
   email: null,
   role: 'player',
   handle: null,
-  demoRole: 'visitor',
 }
 
-const readDemoAuth = (): PersistedAuth => {
+const readWorkspaceAuth = (): PersistedAuth => {
   if (typeof localStorage === 'undefined') return { ...emptyAuth }
   try {
-    const raw = localStorage.getItem(DEMO_KEY)
+    const raw = localStorage.getItem(WORKSPACE_KEY)
     if (!raw) return { ...emptyAuth }
     const parsed = JSON.parse(raw) as Partial<PersistedAuth> & { state?: Partial<PersistedAuth> }
-    // The original store used zustand persist, which wraps the payload in
-    // `{ state, version }`. Accept both shapes so upgrading does not sign users
-    // out of the default mock mode.
+    // Older builds wrapped the payload in `{ state, version }`; accept both
+    // shapes so a local workspace is not lost on upgrade.
     const data = parsed.state && typeof parsed.state === 'object' ? parsed.state : parsed
     const role = data.role === 'admin' || data.role === 'owner' ? data.role : 'player'
-    const demoRole = ROLE_CATEGORIES.includes(data.demoRole as RoleCategory)
-      ? data.demoRole as RoleCategory
-      : role === 'player' ? 'player' : 'owner'
     return {
       playerId: data.playerId ?? null,
       email: data.email ?? null,
       role,
       handle: data.handle ?? null,
-      demoRole: data.playerId ? demoRole : 'visitor',
     }
   } catch {
     return { ...emptyAuth }
   }
 }
 
-const saveDemoAuth = (state: PersistedAuth) => {
+const saveWorkspaceAuth = (state: PersistedAuth) => {
   if (isSupabaseMode || typeof localStorage === 'undefined') return
   try {
-    localStorage.setItem(DEMO_KEY, JSON.stringify(state))
+    localStorage.setItem(WORKSPACE_KEY, JSON.stringify(state))
   } catch {
-    // Storage unavailable — the demo session still works in memory.
+    // Storage unavailable — the session still works for this browser tab.
   }
 }
 
@@ -74,7 +63,6 @@ const toPersisted = (state: PersistedAuth): PersistedAuth => ({
   email: state.email,
   role: state.role,
   handle: state.handle,
-  demoRole: state.demoRole,
 })
 
 interface AuthState extends PersistedAuth {
@@ -83,11 +71,6 @@ interface AuthState extends PersistedAuth {
   initialize: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string, handle?: string) => Promise<'signed-in' | 'confirm-email'>
-  /** Mock mode only: flips the cosmetic role flag for the admin preview. */
-  signInAsDemoAdmin: () => Promise<void>
-  switchRole: (role: AuthRole) => void
-  /** Mock only: preview any role category without changing server authority. */
-  setDemoRole: (role: RoleCategory) => void
   signOut: () => Promise<void>
   updateHandle: (handle: string) => void
 }
@@ -95,7 +78,7 @@ interface AuthState extends PersistedAuth {
 let listenerStarted = false
 
 export const useAuth = create<AuthState>()((set, get) => ({
-  ...(isSupabaseMode ? { ...emptyAuth } : readDemoAuth()),
+  ...(isSupabaseMode ? { ...emptyAuth } : readWorkspaceAuth()),
   loading: isSupabaseMode,
   initialized: !isSupabaseMode,
 
@@ -143,10 +126,9 @@ export const useAuth = create<AuthState>()((set, get) => ({
       email,
       role: 'player',
       handle: email.split('@')[0],
-      demoRole: 'player',
     }
     set(next)
-    saveDemoAuth(next)
+    saveWorkspaceAuth(next)
   },
 
   signUp: async (email, password, handle) => {
@@ -161,44 +143,10 @@ export const useAuth = create<AuthState>()((set, get) => ({
       email,
       role: 'player',
       handle: handle ?? email.split('@')[0],
-      demoRole: 'player',
     }
     set(next)
-    saveDemoAuth(next)
+    saveWorkspaceAuth(next)
     return 'signed-in'
-  },
-
-  signInAsDemoAdmin: async () => {
-    if (isSupabaseMode) {
-      console.warn('[tretmax] Demo admin role switching is disabled in Supabase mode.')
-      return
-    }
-
-    const next: PersistedAuth = {
-      playerId: currentPlayerId,
-      email: 'admin@tretmax.demo',
-      role: 'admin',
-      handle: 'DemoAdmin',
-      demoRole: 'owner',
-    }
-    set(next)
-    saveDemoAuth(next)
-  },
-
-  switchRole: (role) => {
-    if (isSupabaseMode) return
-    const next = toPersisted({ ...get(), role })
-    set({ role })
-    saveDemoAuth(next)
-  },
-
-  setDemoRole: (role) => {
-    if (isSupabaseMode) {
-      console.warn('[tretmax] Role preview is disabled in Supabase mode.')
-      return
-    }
-    set({ demoRole: role })
-    saveDemoAuth(toPersisted(get()))
   },
 
   signOut: async () => {
@@ -208,12 +156,12 @@ export const useAuth = create<AuthState>()((set, get) => ({
       // Always clear local state: a network error must not leave the UI
       // claiming the user is still signed in after their session is gone.
       set({ ...emptyAuth })
-      saveDemoAuth(emptyAuth)
+      saveWorkspaceAuth(emptyAuth)
     }
   },
 
   updateHandle: (handle) => {
     set({ handle })
-    saveDemoAuth(toPersisted(get()))
+    saveWorkspaceAuth(toPersisted(get()))
   },
 }))

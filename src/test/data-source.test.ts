@@ -25,17 +25,15 @@ describe('data source selection', () => {
     expect(repository).toBe(mockRepository)
   })
 
-  it('falls back to mock and warns when Supabase is requested without complete env vars', async () => {
+  it('fails closed when Supabase is requested without complete env vars', async () => {
     vi.stubEnv('VITE_DATA_SOURCE', 'supabase')
     vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co')
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
 
-    const { isSupabaseMode, repository } = await import('@/data')
-    const { mockRepository } = await import('@/data/mockRepository')
+    const { isSupabaseMode, configurationError, repository } = await import('@/data')
 
     expect(isSupabaseMode).toBe(false)
-    expect(repository).toBe(mockRepository)
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('falling back to mock'))
+    expect(configurationError).toContain('VITE_SUPABASE_PUBLISHABLE_KEY')
+    expect(() => repository.getGames()).toThrow(/configuration/i)
   })
 
   it('selects the Supabase repository when the flag and env vars are present', async () => {

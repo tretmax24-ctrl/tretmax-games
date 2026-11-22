@@ -37,7 +37,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
           description={
             isSupabaseMode
               ? 'This area belongs to your Supabase account. Sign in to continue.'
-              : 'This area is part of your player account. Demo sign-in takes one click.'
+              : 'This area is part of your player account. Sign in to continue.'
           }
           action={
             <Link to="/auth" state={{ from: location.pathname }}>

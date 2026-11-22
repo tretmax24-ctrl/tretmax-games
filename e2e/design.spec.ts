@@ -102,7 +102,7 @@ test.describe('Crystal Ops command center', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('tretmax:auth:v1', JSON.stringify({
-        playerId: 'p_demo', email: 'admin@tretmax.local', role: 'admin', handle: 'DemoAdmin',
+        playerId: 'p_you', email: 'operator@tretmax.local', role: 'admin', handle: 'Operator',
       }))
     })
     await page.goto('/admin/overview')

@@ -6,7 +6,6 @@ import {
   ChevronDown,
   CircleUserRound,
   Gamepad2,
-  Info,
   LogOut,
   Menu,
   Search,
@@ -17,9 +16,8 @@ import {
   X,
 } from 'lucide-react'
 import { isSupabaseMode, repository } from '@/data'
-import { hasPermission, primaryRole, roleMeta, type RoleCategory } from '@/lib/rbac'
+import { hasPermission, primaryRole, roleMeta } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
-import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
@@ -55,34 +53,6 @@ function Logo() {
         <span className="block text-xs font-medium text-muted">Games</span>
       </span>
     </Link>
-  )
-}
-
-function DemoBanner() {
-  const [visible, setVisible] = useState(true)
-  if (!visible) return null
-  return (
-    <div
-      role="region"
-      aria-label="Demo notice"
-      className="relative z-[60] flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-b border-line bg-surface-raised px-4 py-1.5 text-center text-xs font-medium text-muted"
-    >
-      <Info className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
-      <span className="rounded border border-warning/40 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning">
-        {modeNote('Local demo', 'Supabase demo')}
-      </span>
-      <span>{modeNote(
-        'Sample data · no live payments or server-backed accounts.',
-        'Seeded sample data · real Supabase rows, no live payments.',
-      )}</span>
-      <button
-        onClick={() => setVisible(false)}
-        className="ml-1 rounded-md p-1 text-muted transition-opacity hover:text-text"
-        aria-label="Dismiss notice"
-      >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
-    </div>
   )
 }
 
@@ -182,11 +152,10 @@ function NotificationBell() {
 }
 
 function UserMenu() {
-  const { playerId, email, handle, role, demoRole, setDemoRole, signOut, signInAsDemoAdmin, switchRole } = useAuth()
+  const { playerId, email, handle, role, signOut } = useAuth()
   const access = useAccess()
   const category = primaryRole(access)
   const meta = roleMeta[category]
-  const canPreview = !isSupabaseMode && (role === 'admin' || role === 'owner')
   const [open, setOpen] = useState(false)
   const [menuError, setMenuError] = useState('')
   const navigate = useNavigate()
@@ -229,21 +198,6 @@ function UserMenu() {
               </div>
               <p className="truncate text-xs text-muted">{email}</p>
               <p className="mt-1 text-xs text-muted">{meta.accessLevel} access</p>
-              {canPreview && (
-                <label className="mt-3 block">
-                  <span className="mb-1 block text-xs font-medium text-muted">Preview role</span>
-                  <select
-                    className="field py-1.5 text-[11px]"
-                    aria-label="Preview role"
-                    value={demoRole}
-                    onChange={(event) => setDemoRole(event.target.value as RoleCategory)}
-                  >
-                    {(Object.keys(roleMeta) as RoleCategory[]).map((value) => (
-                      <option key={value} value={value}>{roleMeta[value].label}</option>
-                    ))}
-                  </select>
-                </label>
-              )}
             </div>
             <div className="my-1 divider-gradient" />
             {[
@@ -264,21 +218,7 @@ function UserMenu() {
               </Link>
             ))}
             <div className="my-1 divider-gradient" />
-            {(role === 'admin' || role === 'owner') && !isSupabaseMode && (
-              <button
-                onClick={() => {
-                  switchRole('player')
-                  setOpen(false)
-                  navigate('/dashboard')
-                }}
-                role="menuitem"
-                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs text-info transition-opacity hover:opacity-80"
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Back to player view
-              </button>
-            )}
-            {(role === 'admin' || role === 'owner') && isSupabaseMode && (
+            {(role === 'admin' || role === 'owner') && (
               <Link
                 to="/admin/overview"
                 onClick={() => setOpen(false)}
@@ -286,27 +226,8 @@ function UserMenu() {
                 className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs text-info transition-opacity hover:opacity-80"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Admin console
+                Operations console
               </Link>
-            )}
-            {role === 'player' && !isSupabaseMode && (
-              <button
-                onClick={() => {
-                  void signInAsDemoAdmin()
-                    .then(() => {
-                      setOpen(false)
-                      navigate('/admin/overview')
-                    })
-                    .catch((caught: unknown) => {
-                      setMenuError(caught instanceof Error ? caught.message : 'Could not open the demo command center.')
-                    })
-                }}
-                role="menuitem"
-                className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs text-accent transition-opacity hover:opacity-80"
-              >
-                <Shield className="h-4 w-4" aria-hidden="true" />
-                Demo command center
-              </button>
             )}
             <div className="my-1 divider-gradient" />
             <button
@@ -478,10 +399,6 @@ function Footer() {
             <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted">
               Uganda's competitive gaming ecosystem. Built for players, teams and the tournaments that bring them together.
             </p>
-            <div className="mt-5 flex items-center gap-2">
-              <Trophy className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} aria-hidden="true" />
-              <span className="text-xs text-muted">Season 3</span>
-            </div>
           </div>
           {footerColumns.map((column) => (
             <div key={column.title}>
@@ -499,22 +416,20 @@ function Footer() {
           ))}
           <div>
             <h2 className="mb-4 text-xs font-semibold text-text">
-              {modeNote('Demo build', 'Supabase dev build')}
+              {isSupabaseMode ? 'Server workspace' : 'Local workspace'}
             </h2>
             <p className="text-sm leading-relaxed text-muted">
-              {modeNote(
-                'Local preview with sample data. Payments, accounts and moderation are not connected to a server.',
-                'Seeded sample data in Supabase. Accounts, registrations and moderation are server-backed; payments are not active.',
-              )}
+              {isSupabaseMode
+                ? 'Accounts, registrations and competition records are server-backed. Payments are not active in this release.'
+                : 'Competition records are stored in this browser. Connect Supabase to use a server-backed workspace.'}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Badge tone="accent" dot>{modeNote('Local demo', 'Supabase dev')}</Badge>
-              <Badge tone="neutral">v0.1</Badge>
+              <Badge tone="accent" dot>{isSupabaseMode ? 'Supabase' : 'Offline'}</Badge>
             </div>
           </div>
         </div>
         <div className="mt-12 flex flex-col gap-3 border-t border-line pt-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 TRETMAX GAMES. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} TRETMAX GAMES. All rights reserved.</span>
           <span>Built for the next generation of African esports.</span>
         </div>
       </div>
@@ -528,7 +443,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <DemoBanner />
       <Header />
       <div className="divider-gradient" aria-hidden="true" />
       <main id="main-content" tabIndex={-1} className="flex-1 outline-none pb-[env(safe-area-inset-bottom)]">
