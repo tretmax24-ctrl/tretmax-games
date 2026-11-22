@@ -26,7 +26,8 @@ import { Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorState, Progress }
 import { LivePulse, PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
 import { LottieAsset } from '@/components/motion/LottieAsset'
 import { useAuth } from '@/store/useAuth'
-import type { TournamentStatus } from '@/types'
+import type { BracketMatch, Match, TournamentStatus } from '@/types'
+import { MatchCard } from '@/components/matches/MatchCard'
 
 const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
   { value: 'all', label: 'All events' },
@@ -525,40 +526,30 @@ function StandingsTable({ standings, showPrize }: { standings: import('@/types')
 }
 
 function BracketView({ tournament }: { tournament: import('@/types').Tournament }) {
-  if (!tournament.bracket.length) {
+  const { data: generated } = useQuery({
+    queryKey: queryKeys.matches(tournament.id),
+    queryFn: () => repository.getMatches(tournament.id),
+  })
+  const matches: Array<Match | BracketMatch> = generated?.length
+    ? [...generated].sort((a, b) => a.round - b.round || a.position - b.position)
+    : tournament.bracket
+
+  if (!matches.length) {
     return <EmptyState title="Bracket not generated" description="The bracket will appear once registration closes and the draw is made." />
   }
-  const rounds = Array.from(new Set(tournament.bracket.map((match) => match.round)))
+  const rounds = Array.from(new Set(matches.map((match) => match.round)))
   return (
     <div className="glass-gradient overflow-hidden p-5">
       <h3 className="mb-6 font-display text-base font-bold text-white">Tournament bracket</h3>
       <div className="flex gap-4 overflow-x-auto pb-3">
         {rounds.map((round) => (
-          <div key={round} className="min-w-[190px] flex-1">
+          <div key={round} className="min-w-[210px] flex-1">
             <p className="mb-3 text-center text-[10px] font-bold uppercase tracking-widest text-white/40">
               {round === 1 ? 'Round of 8' : round === 2 ? 'Semi-finals' : 'Final'}
             </p>
             <div className="space-y-4">
-              {tournament.bracket.filter((match) => match.round === round).map((match) => (
-                <div key={match.id} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2.5">
-                  {[match.a, match.b].map((side, index) => (
-                    <div
-                      key={side.label}
-                      className={cn(
-                        'flex items-center justify-between rounded-lg px-2.5 py-2 text-xs',
-                        index === 0 && match.status === 'completed' && (match.a.score ?? 0) > (match.b.score ?? 0) && 'bg-volt/10 text-volt',
-                      )}
-                    >
-                      <span className="truncate font-medium text-white/80">{side.label}</span>
-                      <span className="ml-2 font-display font-bold text-white">{side.score ?? '—'}</span>
-                    </div>
-                  ))}
-                  {match.status === 'live' && (
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-ember">
-                      <LivePulse /> Live match
-                    </p>
-                  )}
-                </div>
+              {matches.filter((match) => match.round === round).map((match) => (
+                <MatchCard key={match.id} match={match} compact />
               ))}
             </div>
           </div>

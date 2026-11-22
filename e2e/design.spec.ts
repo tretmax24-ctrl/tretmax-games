@@ -149,4 +149,38 @@ test.describe('Crystal Ops command center', () => {
     }
     await expect(page.locator('[data-admin-legacy] a[href="/admin/audit"]')).toBeVisible()
   })
+
+  test('runs a match from generation through referee approval into the public bracket', async ({ page }) => {
+    await page.goto('/admin/matches')
+    await page.getByRole('button', { name: 'Generate bracket' }).click()
+
+    const firstMatch = page.locator('[data-match-id]').filter({ has: page.getByRole('button', { name: /^Check in / }) }).first()
+    await expect(firstMatch).toBeVisible()
+    const matchId = await firstMatch.getAttribute('data-match-id')
+    expect(matchId).toBeTruthy()
+    const card = page.locator(`[data-match-id="${matchId}"]`)
+
+    for (let checkedIn = 0; checkedIn < 2; checkedIn += 1) {
+      await card.getByRole('button', { name: /^Check in / }).first().click()
+      await expect(card.getByRole('button', { name: /^Check in / })).toHaveCount(1 - checkedIn)
+    }
+    await card.getByRole('button', { name: /^Start match / }).click()
+
+    await card.getByLabel(/^Score for /).first().fill('2')
+    await card.getByLabel(/^Score for /).last().fill('1')
+    await card.getByLabel(/^Result evidence for /).fill('scoreboard.png')
+    await card.getByRole('button', { name: 'Submit result' }).click()
+    await expect(card).toContainText(/result submitted/i)
+
+    await page.goto('/admin/staff')
+    await page.getByLabel('Preview role').selectOption('match_referee')
+    await page.goto('/admin/matches')
+    const reviewCard = page.locator(`[data-match-id="${matchId}"]`)
+    await reviewCard.getByLabel(/^Review note for /).fill('Evidence checked')
+    await reviewCard.getByRole('button', { name: /^Approve result for / }).click()
+    await expect(reviewCard).toContainText(/completed/i)
+
+    await page.goto('/tournaments/t_kraken?tab=bracket')
+    await expect(page.locator(`[data-match-id="${matchId}"]`)).toContainText(/completed/i)
+  })
 })

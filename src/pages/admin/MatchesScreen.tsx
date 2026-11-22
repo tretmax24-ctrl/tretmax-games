@@ -8,9 +8,9 @@ import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { hasPermission, primaryRole } from '@/lib/rbac'
 import type { Match, MatchStatus } from '@/types'
-import { formatDateTime } from '@/lib/utils'
 import { ActionMessage, AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { MatchCard } from '@/components/matches/MatchCard'
+import { Button, EmptyState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
 const statusFilters: Array<{ value: 'all' | MatchStatus; label: string }> = [
@@ -23,18 +23,6 @@ const statusFilters: Array<{ value: 'all' | MatchStatus; label: string }> = [
   { value: 'completed', label: 'Completed' },
   { value: 'disputed', label: 'Disputed' },
 ]
-
-const statusTone: Record<MatchStatus, 'volt' | 'aqua' | 'violet' | 'ember' | 'neutral'> = {
-  scheduled: 'neutral',
-  'check-in': 'aqua',
-  'in-progress': 'volt',
-  'result-submitted': 'violet',
-  'under-review': 'violet',
-  completed: 'volt',
-  cancelled: 'neutral',
-  disputed: 'ember',
-  forfeited: 'ember',
-}
 
 const demoReferee = 'p_referee'
 
@@ -187,40 +175,8 @@ export function MatchesScreen() {
       ) : (
         <div className="space-y-4">
           {visibleMatches.map((match) => (
-            <article key={match.id} data-match-id={match.id} className="glass p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-white/35">Round {match.round} · Match {match.position + 1}</span>
-                    <Badge tone={statusTone[match.status]} dot>{match.status}</Badge>
-                    {match.matchType === 'team' && <Badge tone="violet">Team</Badge>}
-                  </div>
-                  <h3 className="mt-2 font-display text-base font-semibold text-white">
-                    {match.a?.label ?? 'TBD'} <span className="text-white/30">vs</span> {match.b?.label ?? 'TBD'}
-                  </h3>
-                  <p className="mt-1 text-[10px] text-white/35">
-                    {formatDateTime(match.scheduledAt)}
-                    {match.refereeId ? ` · Referee ${match.refereeId}` : ' · No referee assigned'}
-                  </p>
-                </div>
-                {(match.scoreA !== undefined || match.scoreB !== undefined) && (
-                  <p className="numeric rounded-lg border border-white/10 px-3 py-1.5 text-sm font-semibold text-white">
-                    {match.scoreA ?? '—'} : {match.scoreB ?? '—'}
-                  </p>
-                )}
-              </div>
-
-              {match.status === 'completed' && match.winnerId && (
-                <p className="mt-3 text-xs text-volt">Winner: {[match.a, match.b].find((item) => item?.id === match.winnerId)?.label ?? match.winnerId}</p>
-              )}
-              {match.resultEvidence && (
-                <p className="mt-2 text-[11px] text-white/45">Evidence: {match.resultEvidence}</p>
-              )}
-              {match.resultNote && (
-                <p className="mt-1 text-[11px] text-white/45">Review note: {match.resultNote}</p>
-              )}
-
-              <div className="mt-4 flex flex-wrap gap-2">
+            <MatchCard key={match.id} match={match}>
+              <div className="flex flex-wrap gap-2">
                 {canManage && ['scheduled', 'check-in'].includes(match.status) && (
                   <>
                     {match.a && !match.checkedInA && (
@@ -314,7 +270,7 @@ export function MatchesScreen() {
                   </div>
                 )}
               </div>
-            </article>
+            </MatchCard>
           ))}
         </div>
       )}
