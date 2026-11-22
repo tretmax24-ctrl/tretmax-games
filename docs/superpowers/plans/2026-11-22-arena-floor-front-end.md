@@ -45,7 +45,7 @@
 - Consumes: spec palette and motion rules.
 - Produces: CSS custom properties `--obsidian`, `--deep`, `--glass`, `--ice`, `--champagne`, `--platinum`; Tailwind colors `ice`, `champagne`, `coral`; theme-color `#05080d`.
 
-- [ ] **Step 1: Write the failing token-contract test**
+- [x] **Step 1: Write the failing token-contract test**
 
 Create `src/test/design-tokens.test.ts` with `node:fs` reads of `src/index.css`, `tailwind.config.js`, and `index.html`. Assert:
   - CSS contains `:root` and exact declarations `--obsidian: #05080d;`, `--deep: #0a1018;`, `--glass: rgba(255, 255, 255, 0.075);`, `--ice: #7ee7ff;`, `--champagne: #d9c6a5;`, `--platinum: #eef4ff;`.
@@ -54,11 +54,11 @@ Create `src/test/design-tokens.test.ts` with `node:fs` reads of `src/index.css`,
   - Tailwind config contains `ice: '#7ee7ff'`, `champagne: '#d9c6a5'`, and `coral: '#ff6b6b'`, and does not contain `backgroundPosition`, `shimmer`, or `auroraShift`.
   - `index.html` contains `content="#05080d"`.
 
-- [ ] **Step 2: Run it to verify it fails**
+- [x] **Step 2: Run it to verify it fails**
 
 Run `npm test -- src/test/design-tokens.test.ts`. Expected: FAIL because the files still use the old volt/green palette and shimmer background-position keyframes.
 
-- [ ] **Step 3: Implement the Crystal Broadcast token layer**
+- [x] **Step 3: Implement the Crystal Broadcast token layer**
 
 In `src/index.css`, define the six exact tokens plus legacy aliases used by components (`--ink-950` → obsidian, `--volt` → champagne, `--aqua` → ice, `--ember` → coral, `--text` → platinum). Rebuild gradient tokens with ice/violet/champagne. Restyle `.aurora-mesh` into a glass broadcast backdrop: keep `overflow: clip`, use three blurred orb layers animated by `crystal-drift` (transform only). Restyle `.glass`, `.glass-gradient`, `.surface`, `.interactive`, `.holo`, `.eyebrow`, `.gradient-rule`, `.chip`, `.live-ring`, `.skeleton`, `.scanlines`, `.divider-gradient`, `.numeric`, focus ring, selection, scrollbar, and skip-link. `.btn` and `.field` must use explicit transitions only. `.btn-aurora` gets a `::after` sheen animated by `crystal-sheen` using transform. `.crystal-scan::after` uses `scan-sweep` with transform. `.skeleton::after` replaces background-position shimmer with transform. Keep the existing minimum-contrast utility ramp and reduced-motion block; ensure `prefers-reduced-motion` leaves content visible.
 
@@ -66,11 +66,11 @@ In `tailwind.config.js`, replace color/shadow/background/keyframe/animation defi
 
 In `index.html`, set `theme-color` to `#05080d`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run `npm test -- src/test/design-tokens.test.ts`, then `npm test`, `npm run typecheck`, `npm run build`. Expected: all green, no warnings.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/index.css tailwind.config.js index.html src/test/design-tokens.test.ts
