@@ -5,7 +5,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 ## Backend & identity
 
 - Supabase mode uses a configured project's schema, RLS, Auth, triggers and rows. It is **opt-in**; the local workspace is still the default and needs no network.
-- Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel.
+- Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel. Profile pictures are cropped to a 192 px JPEG in the browser and saved with the local workspace; in Supabase mode they stay on that device and the player row is unchanged.
 - No Edge Functions in v1. Owner assignment is a protected server-side SQL operation (or a future Edge Function), not a UI action.
 - **Local workspace:** email authentication creates a local session; no passwords are sent or stored. Permissions come from the account role and repository staff/team assignments; there is no client role preview or bypass.
 - **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account settings that need server storage are not exposed in this release.

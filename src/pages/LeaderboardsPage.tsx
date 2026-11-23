@@ -127,7 +127,7 @@ export function LeaderboardsPage() {
                         {index === 0 ? <Trophy className="h-5 w-5 text-accent" aria-hidden="true" /> : <span className="h-5 w-5" />}
                       </div>
                       <div className="mt-4 flex justify-center">
-                        <Avatar name={player.handle} size="xl" ring={index === 0} />
+                        <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="xl" ring={index === 0} />
                       </div>
                       <p className="mt-3 font-display text-lg font-semibold text-text">@{player.handle}</p>
                       <p className="mt-1 text-xs text-muted">{tier.label}</p>
@@ -180,7 +180,7 @@ export function LeaderboardsPage() {
                             </td>
                             <td className="py-3.5">
                               <Link to="/profile" className="flex items-center gap-3 hover:text-accent">
-                                <Avatar name={player.handle} size="sm" />
+                                <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="sm" />
                                 <span>
                                   <span className="block text-xs font-semibold text-text">@{player.handle}</span>
                                   <span className="block text-[10px] text-muted">{player.city}</span>

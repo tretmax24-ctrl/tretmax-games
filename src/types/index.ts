@@ -74,6 +74,8 @@ export interface Player {
   handle: string
   displayName: string
   avatarGradient: string
+  /** Client-cropped picture; stored locally, never sent to Supabase in this release. */
+  avatarUrl?: string
   country: string
   city: string
   joinedAt: string

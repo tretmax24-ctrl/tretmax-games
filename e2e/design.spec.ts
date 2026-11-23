@@ -177,3 +177,33 @@ test.describe('Crystal Ops command center', () => {
     await expect(page.locator(`[data-match-id="${matchId}"]`)).toContainText(/completed/i)
   })
 })
+
+test.describe('Profile pictures', () => {
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  )
+
+  test('can be set and restored after reload', async ({ page }) => {
+    test.slow()
+    await page.addInitScript(() => {
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+        playerId: 'p_you', email: 'you@tretmax.local', role: 'player', handle: 'KampalaKid',
+      }))
+    })
+    await page.goto('/profile')
+    // ProfilePage is a lazy chunk; parallel workers can exceed the 5s default.
+    await expect(page.getByRole('heading', { name: '@KampalaKid' })).toBeVisible({ timeout: 15_000 })
+
+    await page.getByRole('button', { name: /Edit profile/i }).click()
+    await page.getByLabel('Profile picture').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: pixel })
+    await expect(page.locator('[data-profile-picture-editor] [data-profile-picture]'))
+      .toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+
+    await page.getByRole('button', { name: /Save changes/i }).click()
+    await expect(page.getByRole('heading', { name: 'Edit profile' })).toHaveCount(0)
+    await expect(page.locator('main [data-profile-picture]').first()).toBeVisible()
+    await page.reload()
+    await expect(page.locator('main [data-profile-picture]').first()).toBeVisible()
+  })
+})

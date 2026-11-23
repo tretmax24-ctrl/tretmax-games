@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { type ChangeEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Award, Check, Edit3, Gamepad2, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
+import { Award, Check, Edit3, Gamepad2, ImagePlus, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
 import { isSupabaseMode, repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { useAccess } from '@/lib/access'
 import { permissionsForContext, primaryRole, roleMeta } from '@/lib/rbac'
 import { queryKeys } from '@/lib/query'
+import { readProfilePicture } from '@/lib/profilePicture'
 import { rankTier } from '@/lib/ranking'
 import { cn, formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
@@ -34,18 +35,28 @@ export function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<Partial<Player>>({})
   const [saved, setSaved] = useState(false)
+  // undefined = unchanged, '' = remove, a data URL = the selected picture.
+  const [picture, setPicture] = useState<string | undefined>(undefined)
+  const [pictureBusy, setPictureBusy] = useState(false)
+  const [pictureError, setPictureError] = useState('')
 
   const { data: player, isLoading } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
   const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
 
   const update = useMutation({
-    mutationFn: () => repository.updatePlayer(playerId!, form),
+    mutationFn: async () => {
+      const patch = { ...form }
+      if (picture !== undefined) patch.avatarUrl = picture
+      return repository.updatePlayer(playerId!, patch)
+    },
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.player(playerId!) })
       queryClient.invalidateQueries({ queryKey: queryKeys.players })
       queryClient.invalidateQueries({ queryKey: queryKeys.leaderboards('') })
       if (updated.handle) updateHandle(updated.handle)
       setEditing(false)
+      setPicture(undefined)
+      setPictureError('')
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     },
@@ -58,7 +69,25 @@ export function ProfilePage() {
 
   const openEditor = () => {
     setForm({ handle: player.handle, displayName: player.displayName, bio: player.bio, city: player.city })
+    setPicture(undefined)
+    setPictureBusy(false)
+    setPictureError('')
     setEditing(true)
+  }
+
+  const choosePicture = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setPictureError('')
+    setPictureBusy(true)
+    try {
+      setPicture(await readProfilePicture(file))
+    } catch (error) {
+      setPictureError(error instanceof Error ? error.message : 'Could not read that image.')
+    } finally {
+      setPictureBusy(false)
+    }
   }
 
   return (
@@ -73,7 +102,7 @@ export function ProfilePage() {
         {/* Identity */}
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-5">
-            <Avatar name={player.handle} size="xl" ring />
+            <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="xl" ring />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-display text-3xl font-semibold tracking-tight text-text">@{player.handle}</h1>
@@ -237,7 +266,9 @@ export function ProfilePage() {
               <DataRow label="Email" value={<span className="text-sm text-text">{email ?? '—'}</span>} />
               <DataRow label="Account status" value={<StatusChip tone="success">Active</StatusChip>} />
               <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
-                Handle, display name, city and bio are stored with your player record.
+                {isSupabaseMode
+                  ? 'Handle, display name, city and bio are stored with your player record. Profile pictures stay on this device.'
+                  : 'Handle, display name, city, bio and profile pictures are stored in this local workspace.'}
               </p>
             </Panel>
           </aside>
@@ -254,6 +285,42 @@ export function ProfilePage() {
                 <button onClick={() => setEditing(false)} className="text-white/40 hover:text-white"><X className="h-5 w-5" /></button>
               </div>
               <div className="space-y-4">
+                <div data-profile-picture-editor>
+                  <span className="mb-1.5 block text-xs font-medium text-white/55">Profile picture</span>
+                  <div className="flex items-center gap-4">
+                    <Avatar
+                      name={player.handle}
+                      avatarUrl={picture === '' ? undefined : (picture ?? player.avatarUrl)}
+                      size="lg"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <input
+                        id="profile-picture-input"
+                        aria-label="Profile picture"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        className="sr-only"
+                        onChange={choosePicture}
+                      />
+                      <label
+                        htmlFor="profile-picture-input"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-raised px-3 py-2 text-xs font-semibold text-text transition-opacity hover:opacity-80"
+                      >
+                        <ImagePlus className="h-4 w-4" aria-hidden="true" />
+                        Choose image
+                      </label>
+                      <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                        JPG, PNG, WebP or GIF up to 8 MB. Cropped to a square JPEG and kept on this device.
+                      </p>
+                      {(picture || player.avatarUrl) && (
+                        <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setPicture('')}>
+                          Remove picture
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                  {pictureError && <p role="alert" className="mt-2 text-xs text-danger">{pictureError}</p>}
+                </div>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-white/55">Handle</span>
                   <input className="field" value={form.handle ?? ''} onChange={(event) => setForm({ ...form, handle: event.target.value })} />
@@ -272,7 +339,7 @@ export function ProfilePage() {
                 </label>
               </div>
               <div className="mt-6 flex gap-3">
-                <Button className="flex-1" loading={update.isPending} onClick={() => update.mutate()}><Save className="h-4 w-4" /> Save changes</Button>
+                <Button className="flex-1" loading={update.isPending} disabled={pictureBusy} onClick={() => update.mutate()}><Save className="h-4 w-4" /> Save changes</Button>
                 <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
               </div>
               {update.isError && <p className="mt-3 text-xs text-ember">{(update.error as Error).message}</p>}

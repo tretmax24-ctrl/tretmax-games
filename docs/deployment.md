@@ -54,7 +54,7 @@ Route-level code splitting is enabled: every screen is a separate lazy chunk, an
 
 | Chunk group | Raw / gzip |
 | --- | --- |
-| Entry (`index`) | 98.28 kB / 30.19 kB |
+| Entry (`index`) | 99.83 kB / 30.85 kB |
 | App screens (lazy) | 0.6 kB–22.1 kB each |
 | `react-vendor` | 143.05 kB / 45.82 kB |
 | `motion-vendor` | 111.79 kB / 36.77 kB |

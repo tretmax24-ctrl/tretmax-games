@@ -82,6 +82,7 @@ describe('role visibility', () => {
     expect(screen.getByLabelText('Display name')).toBeInTheDocument()
     expect(screen.getByLabelText('City')).toBeInTheDocument()
     expect(screen.getByLabelText('Bio')).toBeInTheDocument()
+    expect(screen.getByLabelText('Profile picture')).toBeInTheDocument()
     expect(screen.queryByText('Profile visibility')).toBeNull()
   })
 })

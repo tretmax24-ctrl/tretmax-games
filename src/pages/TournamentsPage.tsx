@@ -421,7 +421,7 @@ export function TournamentDetailPage() {
                     return (
                       <div key={id} className="flex flex-wrap items-center justify-between gap-3 border border-line bg-raised p-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          <Avatar name={player?.handle ?? id} size="xs" />
+                          <Avatar name={player?.handle ?? id} avatarUrl={player?.avatarUrl} size="xs" />
                           <span className="min-w-0 truncate text-sm text-text">@{player?.handle ?? id}</span>
                         </div>
                         <StatusChip tone={isCheckedIn ? 'success' : 'neutral'}>
@@ -581,11 +581,11 @@ export function TournamentDetailPage() {
   )
 }
 
-function ParticipantChip({ id, players }: { id: string; players?: Array<{ id: string; handle: string }> }) {
+function ParticipantChip({ id, players }: { id: string; players?: Array<{ id: string; handle: string; avatarUrl?: string }> }) {
   const player = players?.find((item) => item.id === id)
   return (
     <span className="flex items-center gap-1.5 border border-line bg-raised py-0.5 pl-0.5 pr-2.5">
-      <Avatar name={player?.handle ?? id} size="xs" />
+      <Avatar name={player?.handle ?? id} avatarUrl={player?.avatarUrl} size="xs" />
       <span className="text-[10px] text-muted">{player?.handle ?? id}</span>
     </span>
   )

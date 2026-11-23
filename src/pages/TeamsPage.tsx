@@ -161,7 +161,7 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
         <div className="flex -space-x-2">
           {members.slice(0, 4).map((member) => (
             <div key={member.id} className="rounded-full ring-2 ring-ink-900">
-              <Avatar name={member.handle} gradient={member.avatarGradient} size="xs" />
+              <Avatar name={member.handle} avatarUrl={member.avatarUrl} gradient={member.avatarGradient} size="xs" />
             </div>
           ))}
         </div>

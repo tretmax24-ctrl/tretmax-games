@@ -90,7 +90,7 @@ export function DashboardPage() {
           <p className="eyebrow mb-5">Player operations</p>
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-center gap-5">
-              <Avatar name={player.handle} size="lg" ring />
+              <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="lg" ring />
               <div>
                 <p className="text-xs text-muted">Welcome back,</p>
                 <h1 className="font-display text-3xl font-semibold tracking-tight text-text">@{handle ?? player.handle}</h1>

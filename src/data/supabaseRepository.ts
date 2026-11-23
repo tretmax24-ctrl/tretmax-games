@@ -1,5 +1,6 @@
 import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
+import { getLocalAvatar, setLocalAvatar } from '@/lib/localAvatar'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
 import { uid } from '@/lib/utils'
 import type {
@@ -318,11 +319,13 @@ export const mapPlayer = (row: Row, context: PlayerContext): Player => {
     winRate: number(stats.win_rate),
   }
 
+  const localAvatar = getLocalAvatar(row.id)
   return {
     id: row.id,
     handle: row.handle,
     displayName: row.display_name,
     avatarGradient: row.avatar_gradient,
+    ...(localAvatar ? { avatarUrl: localAvatar } : {}),
     country: row.country,
     city: row.city,
     joinedAt: row.joined_at,
@@ -584,6 +587,9 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       if (patch.city !== undefined) columns.city = patch.city
       if (patch.country !== undefined) columns.country = patch.country
       if (patch.avatarGradient !== undefined) columns.avatar_gradient = patch.avatarGradient
+      // No Storage bucket or picture column exists in this release; the
+      // picture is a validated data URL kept on this device only.
+      if (patch.avatarUrl !== undefined) setLocalAvatar(id, patch.avatarUrl)
       if (patch.mainGame !== undefined) columns.main_game = patch.mainGame
       if (patch.verified !== undefined) columns.verified = patch.verified
 

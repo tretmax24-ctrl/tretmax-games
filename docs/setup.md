@@ -51,15 +51,16 @@ Apply all seven in filename order to a fresh project; the forward-fix migrations
 
 ## Local workspace reset
 
-The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. The keys are retained for compatibility with existing offline workspaces:
+The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. Profile pictures are part of the player state; Supabase mode additionally uses `tretmax:avatar:v1` for device-local pictures. These keys are retained for compatibility with existing offline workspaces:
 
 ```js
 localStorage.removeItem('tretmax:demo-state:v1')
 localStorage.removeItem('tretmax:auth:v1')
+localStorage.removeItem('tretmax:avatar:v1')
 location.reload()
 ```
 
-**Supabase mode** keeps the session in Supabase Auth storage and all data in Postgres. Sign out to clear the session. Do not delete rows by hand in a shared project.
+**Supabase mode** keeps the session in Supabase Auth storage and all data in Postgres. Profile pictures are the exception: they are cropped locally and never uploaded, because this release has no Storage bucket or picture column. Sign out to clear the session. Do not delete rows by hand in a shared project.
 
 ## Fonts and motion assets
 

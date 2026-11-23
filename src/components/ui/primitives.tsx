@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
 import { AlertTriangle, Inbox } from 'lucide-react'
+import { isProfilePictureSource } from '@/lib/profilePicture'
 import { cn, initials } from '@/lib/utils'
 
 /* ---------------- Button ---------------- */
@@ -222,10 +223,12 @@ export function ProgressBar({
 /* ---------------- Avatar ---------------- */
 export function Avatar({
   name,
+  avatarUrl,
   size = 'md',
   ring,
 }: {
   name: string
+  avatarUrl?: string
   gradient?: string
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
   ring?: boolean
@@ -240,13 +243,17 @@ export function Avatar({
   return (
     <div
       className={cn(
-        'grid shrink-0 place-items-center rounded-full border border-line bg-surface-raised font-display font-semibold text-text',
+        'grid shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-surface-raised font-display font-semibold text-text',
         sizes[size],
         ring && 'ring-2 ring-accent/70 ring-offset-2 ring-offset-canvas',
       )}
       aria-label={name}
     >
-      {initials(name)}
+      {isProfilePictureSource(avatarUrl) ? (
+        <img data-profile-picture src={avatarUrl} alt="" aria-hidden="true" className="h-full w-full object-cover" />
+      ) : (
+        initials(name)
+      )}
     </div>
   )
 }

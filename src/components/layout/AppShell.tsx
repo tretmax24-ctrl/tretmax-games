@@ -160,6 +160,12 @@ function UserMenu() {
   const [menuError, setMenuError] = useState('')
   const navigate = useNavigate()
   useEscape(open, () => setOpen(false))
+  const { data: currentPlayer } = useQuery({
+    queryKey: queryKeys.player(playerId ?? 'anonymous'),
+    queryFn: () => repository.getPlayer(playerId!),
+    enabled: Boolean(playerId),
+    staleTime: 60_000,
+  })
 
   if (!playerId) {
     return (
@@ -184,7 +190,7 @@ function UserMenu() {
           setOpen((value) => !value)
         }}
       >
-        <Avatar name={handle ?? email ?? 'Player'} size="sm" />
+        <Avatar name={handle ?? email ?? 'Player'} avatarUrl={currentPlayer?.avatarUrl} size="sm" />
         <ChevronDown className={cn('h-3.5 w-3.5 text-muted', open && 'rotate-180')} aria-hidden="true" />
       </button>
       {open && (

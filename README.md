@@ -17,6 +17,7 @@ The app runs in one of two explicitly selected modes. **Local workspace** (defau
 - Teams listing and team creation
 - Notification centre with read/unread state and explicit refresh
 - Role-based operations access from account role plus repository staff/team assignments
+- Profile pictures cropped in the browser; stored in the local workspace, or on this device in Supabase mode
 - Operations console: overview, tournaments, players, matches, finance, content, staff, settings, plus result/dispute/audit tools and a local/server-backed audit trail
 - Supabase mode: tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from stored rows
 - Purposeful, one-shot motion that honours `prefers-reduced-motion`

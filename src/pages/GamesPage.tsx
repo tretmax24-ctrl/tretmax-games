@@ -283,7 +283,7 @@ export function GameDetailPage() {
                   return (
                     <div key={entry.playerId} className="flex items-center gap-3">
                       <span className="numeric w-4 text-xs font-semibold text-muted">{entry.rank}</span>
-                      <Avatar name={player.handle} size="sm" />
+                      <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="sm" />
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-text">@{player.handle}</span>
                       <AnimatedNumber value={entry.rankPoints} className="text-xs font-semibold text-accent" />
                     </div>
