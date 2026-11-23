@@ -1,0 +1,144 @@
+import { useState } from 'react'
+import { Badge, Button, EmptyState, Panel } from '@/components/ui/primitives'
+import { getDemoWallet, simulateTransaction, type DemoTransaction } from '@/lib/demoPayments'
+import { formatCurrency, formatDateTime } from '@/lib/utils'
+
+type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
+
+const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
+const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
+
+export function WalletPage() {
+  const [wallet, setWallet] = useState(getDemoWallet)
+  const [amount, setAmount] = useState('')
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  async function runSimulation(kind: SimulationKind) {
+    const raw = amount.trim()
+    if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
+      setError(INVALID_AMOUNT_MESSAGE)
+      setStatus('')
+      return
+    }
+
+    setError('')
+    try {
+      const transaction = await simulateTransaction({
+        type: kind,
+        amount: Number(raw),
+        label: kind === 'deposit' ? 'Demo deposit' : 'Demo withdrawal',
+      })
+      setWallet(getDemoWallet())
+      setAmount('')
+      setStatus(`${kind === 'deposit' ? 'Deposit' : 'Withdrawal'} simulated: ${formatCurrency(transaction.amount)}.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Simulation could not be completed.')
+      setStatus('')
+    }
+  }
+
+  return (
+    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mb-6">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Wallet (demo)</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+          Try wallet flows against a local ledger. Nothing entered here reaches a payment provider.
+        </p>
+      </div>
+
+      <div
+        role="note"
+        className="mb-6 border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-warning"
+      >
+        Demo only — no money moves. No payment provider is connected.
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="space-y-6">
+          <Panel className="p-5">
+            <p className="text-xs font-medium text-muted">Balance</p>
+            <p aria-label="Demo wallet balance" className="numeric mt-2 font-display text-3xl font-semibold text-text">
+              {formatCurrency(wallet.balance)}
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-muted">Display-only UGX in this local demo wallet.</p>
+          </Panel>
+
+          <Panel className="p-5">
+            <h2 className="font-display text-lg font-semibold text-text">Simulate a transaction</h2>
+            <label htmlFor="demo-wallet-amount" className="mt-4 block text-xs font-medium text-muted">
+              Amount (UGX)
+            </label>
+            <input
+              id="demo-wallet-amount"
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              className="mt-1.5 w-full rounded border border-line bg-surface-raised px-3 py-2 text-sm text-text"
+              value={amount}
+              onChange={(event) => {
+                setAmount(event.target.value)
+                if (error) setError('')
+              }}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? AMOUNT_ERROR_ID : undefined}
+            />
+            {error && (
+              <p id={AMOUNT_ERROR_ID} role="alert" className="mt-2 text-xs text-danger">
+                {error}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void runSimulation('deposit')}>
+                Simulate deposit
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => void runSimulation('withdrawal')}>
+                Simulate withdrawal
+              </Button>
+            </div>
+            <p role="status" aria-live="polite" className="mt-3 min-h-5 text-xs text-muted">
+              {status}
+            </p>
+          </Panel>
+        </div>
+
+        <div>
+          <div className="mb-3">
+            <h2 className="font-display text-lg font-semibold text-text">Transactions</h2>
+            <p className="mt-1 text-xs text-muted">Newest entries appear first.</p>
+          </div>
+          {wallet.transactions.length === 0 ? (
+            <EmptyState title="No transactions yet" description="Simulate a deposit to record your first entry." />
+          ) : (
+            <Panel>
+              <ul>
+                {[...wallet.transactions].reverse().map((transaction) => {
+                  const isCredit = transaction.type === 'deposit' || transaction.type === 'prize'
+                  return (
+                    <li key={transaction.id} className="data-row">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-text">{transaction.label}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <Badge tone={isCredit ? 'success' : 'warning'}>{transaction.type}</Badge>
+                          <Badge tone={transaction.status === 'completed' ? 'neutral' : 'info'}>{transaction.status}</Badge>
+                          <time dateTime={transaction.createdAt} className="text-xs text-muted">
+                            {formatDateTime(transaction.createdAt)}
+                          </time>
+                        </div>
+                      </div>
+                      <span className={`numeric shrink-0 text-sm font-semibold ${isCredit ? 'text-success' : 'text-text'}`}>
+                        {isCredit ? '+' : '-'}
+                        {formatCurrency(transaction.amount)}
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Panel>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
