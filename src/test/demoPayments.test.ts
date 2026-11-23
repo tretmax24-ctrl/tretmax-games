@@ -77,6 +77,20 @@ describe('demo payment ledger', () => {
     expect(getDemoWallet()).toEqual(before)
   })
 
+  it('rejects an out-of-union transaction type without mutating the ledger', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 100, label: 'Starting credit' })
+    const before = getDemoWallet()
+    const invalidInput = {
+      type: 'bonus',
+      amount: 50,
+      label: 'Unsupported type',
+    } as unknown as Parameters<typeof simulateTransaction>[0]
+
+    await expect(simulateTransaction(invalidInput)).rejects.toThrow(/unsupported transaction type/i)
+
+    expect(getDemoWallet()).toEqual(before)
+  })
+
   it('recovers from unreadable stored JSON with a zero balance', () => {
     localStorage.setItem(STORAGE_KEY, '{not-json')
 

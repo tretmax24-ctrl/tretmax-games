@@ -103,6 +103,15 @@ export async function simulateTransaction(input: {
   amount: number
   label: string
 }): Promise<DemoTransaction> {
+  if (
+    input.type !== 'deposit' &&
+    input.type !== 'withdrawal' &&
+    input.type !== 'entry_fee' &&
+    input.type !== 'prize'
+  ) {
+    throw new Error('Unsupported transaction type.')
+  }
+
   if (!Number.isInteger(input.amount) || input.amount <= 0) {
     throw new Error('Amount must be a positive integer number of UGX.')
   }

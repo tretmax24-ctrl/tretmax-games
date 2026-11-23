@@ -59,7 +59,7 @@ export function WalletPage() {
           <Panel className="p-5">
             <p className="text-xs font-medium text-muted">Balance</p>
             <p aria-label="Demo wallet balance" className="numeric mt-2 font-display text-3xl font-semibold text-text">
-              {formatCurrency(wallet.balance)}
+              {wallet.balance === 0 ? 'UGX 0' : formatCurrency(wallet.balance)}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-muted">Display-only UGX in this local demo wallet.</p>
           </Panel>

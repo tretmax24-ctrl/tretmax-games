@@ -24,7 +24,7 @@ describe('WalletPage demo shell', () => {
 
     expect(screen.getByRole('heading', { name: 'Wallet (demo)' })).toBeInTheDocument()
     expect(screen.getByText(BANNER)).toBeInTheDocument()
-    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('Free')
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 0')
     expect(screen.getByText('No transactions yet')).toBeInTheDocument()
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
