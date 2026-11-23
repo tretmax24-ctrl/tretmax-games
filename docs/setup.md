@@ -41,7 +41,7 @@ Migrations live in `supabase/migrations/` and are applied in order:
 | --- | --- |
 | `0001_schema.sql` | Tables, derived views, grants, RLS policies, invariant and audit triggers |
 | `0002_hardening.sql` | Pinned `search_path` on functions, extra policy/foreign-key indexes |
-| `0003_seed_sample_data.sql` | Seed fixture data as explicitly labelled sample rows |
+| `0003_seed_sample_data.sql` | Seed the starting fixture catalogue for new projects |
 | `0004_auth_signup.sql` | `auth.users` trigger that creates a player, stats, profile and default `player` role on signup |
 | `0005_admin_writes.sql` | Admin tournament grants/policies and admin check-in override for databases that applied the earlier schema |
 | `0006_audit_actor.sql` | Fixes the audit writer's actor lookup to use `players.handle` |

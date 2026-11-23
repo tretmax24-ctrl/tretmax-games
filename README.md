@@ -48,6 +48,8 @@ npm run analyze    # build with an interactive bundle report in dist/stats.html
 
 Screens are route-level code-split. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled, and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test e2e/visual.spec.ts --update-snapshots"` on Windows — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs against the local workspace.
 
+Full verification, in order: `npm test`, `npm run typecheck`, `npm run build`, `npm audit --omit=dev`, `git diff --check`, then `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test --config=playwright.debug.config.ts --reporter=line"` (isolated port 5174, no stale-server reuse). There is no `lint` script in this repository.
+
 ## Supabase mode
 
 Copy `.env.example` to `.env` and set:

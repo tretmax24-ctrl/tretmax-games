@@ -6,7 +6,7 @@
 src/pages            screens (routing targets)
 src/components       presentation: ui primitives, cards, layout, motion
 src/features         (reserved for larger feature modules as they grow)
-src/data             repository contract + mock and Supabase implementations + fixtures
+src/data             repository contract + local-workspace and Supabase implementations + fixtures
 src/lib              formatting, validation helpers, ranking math, query client,
                      Supabase client, auth adapter, data-source-aware copy
 src/store            Zustand client state (local workspace session or hydrated Supabase profile)
@@ -15,7 +15,7 @@ supabase/            migrations (schema, RLS, triggers, seed, auth signup)
 
 Screens call `Repository` methods through TanStack Query and never call a concrete implementation. `src/data/index.ts` selects the implementation at module load:
 
-- `mockRepository` — the local workspace implementation: default, browser-only, no network.
+- `mockRepository` — the local workspace implementation (legacy module name): default, browser-only, no network.
 - `supabaseRepository` — selected when `VITE_DATA_SOURCE=supabase` and both Supabase env values are present. Incomplete configuration exposes `configurationError` and renders a setup screen; no local fallback is used.
 
 ## Data flow
@@ -43,12 +43,12 @@ Screens call `Repository` methods through TanStack Query and never call a concre
 
 `player_stats.win_rate` is a generated column. Money columns are whole `bigint` UGX with an explicit currency code; no wallet, ledger or payment tables exist.
 
-## Admin command center
+## Operations console
 
 - Route: `/admin/*` (guarded by `RequireAdmin`).
 - Screens: `src/pages/admin/AdminPage.tsx` — overview, tournaments, registrations, result review, disputes, activity log.
 - Admin reads/writes use the same `Repository` methods in both modes.
-- **Local workspace:** the account role and repository staff/team assignments drive permissions. There is no role preview or one-click escalation.
+- **Local workspace:** the account role and repository staff/team assignments drive permissions. There is no role-override control or one-click escalation.
 - **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. Non-admin users see "Operations access required" with no way to escalate. `user_roles` has no client INSERT/UPDATE/DELETE grant, and `audit_entries` is append-only via triggers.
 
 ## Ranking methodology

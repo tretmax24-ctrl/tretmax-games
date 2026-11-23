@@ -8,7 +8,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 - Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel.
 - No Edge Functions in v1. Owner assignment is a protected server-side SQL operation (or a future Edge Function), not a UI action.
 - **Local workspace:** email authentication creates a local session; no passwords are sent or stored. Permissions come from the account role and repository staff/team assignments; there is no client role preview or bypass.
-- **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account privacy controls are still display-only.
+- **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account settings that need server storage are not exposed in this release.
 - There is no Supabase-mode E2E suite; Playwright runs against the local workspace only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc. The new RLS helpers in migration `0007_rbac_matchups.sql` still need those smoke checks on a real project before production use.
 
 ## Tournament engine
@@ -29,7 +29,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 
 ## Administration
 
-**Crystal Ops command center is role-aware** in both modes: overview, tournaments, players, matches, finance, content, staff and settings modules, plus the legacy result/dispute/audit tools. Access is derived from seven role categories (Owner/Super Admin, tournament manager, match referee, finance officer, team captain, player and visitor) through `src/lib/rbac.ts`; in Supabase mode staff assignments are scoped by tournament and enforced by RLS.
+**The Tretmax Ops console is role-aware** in both modes: overview, tournaments, players, matches, finance, content, staff and settings modules, plus the legacy result/dispute/audit tools. Access is derived from seven role categories (Owner/Super Admin, tournament manager, match referee, finance officer, team captain, player and visitor) through `src/lib/rbac.ts`; in Supabase mode staff assignments are scoped by tournament and enforced by RLS.
 
 **Working in the local workspace:** operational overview with derived telemetry, tournament creation and status changes, bracket generation, participant check-in, result submission and referee approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail. Access is derived from the account role and repository assignments.
 
@@ -46,7 +46,7 @@ Things explicitly **not implemented** in this slice. Nothing here is faked with 
 ## Polish
 
 - Route-level code splitting, bundle analysis, unit/component tests (Vitest + Testing Library), automated axe-core accessibility checks and Playwright E2E tests at real mobile/tablet/desktop viewport sizes are in place. See `docs/deployment.md` for bundle figures.
-- The E2E suite caught and now prevents real defects: horizontal overflow from decorative effects, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked notices, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (the ticker and chart animations never stopped, which also made screenshots unstable).
+- The E2E suite caught and now prevents real defects: horizontal overflow from decorative effects, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked notices, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (chart animations never stopped, which also made screenshots unstable). All motion is now one-shot or interaction-driven, stops under reduced motion or the persisted pause control, and renders its final state.
 - Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop, tablet and mobile, with animations captured at a deterministic reduced-motion frame.
 - Automated snapshots cannot replace a full manual WCAG audit, and platform-specific baselines need deliberate regeneration after browser/OS upgrades.
 - Still missing: a full manual WCAG audit.

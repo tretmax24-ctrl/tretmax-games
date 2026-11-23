@@ -20,13 +20,13 @@ adapter plugs in, and the gates that must be cleared before any money code is wr
 
 | Concern | Current state | Location |
 |---|---|---|
-| Entry fees / prize pools | Descriptive sample configuration only; never charged | `src/data/fixtures/tournaments.ts`, `src/types/index.ts` |
+| Entry fees / prize pools | Descriptive configuration only; never charged | `src/data/fixtures/tournaments.ts`, `src/types/index.ts` |
 | Currency formatting | Read-only `formatCurrency` helper, default `UGX` | `src/lib/utils.ts` |
-| Paid-event disclosure | User-facing notice: “Wallet is in demo state — no charges are made.” | `src/pages/TournamentsPage.tsx` |
-| Admin disclosure | “Entry fees and prize pools are sample configuration — no payments are processed.” | `src/pages/admin/TournamentsScreen.tsx`, `src/pages/admin/OverviewScreen.tsx` |
-| Shell disclosure | “Sample data · no live payments or server-backed accounts.” | `src/components/layout/AppShell.tsx` |
+| Paid-event disclosure | “Entry fees are recorded against the event. No charges are made in this workspace.” | `src/pages/TournamentsPage.tsx` |
+| Admin disclosure | “Fees and prize pools are descriptive only.” | `src/pages/admin/TournamentsScreen.tsx`, `src/pages/admin/OverviewScreen.tsx` |
+| Read-only disclosure | “Read-only in this release” on finance and content; the shell names the active data source without a sample-data banner | `src/pages/admin/FinanceScreen.tsx`, `src/pages/admin/ContentScreen.tsx`, `src/components/layout/AppShell.tsx` |
 | Environment contract | Only the Supabase publishable key is read; no payment credential is accepted | `README.md`, `src/lib/supabase.ts`, `src/test/env-contract.test.ts` |
-| Data contract | `Repository` has no finance method; no money table exists in mock or Supabase mode | `src/data/repository.ts`, `supabase/` |
+| Data contract | `Repository` has no finance method; no money table exists in local or Supabase mode | `src/data/repository.ts`, `supabase/` |
 
 There is **no** wallet UI, payment intent, ledger, payout, refund, or transaction table in this
 repository. Do not add one until the release gate below is signed off.
@@ -44,10 +44,10 @@ repository. Do not add one until the release gate below is signed off.
    reconciliation against ledger postings. Provider secrets stay server-side, never in `VITE_*`.
 4. **Client seam.** Extend `Repository` with a small, read-mostly finance surface (intent status,
    prize award status). Keep the existing UI untouched except for the disclosure strings listed
-   above; mock mode must continue to run with zero network and zero money movement.
+   above; the local workspace must continue to run with zero network and zero money movement.
 5. **Operations.** Financial review, reconciliation queue, refund approval, payout approval and
    immutable audit export belong in a future protected admin area, separate from the current
-   Crystal Ops command center.
+   competition-control operations console.
 6. **Release gate.** Do not enable until all of the following are true:
    - providers contracted and credentials provisioned server-side;
    - KYC/AML, tax and consumer-protection review completed for Uganda;
@@ -61,7 +61,7 @@ repository. Do not add one until the release gate below is signed off.
 
 - Do not introduce a runtime dependency for a payment SDK.
 - Do not add money columns to `tournaments` or any existing table.
-- Do not change the mock-mode default or make any screen require a payment provider.
+- Do not change the local-workspace default or make any screen require a payment provider.
 - Do not present donation, tip, top-up, withdrawal or payout UI.
 - Do not replace the descriptive entry-fee/prize-pool copy with live balances.
 
