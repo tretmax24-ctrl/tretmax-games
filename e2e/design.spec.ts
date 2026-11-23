@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test'
 /**
  * Crystal Broadcast design contract for the landing hero.
  *
- * Motion is on by default; OS prefers-reduced-motion and the persisted pause
- * control are the two off switches. These assertions pin the decorative layers,
- * the motion-state attributes, and the requirement that the hero live card is
- * driven by real repository data instead of hardcoded standings copy.
+ * Motion is on by default; OS prefers-reduced-motion is the only off switch.
+ * These assertions pin the decorative layers, the motion-state attributes,
+ * and the requirement that the hero live card is driven by real repository
+ * data instead of hardcoded standings copy.
  */
 test.describe('Crystal Broadcast hero', () => {
   test('omits the legacy arena orbs and scan sweep', async ({ page }) => {
@@ -25,18 +25,11 @@ test.describe('Crystal Broadcast hero', () => {
     await expect(page.locator('[data-motion="off"]').first()).toBeVisible()
   })
 
-  test('pause control is labelled and persists across reload', async ({ page }) => {
+  test('has no in-app motion pause control', async ({ page }) => {
     await page.goto('/')
 
-    const pause = page.getByRole('button', { name: 'Pause motion' })
-    await expect(pause).toBeVisible()
-    await pause.click()
-
-    await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible()
-    expect(await page.evaluate(() => localStorage.getItem('tretmax:motion'))).toBe('paused')
-
-    await page.reload()
-    await expect(page.getByRole('button', { name: 'Resume motion' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /pause motion|resume motion/i })).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('tretmax:motion'))).toBeNull()
   })
 
   test('hero live card shows the first featured fixture tournament', async ({ page }) => {

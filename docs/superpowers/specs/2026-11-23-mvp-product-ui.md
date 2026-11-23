@@ -56,7 +56,7 @@ Motion is a state language, not decoration. Every animation is one-shot or inter
 - `BracketFlow` draws connector paths with `pathLength` when the bracket tab is focused; static under reduced motion.
 - `SuccessSignal` is a one-shot vector check draw on registration, check-in and result submission. No autoplaying Lottie.
 - `StatusChip` uses a short opacity/color transition only when a status actually changes; no infinite pulse.
-- A persisted “Pause motion and live updates” control in the shell provides the global pause required by WCAG 2.2.2.
+- `prefers-reduced-motion` is the single motion off switch; no in-app pause control is shipped.
 
 ## Asset provenance
 

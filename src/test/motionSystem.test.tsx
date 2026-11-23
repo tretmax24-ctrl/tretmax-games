@@ -1,7 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AnimatedNumber, PageTransition, ProgressTrack } from '@/components/motion/Motion'
-import { MotionControls } from '@/components/motion/MotionControls'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 
 type ChangeListener = (event: MediaQueryListEvent) => void
@@ -33,10 +32,6 @@ function mockMotionQuery(initial: boolean) {
     },
   }
 }
-
-beforeEach(() => {
-  localStorage.clear()
-})
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -96,18 +91,5 @@ describe('purposeful motion system', () => {
 
     expect(screen.getByRole('progressbar', { name: 'Slots filled' })).toHaveAttribute('aria-valuenow', '3')
     expect(container.querySelector('.progress-track > span')).toHaveStyle({ width: '75%' })
-  })
-
-  it('persists the global motion pause control', () => {
-    mockMotionQuery(false)
-    render(<MotionControls />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Pause motion' }))
-
-    expect(localStorage.getItem('tretmax:motion')).toBe('paused')
-    expect(screen.getByRole('button', { name: 'Resume motion' })).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Resume motion' }))
-    expect(localStorage.getItem('tretmax:motion')).toBe('on')
   })
 })

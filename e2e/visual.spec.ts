@@ -14,14 +14,13 @@ const routes: VisualRoute[] = [
 /**
  * Pixel baselines catch visual regressions that DOM assertions cannot see —
  * a clipped card or shifted layout still passes axe and the overflow test.
- * Reduced motion and the persisted pause flag settle every entrance, number
- * and connector at a deterministic final frame before capture.
+ * Reduced motion settles every entrance, number and connector at a
+ * deterministic final frame before capture.
  */
 for (const route of routes) {
   test(`${route.name} matches its visual baseline`, async ({ page }) => {
     test.setTimeout(90_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.addInitScript(() => localStorage.setItem('tretmax:motion', 'paused'))
     if (route.auth === 'operator') {
       await page.addInitScript(() => {
         localStorage.setItem('tretmax:auth:v1', JSON.stringify({

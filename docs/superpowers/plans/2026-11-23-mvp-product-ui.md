@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Post-completion change:** The persisted in-app pause control (`MotionControls`) was removed at the user's request. OS `prefers-reduced-motion` is now the only motion off switch; the historical Task 4 steps below describe the original implementation.
+
 **Goal:** Turn Tretmax Games into a credible local-first/Supabase-ready MVP with a competition-control visual system and purposeful, accessible motion.
 
 **Architecture:** Keep the existing `Repository`, auth adapter, RLS/RBAC and route structure. Replace demo framing with explicit local-workspace mode, self-host typography, introduce a token-driven design/motion layer, then rebuild the public and private screens around real repository data. Preserve tested hooks and accessibility contracts.

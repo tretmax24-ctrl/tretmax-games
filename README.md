@@ -19,7 +19,7 @@ The app runs in one of two explicitly selected modes. **Local workspace** (defau
 - Role-based operations access from account role plus repository staff/team assignments
 - Operations console: overview, tournaments, players, matches, finance, content, staff, settings, plus result/dispute/audit tools and a local/server-backed audit trail
 - Supabase mode: tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from stored rows
-- Purposeful, one-shot motion that honours `prefers-reduced-motion` and a persistent pause control
+- Purposeful, one-shot motion that honours `prefers-reduced-motion`
 
 ## Stack
 
@@ -27,7 +27,7 @@ React 18 · TypeScript · Vite · Tailwind CSS · Framer Motion · TanStack Quer
 
 ## Visual and motion system
 
-The interface uses a dense competition-control system: `#070A0F` canvas, `#0D131C` panels, hairline rules, tabular scoreboard numerals, explicit status chips and a single champagne accent. Inter and Oxanium are self-hosted; see `public/fonts/LICENSES.md`. Motion is interaction-driven or a one-shot entrance (≤320 ms, transform/opacity/path length only), never decorative or looping. It stops under `prefers-reduced-motion` or the in-app pause control, and every animation renders its final state. No emoji are used.
+The interface uses a dense competition-control system: `#070A0F` canvas, `#0D131C` panels, hairline rules, tabular scoreboard numerals, explicit status chips and a single champagne accent. Inter and Oxanium are self-hosted; see `public/fonts/LICENSES.md`. Motion is interaction-driven or a one-shot entrance (≤320 ms, transform/opacity/path length only), never decorative or looping. It stops under `prefers-reduced-motion`, and every animation renders its final state. No emoji are used.
 
 ## Quick start
 

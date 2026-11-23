@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import { ProgressBar } from '@/components/ui/primitives'
-import { isMotionPaused, useMotionPaused } from './MotionControls'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatLabels } from '@/data/fixtures/games'
 import { tournamentStatusCopy } from '@/lib/statusCopy'
@@ -14,16 +13,15 @@ function osPrefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia?.(reducedMotionQuery).matches === true
 }
 
-/** True for OS reduced motion or the in-app pause control. */
+/** True when the OS requests reduced motion. */
 export function prefersReducedMotion() {
-  return osPrefersReducedMotion() || isMotionPaused()
+  return osPrefersReducedMotion()
 }
 
 export type MotionPreference = 'on' | 'off'
 
-/** Live OS preference plus the persisted pause control. Motion never hides content. */
+/** Live OS preference. Motion never hides content. */
 export function useMotionPreference(): MotionPreference {
-  const paused = useMotionPaused()
   const [osReduced, setOsReduced] = useState(osPrefersReducedMotion)
 
   useEffect(() => {
@@ -35,7 +33,7 @@ export function useMotionPreference(): MotionPreference {
     return () => query.removeEventListener('change', update)
   }, [])
 
-  return paused || osReduced ? 'off' : 'on'
+  return osReduced ? 'off' : 'on'
 }
 
 /** Short one-shot entrance; a disabled preference starts at the final frame. */
@@ -133,8 +131,8 @@ export function CrystalScan(_props: { className?: string }) {
 }
 
 /**
- * Counts to a real value once. Reduced motion and the pause control render the
- * final number immediately; no interval or ambient loop is ever started.
+ * Counts to a real value once. Reduced motion renders the final number
+ * immediately; no interval or ambient loop is ever started.
  */
 export function AnimatedNumber({
   value,
