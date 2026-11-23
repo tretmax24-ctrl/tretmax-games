@@ -26,6 +26,7 @@ const NotificationsPage = lazy(() =>
   import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 )
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
+const HelpPage = lazy(() => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })))
 const AdminPage = lazy(() => import('@/pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })))
 
@@ -71,6 +72,7 @@ function AppRoutes() {
           <Route path="/tournaments/:tournamentId" element={<TournamentDetailPage />} />
           <Route path="/leaderboards" element={<LeaderboardsPage />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/help" element={<HelpPage />} />
           <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
           <Route path="/teams" element={<RequireAuth><TeamsPage /></RequireAuth>} />

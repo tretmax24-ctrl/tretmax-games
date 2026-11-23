@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 /**
@@ -205,5 +206,40 @@ test.describe('Profile pictures', () => {
     await expect(page.locator('main [data-profile-picture]').first()).toBeVisible()
     await page.reload()
     await expect(page.locator('main [data-profile-picture]').first()).toBeVisible()
+  })
+})
+
+test.describe('Help centre', () => {
+  test('loads publicly, filters answers, accepts keyboard focus and passes axe', async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.goto('/help')
+    await expect(page.getByRole('heading', { level: 1, name: 'Help centre' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-help-topic]')).toHaveCount(6)
+
+    const search = page.getByRole('searchbox', { name: 'Search help answers' })
+    for (let tab = 0; tab < 20; tab += 1) {
+      await page.keyboard.press('Tab')
+      if (await search.evaluate((element) => element === document.activeElement)) break
+    }
+    await expect(search).toBeFocused()
+
+    await search.fill('captaincy')
+    await expect(page.locator('[data-faq-entry]')).toHaveCount(1)
+    await expect(page.locator('[data-faq-entry]')).toContainText('What can a captain manage?')
+
+    await search.fill('zzz-no-such-answer')
+    await expect(page.getByText('No matching answers')).toBeVisible()
+    await expect(page.locator('[data-faq-entry]')).toHaveCount(0)
+
+    await search.fill('')
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    const summary = violations.map(
+      (violation) =>
+        `${violation.id} (${violation.impact}): ${violation.nodes.length} node(s) — ${violation.nodes
+          .map((node) => node.target.join(' '))
+          .slice(0, 6)
+          .join(', ')}`,
+    )
+    expect(summary).toEqual([])
   })
 })

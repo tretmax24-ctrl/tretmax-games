@@ -1,0 +1,196 @@
+import { useState } from 'react'
+import { Mail } from 'lucide-react'
+import { PageHeader, Panel, StatusChip } from '@/components/ui/primitives'
+
+export interface HelpEntry {
+  question: string
+  answer: string
+}
+
+export interface HelpTopic {
+  title: string
+  entries: HelpEntry[]
+}
+
+export const helpTopics: HelpTopic[] = [
+  {
+    title: 'Getting started',
+    entries: [
+      {
+        question: 'What can I do before signing in?',
+        answer:
+          'Anyone can browse games, tournaments and this help centre. Sign in to register, check in, manage a team or edit your profile.',
+      },
+      {
+        question: 'Where are rooms, join links and team chat?',
+        answer:
+          'Rooms, join links and captain-to-member chat are not available yet. Coordinate through an external channel, and watch the tournament brief for official room details.',
+      },
+    ],
+  },
+  {
+    title: 'Teams',
+    entries: [
+      {
+        question: 'How do I join or create a team?',
+        answer:
+          'Create a team at /teams. A captain can invite players by handle, and the invited player accepts the invitation to join the roster.',
+      },
+      {
+        question: 'What can a captain manage?',
+        answer: 'The captain can remove members and transfer captaincy from the team roster.',
+      },
+    ],
+  },
+  {
+    title: 'Tournaments & check-in',
+    entries: [
+      {
+        question: 'Where do I register and check in?',
+        answer:
+          'Registration and check-in happen on the tournament detail page. Register for the event, then use Check in now when check-in opens.',
+      },
+      {
+        question: 'Can an admin confirm my check-in?',
+        answer:
+          'A check-in confirmation appears once your check-in is recorded. An admin override also exists for cases where a participant needs help checking in.',
+      },
+    ],
+  },
+  {
+    title: 'Results & disputes',
+    entries: [
+      {
+        question: 'When does a submitted result count?',
+        answer:
+          'Results need referee approval before they are final. Evidence is text-only in this release, so add the relevant details in the evidence note.',
+      },
+      {
+        question: 'How are disputes resolved?',
+        answer:
+          'Staff review disputes and record resolution notes on the outcome. Evidence is text-only in this release.',
+      },
+    ],
+  },
+  {
+    title: 'Account & profile',
+    entries: [
+      {
+        question: 'How do I change my profile picture?',
+        answer:
+          'Profile pictures are cropped locally in your browser before they are saved. In Supabase mode they stay on the device and are not uploaded.',
+      },
+      {
+        question: 'Where do I see my alerts?',
+        answer: 'Open the bell menu in the header, or the Notifications page, to read and clear your alerts.',
+      },
+    ],
+  },
+  {
+    title: 'Operations access',
+    entries: [
+      {
+        question: 'How do I get access to the operations console?',
+        answer:
+          'The operations console is at /admin/overview. Local workspace admin access requires an admin/owner session role; there is no in-app promotion. Supabase roles are server-assigned.',
+      },
+    ],
+  },
+]
+
+export function HelpPage() {
+  const [query, setQuery] = useState('')
+  const needle = query.trim().toLowerCase()
+  const visibleTopics = helpTopics
+    .map((topic) => ({
+      ...topic,
+      entries: topic.entries.filter((entry) =>
+        `${entry.question} ${entry.answer}`.toLowerCase().includes(needle),
+      ),
+    }))
+    .filter((topic) => topic.entries.length > 0)
+
+  return (
+    <div data-help-centre>
+      <section className="border-b border-line bg-surface" aria-labelledby="help-title">
+        <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+          <PageHeader
+            title={<span id="help-title">Help centre</span>}
+            description="Answers to the questions players ask most, from team access to results and check-in."
+            badge={<StatusChip tone="accent" dot>Public guide</StatusChip>}
+            action={
+              <div className="w-full sm:w-72">
+                <label htmlFor="help-search" className="mb-2 block text-xs font-medium text-muted">
+                  Search help answers
+                </label>
+                <input
+                  id="help-search"
+                  type="search"
+                  className="field"
+                  placeholder="Question or answer text"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+            }
+          />
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8" aria-label="Help topics">
+        {visibleTopics.length === 0 && (
+          <Panel className="p-8 text-center" role="status">
+            <p className="font-display text-base font-semibold text-text">No matching answers</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">Try another search term, or contact support below.</p>
+          </Panel>
+        )}
+        <div className="space-y-6">
+          {visibleTopics.map((topic) => (
+            <section key={topic.title} aria-labelledby={`help-topic-${topic.title.replace(/\W+/g, '-').toLowerCase()}`} data-help-topic={topic.title}>
+              <div className="mb-3 flex items-baseline justify-between gap-4 border-b border-line pb-2">
+                <h2 id={`help-topic-${topic.title.replace(/\W+/g, '-').toLowerCase()}`} className="font-display text-lg font-semibold text-text">
+                  {topic.title}
+                </h2>
+                <span className="numeric text-xs text-muted">
+                  {String(topic.entries.length).padStart(2, '0')}
+                </span>
+              </div>
+              <Panel>
+                <ul className="divide-y divide-line">
+                  {topic.entries.map((entry) => (
+                    <li key={entry.question}>
+                      <details data-faq-entry className="group">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold text-text [&::-webkit-details-marker]:hidden">
+                          <span>{entry.question}</span>
+                          <span aria-hidden="true" className="numeric shrink-0 text-accent group-open:hidden">+</span>
+                          <span aria-hidden="true" className="numeric hidden shrink-0 text-accent group-open:inline">−</span>
+                        </summary>
+                        <p className="max-w-2xl border-t border-line px-5 py-4 text-sm leading-relaxed text-muted">{entry.answer}</p>
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </Panel>
+            </section>
+          ))}
+        </div>
+
+        <Panel className="mt-8 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between" data-support-panel>
+          <div>
+            <h2 className="font-display text-base font-semibold text-text">Contact support</h2>
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+              Email us with your handle, the tournament name and a short description of the problem. There is no in-app ticket system in this release, so replies come by email.
+            </p>
+          </div>
+          <a
+            href="mailto:support@tretmax.games"
+            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-accent bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+          >
+            <Mail className="h-4 w-4" aria-hidden="true" />
+            Email support
+          </a>
+        </Panel>
+      </section>
+    </div>
+  )
+}

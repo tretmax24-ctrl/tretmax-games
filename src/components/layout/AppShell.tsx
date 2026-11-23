@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
   ChevronDown,
+  CircleHelp,
   CircleUserRound,
   Gamepad2,
   LogOut,
@@ -29,6 +30,7 @@ const navItems = [
   { to: '/games', label: 'Games', icon: Swords },
   { to: '/tournaments', label: 'Tournaments', icon: Trophy },
   { to: '/leaderboards', label: 'Leaderboards', icon: ShieldCheck },
+  { to: '/help', label: 'Help', icon: CircleHelp },
 ]
 
 function useEscape(open: boolean, onClose: () => void) {

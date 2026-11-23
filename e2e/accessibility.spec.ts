@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-const routes = ['/', '/games', '/tournaments', '/leaderboards', '/auth']
+const routes = ['/', '/games', '/tournaments', '/leaderboards', '/auth', '/help']
 
 /**
  * jsdom has no layout engine, so the Vitest axe pass disables colour-contrast.

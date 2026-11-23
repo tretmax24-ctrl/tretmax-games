@@ -8,6 +8,7 @@ const routes: VisualRoute[] = [
   { path: '/tournaments', name: 'tournaments' },
   { path: '/leaderboards', name: 'leaderboards' },
   { path: '/auth', name: 'auth' },
+  { path: '/help', name: 'help' },
   { path: '/admin/overview', name: 'admin-overview', auth: 'operator' },
 ]
 
