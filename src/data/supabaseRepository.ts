@@ -26,7 +26,9 @@ import type {
   Standing,
   SubmitMatchResultInput,
   Team,
+  TeamInvitation,
   TeamMembership,
+  TeamStats,
   Tournament,
   TournamentFilters,
   TournamentStatus,
@@ -138,6 +140,8 @@ const group = <T,>(rows: T[], key: (row: T) => string): Map<string, T[]> => {
 const sortedBy = <T,>(rows: T[], compare: (a: T, b: T) => number) => [...rows].sort(compare)
 
 const timestamp = (value: unknown): number => new Date(String(value ?? '')).getTime() || 0
+
+const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
 
 const dayKey = (value: string | number | Date): string => new Date(value).toISOString().slice(0, 10)
 
@@ -347,6 +351,17 @@ export const mapPlayer = (row: Row, context: PlayerContext): Player => {
   }
 }
 
+export const mapTeamInvitation = (row: Row): TeamInvitation => ({
+  id: row.id,
+  teamId: row.team_id,
+  inviterId: row.inviter_id,
+  inviteeId: row.invitee_id,
+  status: row.status,
+  createdAt: row.created_at,
+  expiresAt: row.expires_at,
+  ...(row.responded_at ? { respondedAt: row.responded_at } : {}),
+})
+
 export const mapTeam = (row: Row, members: Row[]): Team => ({
   id: row.id,
   name: row.name,
@@ -461,6 +476,34 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
   const loadTournamentTitles = async (): Promise<Map<string, Row>> => {
     const rows = await loadTournamentRows()
     return new Map(rows.map((row) => [row.id as string, row]))
+  }
+
+  const actingPlayerId = async (): Promise<string> => {
+    const user = requireOne(await client.auth.getUser())
+    if (!user) throw new Error('Sign in to continue')
+    const profile = requireOne(
+      await client.from('profiles').select('player_id').eq('user_id', user.id).maybeSingle(),
+    )
+    if (!profile?.player_id) throw new Error('Sign in to continue')
+    return String(profile.player_id)
+  }
+
+  const loadTeam = async (id: string): Promise<Team> => {
+    const [teams, members] = await Promise.all([
+      client.from('teams').select('*').eq('id', id).maybeSingle(),
+      client.from('team_members').select('*').eq('team_id', id),
+    ])
+    const row = requireOne(teams)
+    if (!row) throw new Error('Team not found')
+    return mapTeam(row, requireRows(members))
+  }
+
+  const loadInvitation = async (id: string): Promise<Row> => {
+    const row = requireOne(
+      await client.from('team_invitations').select('*').eq('id', id).maybeSingle(),
+    )
+    if (!row) throw new Error('Invitation not found')
+    return row
   }
 
   const isAuthenticated = async () => {
@@ -630,6 +673,99 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const created = (await this.getTeams()).find((team) => team.id === id)
       if (!created) throw new Error('Team not found')
       return created
+    },
+
+    async getTeamInvitations(teamId) {
+      let query = client.from('team_invitations').select('*')
+      if (teamId) query = query.eq('team_id', teamId)
+      return requireRows(await query).map(mapTeamInvitation)
+    },
+
+    async createTeamInvitation(teamId, inviteeId) {
+      const inviterId = await actingPlayerId()
+      const id = uid('inv')
+      const createdAt = new Date().toISOString()
+      requireMutation(await client.from('team_invitations').insert({
+        id,
+        team_id: teamId,
+        inviter_id: inviterId,
+        invitee_id: inviteeId,
+        status: 'pending',
+        created_at: createdAt,
+        expires_at: new Date(new Date(createdAt).getTime() + INVITATION_LIFETIME_MS).toISOString(),
+        responded_at: null,
+      }))
+      return mapTeamInvitation(await loadInvitation(id))
+    },
+
+    async respondToInvitation(id, accept) {
+      const invitation = mapTeamInvitation(await loadInvitation(id))
+      if (invitation.status !== 'pending') throw new Error('This invitation has already been responded to')
+      if (new Date(invitation.expiresAt).getTime() <= Date.now()) throw new Error('This invitation has expired')
+      requireMutation(await client.from('team_invitations').update({
+        status: accept ? 'accepted' : 'declined',
+        responded_at: new Date().toISOString(),
+      }).eq('id', id))
+      return mapTeamInvitation(await loadInvitation(id))
+    },
+
+    async revokeInvitation(id) {
+      const invitation = mapTeamInvitation(await loadInvitation(id))
+      if (invitation.status !== 'pending') throw new Error('Only a pending invitation can be revoked')
+      requireMutation(await client.from('team_invitations').update({ status: 'revoked' }).eq('id', id))
+      return mapTeamInvitation(await loadInvitation(id))
+    },
+
+    async addTeamMember(teamId, playerId) {
+      requireMutation(await client.from('team_members').insert({
+        team_id: teamId,
+        player_id: playerId,
+        role: 'member',
+      }))
+      return loadTeam(teamId)
+    },
+
+    async removeTeamMember(teamId, playerId) {
+      requireMutation(await client.from('team_members').delete().eq('team_id', teamId).eq('player_id', playerId))
+      return loadTeam(teamId)
+    },
+
+    async transferCaptaincy(teamId, newCaptainId) {
+      requireMutation(await client.from('teams').update({ captain_id: newCaptainId }).eq('id', teamId))
+      return loadTeam(teamId)
+    },
+
+    async getTeamStats(teamId): Promise<TeamStats> {
+      const [teams, matches, tournaments, registrations] = await Promise.all([
+        client.from('teams').select('id,captain_id').eq('id', teamId).maybeSingle(),
+        client.from('matches').select('*'),
+        client.from('tournaments').select('id,scope'),
+        client.from('tournament_registrations').select('tournament_id,player_id'),
+      ])
+      const team = requireOne(teams)
+      if (!team) throw new Error('Team not found')
+      const matchRows = requireRows(matches)
+      const completed = matchRows.filter((row) =>
+        row.match_type === 'team' && row.status === 'completed' &&
+        (row.a_id === teamId || row.b_id === teamId),
+      )
+      const tournamentIds = new Set(completed.map((row) => String(row.tournament_id)))
+      const captain = String(team.captain_id)
+      const teamScopes = new Set(
+        requireRows(tournaments).filter((row) => row.scope === 'team').map((row) => String(row.id)),
+      )
+      for (const row of requireRows(registrations)) {
+        if (row.player_id === captain && teamScopes.has(String(row.tournament_id))) {
+          tournamentIds.add(String(row.tournament_id))
+        }
+      }
+      return {
+        teamId,
+        matchesPlayed: completed.length,
+        wins: completed.filter((row) => row.winner_id === teamId).length,
+        losses: completed.filter((row) => row.winner_id && row.winner_id !== teamId).length,
+        tournamentsEntered: tournamentIds.size,
+      }
     },
 
     async getLeaderboards(gameId?: string) {

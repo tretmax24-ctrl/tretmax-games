@@ -16,7 +16,9 @@ import type {
   StaffAssignment,
   SubmitMatchResultInput,
   Team,
+  TeamInvitation,
   TeamMembership,
+  TeamStats,
   Tournament,
   TournamentFilters,
   TournamentStatus,
@@ -42,6 +44,14 @@ export interface Repository {
 
   getTeams(): Promise<Team[]>
   createTeam(input: { name: string; tag: string; gameId: Team['gameId']; captainId: string; region: string }): Promise<Team>
+  getTeamInvitations(teamId?: string): Promise<TeamInvitation[]>
+  createTeamInvitation(teamId: string, inviteeId: string): Promise<TeamInvitation>
+  respondToInvitation(id: string, accept: boolean): Promise<TeamInvitation>
+  revokeInvitation(id: string): Promise<TeamInvitation>
+  addTeamMember(teamId: string, playerId: string): Promise<Team>
+  removeTeamMember(teamId: string, playerId: string): Promise<Team>
+  transferCaptaincy(teamId: string, newCaptainId: string): Promise<Team>
+  getTeamStats(teamId: string): Promise<TeamStats>
 
   getLeaderboards(gameId?: string): Promise<LeaderboardEntry[]>
   getNotifications(): Promise<AppNotification[]>

@@ -103,6 +103,27 @@ export interface Team {
   gradient: string
 }
 
+export type TeamInvitationStatus = 'pending' | 'accepted' | 'declined' | 'expired' | 'revoked'
+
+export interface TeamInvitation {
+  id: string
+  teamId: string
+  inviterId: string
+  inviteeId: string
+  status: TeamInvitationStatus
+  createdAt: string
+  expiresAt: string
+  respondedAt?: string
+}
+
+export interface TeamStats {
+  teamId: string
+  matchesPlayed: number
+  wins: number
+  losses: number
+  tournamentsEntered: number
+}
+
 export interface BracketParticipant {
   id: string
   label: string

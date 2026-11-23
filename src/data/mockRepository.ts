@@ -28,7 +28,9 @@ import type {
   StaffAssignment,
   SubmitMatchResultInput,
   Team,
+  TeamInvitation,
   TeamMembership,
+  TeamStats,
   Tournament,
   TournamentStatus,
 } from '@/types'
@@ -41,6 +43,7 @@ interface PersistedState {
   playerPatches: Record<string, Partial<Player>>
   notifications: AppNotification[]
   teams: Team[]
+  teamInvitations: TeamInvitation[]
   /* Local workspace operations state */
   adminTournaments: Tournament[]
   tournamentStatusPatches: Record<string, TournamentStatus>
@@ -66,7 +69,8 @@ const defaultState = (): PersistedState => ({
   checkIns: {},
   playerPatches: {},
   notifications: seedNotifications.map((item) => ({ ...item })),
-  teams: seedTeams.map((item) => ({ ...item })),
+  teams: seedTeams.map((item) => clone(item)),
+  teamInvitations: [],
   adminTournaments: [],
   tournamentStatusPatches: {},
   submissions: seedSubmissions.map((item) => ({ ...item })),
@@ -147,6 +151,44 @@ function requireMatch(state: PersistedState, id: string): Match {
   const match = state.matches.find((item) => item.id === id)
   if (!match) throw new Error('Match not found')
   return match
+}
+
+function requireTeam(state: PersistedState, id: string): Team {
+  const team = state.teams.find((item) => item.id === id)
+  if (!team) throw new Error('Team not found')
+  return team
+}
+
+function requirePlayer(state: PersistedState, id: string): Player {
+  const player = hydratePlayers(state).find((item) => item.id === id)
+  if (!player) throw new Error('Player not found')
+  return player
+}
+
+const INVITATION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000
+
+function syncTeamMembership(state: PersistedState, team: Team, player: Player, add: boolean) {
+  state.teamMemberships = state.teamMemberships.filter(
+    (item) => item.teamId !== team.id || item.playerId !== player.id,
+  )
+  if (add) {
+    if (!team.memberIds.includes(player.id)) team.memberIds = [...team.memberIds, player.id]
+    state.teamMemberships.push({
+      teamId: team.id,
+      playerId: player.id,
+      role: player.id === team.captainId ? 'captain' : 'member',
+    })
+    state.playerPatches[player.id] = {
+      ...(state.playerPatches[player.id] ?? {}),
+      teamIds: [...new Set([...player.teamIds, team.id])],
+    }
+  } else {
+    team.memberIds = team.memberIds.filter((id) => id !== player.id)
+    state.playerPatches[player.id] = {
+      ...(state.playerPatches[player.id] ?? {}),
+      teamIds: player.teamIds.filter((id) => id !== team.id),
+    }
+  }
 }
 
 /** Generated brackets are the source of truth once a matchup exists. */
@@ -297,6 +339,158 @@ export const mockRepository: Repository = {
     })
     saveState(state)
     return team
+  },
+
+  async getTeamInvitations(teamId) {
+    await sleep(LATENCY / 2)
+    const invitations = clone(loadState().teamInvitations)
+    return teamId ? invitations.filter((item) => item.teamId === teamId) : invitations
+  },
+
+  async createTeamInvitation(teamId, inviteeId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const team = requireTeam(state, teamId)
+    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can invite players')
+    const invitee = requirePlayer(state, inviteeId)
+    const duplicate = state.teamInvitations.some((item) =>
+      item.teamId === teamId && item.inviteeId === inviteeId && item.status === 'pending',
+    )
+    if (duplicate) throw new Error('That player has already been invited')
+
+    const createdAt = new Date().toISOString()
+    const invitation: TeamInvitation = {
+      id: uid('inv'),
+      teamId,
+      inviterId: team.captainId,
+      inviteeId,
+      status: 'pending',
+      createdAt,
+      expiresAt: new Date(new Date(createdAt).getTime() + INVITATION_LIFETIME_MS).toISOString(),
+    }
+    state.teamInvitations.unshift(invitation)
+    pushNotification(state, {
+      type: 'team',
+      title: 'Team invitation',
+      body: `${invitee.handle} was invited to ${team.name}. They have seven days to respond.`,
+    })
+    saveState(state)
+    return clone(invitation)
+  },
+
+  async respondToInvitation(id, accept) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const invitation = state.teamInvitations.find((item) => item.id === id)
+    if (!invitation) throw new Error('Invitation not found')
+    if (invitation.inviteeId !== currentPlayerId) {
+      throw new Error('Only the invitee can respond to this invitation')
+    }
+    if (invitation.status !== 'pending') throw new Error('This invitation has already been responded to')
+    if (new Date(invitation.expiresAt).getTime() <= Date.now()) {
+      invitation.status = 'expired'
+      saveState(state)
+      throw new Error('This invitation has expired')
+    }
+
+    const team = requireTeam(state, invitation.teamId)
+    const invitee = requirePlayer(state, invitation.inviteeId)
+    invitation.status = accept ? 'accepted' : 'declined'
+    invitation.respondedAt = new Date().toISOString()
+    if (accept) syncTeamMembership(state, team, invitee, true)
+    pushNotification(state, {
+      type: 'team',
+      title: 'Team invitation',
+      body: `${invitee.handle} ${accept ? 'accepted' : 'declined'} your invitation to ${team.name}.`,
+    })
+    saveState(state)
+    return clone(invitation)
+  },
+
+  async revokeInvitation(id) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const invitation = state.teamInvitations.find((item) => item.id === id)
+    if (!invitation) throw new Error('Invitation not found')
+    const team = requireTeam(state, invitation.teamId)
+    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can revoke an invitation')
+    if (invitation.status !== 'pending') throw new Error('Only a pending invitation can be revoked')
+    invitation.status = 'revoked'
+    saveState(state)
+    return clone(invitation)
+  },
+
+  async addTeamMember(teamId, playerId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const team = requireTeam(state, teamId)
+    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can add members')
+    const player = requirePlayer(state, playerId)
+    if (team.memberIds.includes(playerId)) throw new Error('That player is already on the team')
+    syncTeamMembership(state, team, player, true)
+    saveState(state)
+    return clone(team)
+  },
+
+  async removeTeamMember(teamId, playerId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const team = requireTeam(state, teamId)
+    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can remove members')
+    const player = requirePlayer(state, playerId)
+    if (playerId === team.captainId) throw new Error('The team captain cannot be removed')
+    if (!team.memberIds.includes(playerId)) throw new Error('That player is not on the team')
+    syncTeamMembership(state, team, player, false)
+    saveState(state)
+    return clone(team)
+  },
+
+  async transferCaptaincy(teamId, newCaptainId) {
+    await sleep(LATENCY)
+    const state = loadState()
+    const team = requireTeam(state, teamId)
+    if (team.captainId !== currentPlayerId) {
+      throw new Error('Only the current captain can transfer captaincy')
+    }
+    const player = requirePlayer(state, newCaptainId)
+    if (!team.memberIds.includes(newCaptainId)) throw new Error('The new captain must be a member of the team')
+
+    team.captainId = newCaptainId
+    state.teamMemberships = state.teamMemberships.map((item) =>
+      item.teamId === teamId
+        ? { ...item, role: item.playerId === newCaptainId ? 'captain' : 'member' }
+        : item,
+    )
+    pushNotification(state, {
+      type: 'team',
+      title: 'Captaincy transferred',
+      body: `${player.handle} is now captain of ${team.name}.`,
+    })
+    saveState(state)
+    return clone(team)
+  },
+
+  async getTeamStats(teamId): Promise<TeamStats> {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const team = requireTeam(state, teamId)
+    const completed = state.matches.filter((match) =>
+      match.matchType === 'team' && match.status === 'completed' &&
+      (match.a?.id === teamId || match.b?.id === teamId),
+    )
+    const tournamentIds = new Set(completed.map((match) => match.tournamentId))
+    for (const tournament of hydrateTournaments(state)) {
+      if (tournament.scope === 'team' && tournament.registeredPlayerIds.includes(team.captainId)) {
+        tournamentIds.add(tournament.id)
+      }
+    }
+    return {
+      teamId,
+      matchesPlayed: completed.length,
+      wins: completed.filter((match) => match.winnerId === teamId).length,
+      losses: completed.filter((match) => match.winnerId && match.winnerId !== teamId).length,
+      tournamentsEntered: tournamentIds.size,
+    }
   },
 
   async getLeaderboards(gameId) {

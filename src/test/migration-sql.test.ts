@@ -82,4 +82,37 @@ describe('Supabase migration chain', () => {
       expect(sql).toContain(`'${status}'`)
     }
   })
+
+  it('adds invitation RLS, grants, audit and notification side effects in 0008', () => {
+    expect(migrationFiles).toContain('0008_team_invitations.sql')
+    const sql = readMigration('0008_team_invitations.sql')
+
+    expect(sql).toContain('create table if not exists public.team_invitations')
+    expect(sql).toContain('team_id      text not null references public.teams(id)')
+    expect(sql).toContain('invitee_id   text not null references public.players(id)')
+    expect(sql).toContain("status       text not null default 'pending' check (status in (")
+    for (const status of ['pending', 'accepted', 'declined', 'expired', 'revoked']) {
+      expect(sql).toContain(`'${status}'`)
+    }
+    expect(sql).toContain('alter table public.team_invitations enable row level security')
+    expect(sql).toContain('create policy "Captains read team invitations"')
+    expect(sql).toContain('create policy "Invitees read own invitations"')
+    expect(sql).toContain('create policy "Captains insert team invitations"')
+    expect(sql).toContain('create policy "Captains revoke team invitations"')
+    expect(sql).toContain('create policy "Invitees respond to invitations"')
+    expect(sql).not.toContain('for delete')
+    expect(sql).toContain('revoke delete on public.team_invitations from anon, authenticated')
+    expect(sql).toContain('grant select, insert, update on public.team_invitations to authenticated')
+    expect(sql).toContain('grant all on public.team_invitations to service_role')
+
+    expect(sql).toContain('create or replace function private.write_invitation_audit()')
+    expect(sql).toContain('create trigger trg_audit_team_invitations')
+    expect(sql).toContain('after insert or update of status')
+    expect(sql).toContain('create trigger trg_notify_invitation_invitee')
+    expect(sql).toContain('create trigger trg_notify_invitation_captain')
+    expect(sql).toContain('create trigger trg_add_accepted_member')
+    expect(sql).toContain('create trigger trg_prevent_captain_removal')
+    expect(sql).toContain('create policy "Captains transfer captaincy"')
+    expect(sql).toContain('grant update on public.teams to authenticated')
+  })
 })
