@@ -226,11 +226,17 @@ drop policy if exists "Captains transfer captaincy" on public.teams;
 create policy "Captains transfer captaincy" on public.teams for update to authenticated
   using ((select private.can_manage_team(id)))
   with check ((select private.can_manage_team(id)));
-grant update on public.teams to authenticated;
+-- Only the captaincy column is writable; team identity and standings stay protected.
+revoke update on public.teams from authenticated;
+grant update (captain_id) on public.teams to authenticated;
 
 create or replace function private.validate_captain_transfer() returns trigger
 language plpgsql security definer set search_path = pg_catalog, private, public as $$
 begin
+  if to_jsonb(new) - 'captain_id' <> to_jsonb(old) - 'captain_id' then
+    raise exception 'Only captain_id can be changed on a team';
+  end if;
+
   if new.captain_id is distinct from old.captain_id then
     if not (select private.can_manage_team(old.id)) then
       raise exception 'Only the current captain can transfer captaincy';

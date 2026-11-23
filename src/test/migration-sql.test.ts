@@ -113,6 +113,32 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('create trigger trg_add_accepted_member')
     expect(sql).toContain('create trigger trg_prevent_captain_removal')
     expect(sql).toContain('create policy "Captains transfer captaincy"')
-    expect(sql).toContain('grant update on public.teams to authenticated')
+  })
+
+  it('grants only captain_id updates on teams in 0008', () => {
+    const sql = readMigration('0008_team_invitations.sql')
+
+    expect(sql).toContain('revoke update on public.teams from authenticated;')
+    expect(sql).toContain('grant update (captain_id) on public.teams to authenticated;')
+    expect(sql).not.toContain('grant update on public.teams to authenticated')
+  })
+
+  it('never grants broad team updates to authenticated in the migration chain', () => {
+    for (const file of migrationFiles) {
+      expect(readMigration(file), file).not.toMatch(/grant\s+update\s+on\s+public\.teams\s+to\s+authenticated/i)
+    }
+  })
+
+  it('rejects captaincy-transfer updates that touch other team columns in 0008', () => {
+    const sql = readMigration('0008_team_invitations.sql')
+    const captainTransfer = sql.slice(
+      sql.indexOf('create or replace function private.validate_captain_transfer'),
+      sql.indexOf('drop trigger if exists trg_validate_captain_transfer'),
+    )
+
+    expect(captainTransfer).toContain("to_jsonb(new) - 'captain_id' <> to_jsonb(old) - 'captain_id'")
+    expect(captainTransfer).toContain("raise exception 'Only captain_id can be changed on a team'")
+    expect(captainTransfer).toContain('Only the current captain can transfer captaincy')
+    expect(captainTransfer).toContain('The new captain must be a member of the team')
   })
 })

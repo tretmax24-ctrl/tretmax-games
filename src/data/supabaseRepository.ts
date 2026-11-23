@@ -54,7 +54,7 @@ interface SelectBuilder<T> extends PromiseLike<QueryResult<T[]>> {
   insert(values: Row | Row[]): WriteBuilder<T>
   upsert(values: Row | Row[]): WriteBuilder<T>
   update(values: Row): UpdateBuilder<T>
-  delete(): DeleteBuilder
+  delete(): DeleteBuilder<T>
 }
 
 interface WriteBuilder<T> extends PromiseLike<QueryResult<null>> {
@@ -65,8 +65,9 @@ interface UpdateBuilder<T> extends WriteBuilder<T> {
   eq(column: string, value: unknown): UpdateBuilder<T>
 }
 
-interface DeleteBuilder extends PromiseLike<QueryResult<null>> {
-  eq(column: string, value: unknown): DeleteBuilder
+interface DeleteBuilder<T> extends PromiseLike<QueryResult<null>> {
+  eq(column: string, value: unknown): DeleteBuilder<T>
+  select(columns?: string): SelectBuilder<T>
 }
 
 export interface RepositoryClient {
@@ -118,6 +119,12 @@ const requireOne = <T,>(result: QueryResult<T | null>): T | undefined => {
 }
 
 const requireMutation = (result: QueryResult<null>) => throwIfError(result.error)
+
+/** RLS can silently filter every row out of a write; the empty result is the denial. */
+const requireAffectedRows = <T,>(result: QueryResult<T[] | null>, denialMessage: string): void => {
+  throwIfError(result.error)
+  if (!result.data?.length) throw new Error(denialMessage)
+}
 
 const array = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : [])
 
@@ -702,17 +709,20 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const invitation = mapTeamInvitation(await loadInvitation(id))
       if (invitation.status !== 'pending') throw new Error('This invitation has already been responded to')
       if (new Date(invitation.expiresAt).getTime() <= Date.now()) throw new Error('This invitation has expired')
-      requireMutation(await client.from('team_invitations').update({
+      requireAffectedRows(await client.from('team_invitations').update({
         status: accept ? 'accepted' : 'declined',
         responded_at: new Date().toISOString(),
-      }).eq('id', id))
+      }).eq('id', id).select('id'), 'You cannot respond to this invitation')
       return mapTeamInvitation(await loadInvitation(id))
     },
 
     async revokeInvitation(id) {
       const invitation = mapTeamInvitation(await loadInvitation(id))
       if (invitation.status !== 'pending') throw new Error('Only a pending invitation can be revoked')
-      requireMutation(await client.from('team_invitations').update({ status: 'revoked' }).eq('id', id))
+      requireAffectedRows(
+        await client.from('team_invitations').update({ status: 'revoked' }).eq('id', id).select('id'),
+        'You cannot revoke this invitation',
+      )
       return mapTeamInvitation(await loadInvitation(id))
     },
 
@@ -726,12 +736,18 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     },
 
     async removeTeamMember(teamId, playerId) {
-      requireMutation(await client.from('team_members').delete().eq('team_id', teamId).eq('player_id', playerId))
+      requireAffectedRows(
+        await client.from('team_members').delete().eq('team_id', teamId).eq('player_id', playerId).select('player_id'),
+        'You cannot remove this team member',
+      )
       return loadTeam(teamId)
     },
 
     async transferCaptaincy(teamId, newCaptainId) {
-      requireMutation(await client.from('teams').update({ captain_id: newCaptainId }).eq('id', teamId))
+      requireAffectedRows(
+        await client.from('teams').update({ captain_id: newCaptainId }).eq('id', teamId).select('id'),
+        'You cannot transfer this team',
+      )
       return loadTeam(teamId)
     },
 

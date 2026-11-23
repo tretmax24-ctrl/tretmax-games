@@ -237,23 +237,29 @@ interface LoggedWrite {
   op: 'insert' | 'update' | 'delete'
   values?: Row
   filters?: Array<{ column: string; value: unknown }>
+  returning?: string
 }
+
+/** Stands in for an RLS write policy: rows failing it are invisible to writes. */
+type WriteRule = (row: Row) => boolean
 
 class FakeQuery {
   private filters: Array<{ column: string; value: unknown }> = []
   private mode: 'read' | 'update' | 'delete' = 'read'
   private payload?: Row
+  private returning?: string
 
   constructor(
     private readonly tables: Record<string, Row[]>,
     private readonly table: string,
     private readonly log: LoggedWrite[],
+    private readonly canWrite?: WriteRule,
   ) {
     if (!tables[table]) tables[table] = []
   }
 
-  select() {
-    this.mode = 'read'
+  select(columns?: string) {
+    if (this.mode !== 'read') this.returning = columns ?? '*'
     return this
   }
 
@@ -302,18 +308,32 @@ class FakeQuery {
     )
   }
 
+  private project(rows: Row[]): Row[] {
+    const columns = !this.returning || this.returning === '*'
+      ? null
+      : this.returning.split(',').map((column) => column.trim())
+    return rows.map((row) => columns
+      ? Object.fromEntries(columns.map((column) => [column, row[column]]))
+      : { ...row })
+  }
+
   private result() {
     const rows = this.matchingRows()
+    const canWrite = this.canWrite
+    const writable = canWrite ? rows.filter((row) => canWrite(row)) : rows
     if (this.mode === 'update' && this.payload) {
-      this.log.push({ table: this.table, op: 'update', values: { ...this.payload }, filters: [...this.filters] })
-      for (const row of rows) Object.assign(row, this.payload)
-      return { data: null, error: null }
+      this.log.push({
+        table: this.table, op: 'update', values: { ...this.payload },
+        filters: [...this.filters], returning: this.returning,
+      })
+      for (const row of writable) Object.assign(row, this.payload)
+      return { data: this.returning ? this.project(writable) : null, error: null }
     }
     if (this.mode === 'delete') {
-      this.log.push({ table: this.table, op: 'delete', filters: [...this.filters] })
-      const doomed = new Set(rows)
+      this.log.push({ table: this.table, op: 'delete', filters: [...this.filters], returning: this.returning })
+      const doomed = new Set(writable)
       this.tables[this.table] = this.tables[this.table].filter((row) => !doomed.has(row))
-      return { data: null, error: null }
+      return { data: this.returning ? this.project(writable) : null, error: null }
     }
     return { data: rows, error: null }
   }
@@ -330,9 +350,10 @@ function fakeClient(
   tables: Record<string, Row[]>,
   log: LoggedWrite[] = [],
   userId: string | null = 'user-1',
+  writeRules: Record<string, WriteRule> = {},
 ): RepositoryClient {
   return {
-    from: (table: string) => new FakeQuery(tables, table, log) as unknown as ReturnType<RepositoryClient['from']>,
+    from: (table: string) => new FakeQuery(tables, table, log, writeRules[table]) as unknown as ReturnType<RepositoryClient['from']>,
     auth: {
       getUser: async () => ({
         data: userId ? { id: userId } : null,
@@ -487,5 +508,59 @@ describe('team invitations (Supabase seam)', () => {
     await expect(repository.getTeamStats('t_knights')).resolves.toEqual({
       teamId: 't_knights', matchesPlayed: 0, wins: 0, losses: 0, tournamentsEntered: 0,
     })
+  })
+})
+
+describe('RLS-filtered mutations (Supabase seam)', () => {
+  it('throws when a non-invitee responds and RLS matches no rows', async () => {
+    const tables = { team_invitations: [invitationRow({ invitee_id: 'p_other' })] }
+    const repository = createSupabaseRepository(fakeClient(tables, [], 'user-1', {
+      team_invitations: (row) => row.invitee_id === 'p_you',
+    }))
+
+    await expect(repository.respondToInvitation('inv_1', true)).rejects.toThrow('cannot respond')
+    expect(tables.team_invitations[0].status).toBe('pending')
+  })
+
+  it('throws when a non-captain revokes and RLS matches no rows', async () => {
+    const tables = { team_invitations: [invitationRow({ team_id: 't_other', inviter_id: 'p_other' })] }
+    const repository = createSupabaseRepository(fakeClient(tables, [], 'user-1', {
+      team_invitations: (row) => row.team_id === 't_phantom',
+    }))
+
+    await expect(repository.revokeInvitation('inv_1')).rejects.toThrow('cannot revoke')
+    expect(tables.team_invitations[0].status).toBe('pending')
+  })
+
+  it('throws when an unauthorized caller removes a member and RLS matches no rows', async () => {
+    const tables = {
+      teams: [teamRow()],
+      team_members: [
+        { team_id: 't_phantom', player_id: 'p_you', role: 'captain' },
+        { team_id: 't_phantom', player_id: 'p_3', role: 'member' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, [], 'user-1', {
+      team_members: () => false,
+    }))
+
+    await expect(repository.removeTeamMember('t_phantom', 'p_3')).rejects.toThrow('cannot remove')
+    expect(tables.team_members.some((row) => row.player_id === 'p_3')).toBe(true)
+  })
+
+  it('throws when an unauthorized caller transfers captaincy and RLS matches no rows', async () => {
+    const tables = {
+      teams: [teamRow()],
+      team_members: [
+        { team_id: 't_phantom', player_id: 'p_you', role: 'captain' },
+        { team_id: 't_phantom', player_id: 'p_3', role: 'member' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, [], 'user-1', {
+      teams: () => false,
+    }))
+
+    await expect(repository.transferCaptaincy('t_phantom', 'p_3')).rejects.toThrow('cannot transfer')
+    expect(tables.teams[0].captain_id).toBe('p_you')
   })
 })
