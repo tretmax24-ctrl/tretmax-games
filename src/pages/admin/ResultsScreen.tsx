@@ -11,7 +11,7 @@ import {
   AdminDistribution,
   AdminPanel,
   ActionMessage,
-  DemoNote,
+  ControlNote,
   MetricText,
 } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
@@ -55,12 +55,12 @@ export function ResultsScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="results">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'Submitted scores and evidence notes are sample data. Approving or rejecting writes a local decision and an audit entry — no standings are published to a server.',
-          'Submitted scores and evidence notes are seeded sample data. Approving or rejecting writes a Supabase decision and appends a server-side audit entry — no standings are published publicly.',
+          'Review decisions are recorded in this local workspace and appended to the activity log.',
+          'Review decisions are written to Supabase and appended to the server activity log.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <AdminPanel title="Review workload" subtitle="Current queue pressure and service context">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">

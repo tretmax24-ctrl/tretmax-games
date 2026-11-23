@@ -6,7 +6,7 @@ import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
-import { AdminDistribution, AdminPanel, DemoNote, MetricText } from '@/components/admin/AdminPrimitives'
+import { AdminDistribution, AdminPanel, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
 import { EmptyState } from '@/components/ui/primitives'
 
 export function AuditScreen() {
@@ -24,19 +24,16 @@ export function AuditScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="audit">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'The audit trail records local admin actions from this browser plus sample seed events. It is not an immutable server-side log.',
-          'The audit trail is written by database triggers on admin mutations. Seeded events are sample data; the log has no client update or delete path.',
+          'The activity log records operator actions in this local workspace.',
+          'The activity log is written by database triggers on admin mutations.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <AdminPanel
         title="Activity log"
-        subtitle={modeNote(
-          'Every local moderation and organiser action, newest first.',
-          'Every server-recorded moderation and organiser action, newest first.',
-        )}
+        subtitle="Every recorded moderation and organiser action, newest first."
         action={
           <div className="flex flex-wrap gap-2">
             <label className="block">

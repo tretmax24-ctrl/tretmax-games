@@ -4,23 +4,24 @@ import { Bell, CheckCheck, Inbox } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
-import { Badge, Button, CardSkeleton, EmptyState } from '@/components/ui/primitives'
-import { PageTransition, Reveal } from '@/components/motion/Motion'
+import { Badge, Button, CardSkeleton, EmptyState, Panel, StatusChip } from '@/components/ui/primitives'
+import { PageTransition } from '@/components/motion/Motion'
+import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { notificationIcons, notificationTones } from '@/components/ui/notificationIcons'
 
 export function NotificationsPage() {
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
+  const [confirmed, setConfirmed] = useState(false)
   const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
 
-  const markAll = useMutation({
-    mutationFn: repository.markAllNotificationsRead,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
-  })
-  const markOne = useMutation({
-    mutationFn: (id: string) => repository.markNotificationRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications }),
-  })
+  const settle = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+    setConfirmed(true)
+    window.setTimeout(() => setConfirmed(false), 2500)
+  }
+  const markAll = useMutation({ mutationFn: repository.markAllNotificationsRead, onSuccess: settle })
+  const markOne = useMutation({ mutationFn: (id: string) => repository.markNotificationRead(id), onSuccess: settle })
 
   const visible = (notifications ?? []).filter((item) => filter === 'all' || !item.read)
   const unread = (notifications ?? []).filter((item) => !item.read).length
@@ -29,11 +30,9 @@ export function NotificationsPage() {
     <PageTransition>
       <section className="border-b border-line py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-          <Reveal>
-            <Badge tone="accent" className="mb-4"><Bell className="h-3 w-3" strokeWidth={1.75} /> Communication hub</Badge>
-            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-text sm:text-4xl">Notifications</h1>
-            <p className="mt-3 text-sm text-muted">Match alerts, bracket updates and platform announcements — all in one place.</p>
-          </Reveal>
+          <p className="eyebrow mb-4"><Bell className="h-3 w-3" strokeWidth={1.75} /> Communication hub</p>
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-text sm:text-4xl">Notifications</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted">Match alerts, bracket updates and platform announcements — all in one place.</p>
         </div>
       </section>
 
@@ -43,9 +42,11 @@ export function NotificationsPage() {
             {(['all', 'unread'] as const).map((option) => (
               <button
                 key={option}
+                type="button"
                 onClick={() => setFilter(option)}
+                aria-pressed={filter === option}
                 className={cn(
-                  'rounded-md border px-3 py-2 text-xs font-medium capitalize transition-opacity',
+                  'rounded-md border px-3 py-2 text-xs font-medium capitalize transition-colors',
                   filter === option ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-text',
                 )}
               >
@@ -58,17 +59,24 @@ export function NotificationsPage() {
           </Button>
         </div>
 
+        {confirmed && (
+          <div className="data-row mb-5 text-xs text-[color:var(--status-live)]" role="status">
+            <span className="flex items-center gap-2"><SuccessSignal label="Notifications updated" className="h-4 w-4" /> Notifications updated.</span>
+          </div>
+        )}
+
         {isLoading ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : visible.length ? (
-          <div className="space-y-3">
+          <Panel>
             {visible.map((item) => (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => !item.read && markOne.mutate(item.id)}
                 className={cn(
-                  'surface flex w-full items-start gap-4 p-4 text-left transition-opacity hover:opacity-80',
-                  !item.read && 'border-accent/40',
+                  'flex w-full items-start gap-4 p-4 text-left transition-colors hover:bg-surface-raised',
+                  !item.read && 'border-l-2 border-accent',
                 )}
               >
                 {(() => {
@@ -83,21 +91,23 @@ export function NotificationsPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-display text-sm font-semibold text-text">{item.title}</p>
                     <Badge tone={notificationTones[item.type]}>{item.type}</Badge>
-                    {!item.read && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                    {!item.read && <StatusChip tone="accent">New</StatusChip>}
                   </div>
                   <p className="mt-1.5 text-xs leading-relaxed text-muted">{item.body}</p>
-                  <p className="mt-2 text-[10px] text-muted">{formatDateTime(item.createdAt)}</p>
+                  <p className="numeric mt-2 text-[10px] text-muted">{formatDateTime(item.createdAt)}</p>
                 </div>
-                {!item.read && <span className="mt-1 text-[10px] font-semibold text-accent">Mark read</span>}
+                {!item.read && <span className="mt-1 shrink-0 text-[10px] font-semibold text-accent">Mark read</span>}
               </button>
             ))}
-          </div>
+          </Panel>
         ) : (
-          <EmptyState
-            title={filter === 'unread' ? "You're all caught up" : 'No notifications yet'}
-            description={filter === 'unread' ? 'No unread alerts. Check back after your next match.' : 'Tournament and match updates will appear here.'}
-            icon={<Inbox className="h-6 w-6" />}
-          />
+          <Panel className="p-6">
+            <EmptyState
+              title={filter === 'unread' ? "You're all caught up" : 'No notifications yet'}
+              description={filter === 'unread' ? 'No unread alerts. Check back after your next match.' : 'Tournament and match updates will appear here.'}
+              icon={<Inbox className="h-6 w-6" />}
+            />
+          </Panel>
         )}
       </section>
     </PageTransition>

@@ -49,10 +49,10 @@ function RailLinks({ items }: { items: readonly RailItem[] }) {
           to={`/admin/${to}`}
           className={({ isActive }) =>
             cn(
-              'relative flex shrink-0 items-center gap-2 overflow-hidden rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-transform duration-200',
+              'relative flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3.5 py-2.5 text-xs font-semibold transition-colors',
               isActive
-                ? 'bg-white/[0.07] text-white'
-                : 'text-white/55 hover:-translate-y-0.5 hover:bg-white/5 hover:text-white',
+                ? 'border-champagne bg-surface-raised text-text'
+                : 'text-muted hover:bg-surface-raised hover:text-text',
             )
           }
         >
@@ -92,7 +92,7 @@ export function AdminRail({
       data-admin-rail
       aria-label="Admin sections"
       className={cn(
-        'relative z-10 flex w-full shrink-0 gap-1 overflow-x-auto border-b border-white/[0.08] bg-obsidian-900/80 px-3 py-2 backdrop-blur-xl',
+        'relative z-10 flex w-full shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2',
         'lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-r lg:px-3 lg:py-6',
         className,
       )}
@@ -100,9 +100,9 @@ export function AdminRail({
       <div className="mb-7 hidden px-2 lg:block">
         <p className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-champagne">
           <Radio aria-hidden="true" className="h-3.5 w-3.5" />
-          Crystal Ops
+          Tretmax Ops
         </p>
-        <p className="mt-1.5 text-[11px] text-white/50">Command center</p>
+        <p className="mt-1.5 text-[11px] text-muted">Competition control</p>
       </div>
       <RailLinks items={modules} />
       {showLegacy && (

@@ -14,10 +14,10 @@ export function SettingsScreen() {
     <div className="space-y-6" data-admin-screen="settings">
       <div className="grid gap-4 sm:grid-cols-2">
         <AdminPanel title="Data source" subtitle="Where command-center actions are written" action={<Database aria-hidden="true" className="h-4 w-4 text-white/40" />}>
-          <p className="text-sm font-semibold text-white">{isSupabaseMode ? 'Supabase (server enforced)' : 'Local mock (browser only)'}</p>
-          <p className="mt-2 text-xs leading-relaxed text-white/50">
+          <p className="text-sm font-semibold text-text">{isSupabaseMode ? 'Supabase (server enforced)' : 'Local workspace (browser only)'}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
             {modeNote(
-              'Demo data and role previews never leave this browser. Switch VITE_DATA_SOURCE to supabase to use server RBAC.',
+              'Workspace data stays in this browser. Set VITE_DATA_SOURCE to supabase to use server RBAC.',
               'Roles are read from user_roles, staff_assignments and team_members. Write policies and RLS are the authorization boundary.',
             )}
           </p>

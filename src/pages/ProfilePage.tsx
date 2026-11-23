@@ -8,10 +8,20 @@ import { useAccess } from '@/lib/access'
 import { permissionsForContext, primaryRole, roleMeta } from '@/lib/rbac'
 import { queryKeys } from '@/lib/query'
 import { rankTier } from '@/lib/ranking'
-import { cn, formatCurrency, formatDate, formatNumber } from '@/lib/utils'
+import { cn, formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
-import { Avatar, Badge, Button, CardSkeleton, Progress, StatTile } from '@/components/ui/primitives'
-import { PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
+import {
+  Avatar,
+  Badge,
+  Button,
+  CardSkeleton,
+  DataRow,
+  Panel,
+  ProgressBar,
+  StatusChip,
+} from '@/components/ui/primitives'
+import { AnimatedNumber, PageTransition } from '@/components/motion/Motion'
+import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import type { Player } from '@/types'
 
 export function ProfilePage() {
@@ -53,31 +63,28 @@ export function ProfilePage() {
 
   return (
     <PageTransition>
-      {/* Cover */}
-      <section className="relative h-52 overflow-hidden border-b border-white/[0.08]">
-        <div className="absolute inset-0 bg-[linear-gradient(120deg,#C6FF4A,#35E0FF,#8B5CF6)] opacity-25" />
-        <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.05)_1px,transparent_1px)] [background-size:32px_32px]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-transparent to-transparent" />
+      <section className="border-b border-line py-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <p className="eyebrow">Player record</p>
+        </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {/* Identity */}
-        <div className="relative -mt-20 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex items-end gap-5">
-            <div className="rounded-full ring-4 ring-ink-950">
-              <Avatar name={player.handle} gradient={player.avatarGradient} size="xl" />
-            </div>
-            <div className="pb-2">
+            <Avatar name={player.handle} size="xl" ring />
+            <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-3xl font-bold text-white">@{player.handle}</h1>
-                {player.verified && <ShieldCheck className="h-5 w-5 text-aqua" />}
-                {saved && <span className="flex items-center gap-1 text-xs text-volt"><Check className="h-3.5 w-3.5" /> Saved</span>}
+                <h1 className="font-display text-3xl font-semibold tracking-tight text-text">@{player.handle}</h1>
+                {player.verified && <><ShieldCheck aria-hidden="true" className="h-4 w-4 text-[color:var(--status-live)]" /><StatusChip tone="success">Verified</StatusChip></>}
+                {saved && <span className="flex items-center gap-2 text-xs text-[color:var(--status-live)]"><SuccessSignal label="Profile saved" className="h-4 w-4" /> Saved</span>}
               </div>
-              <p className="mt-1 text-sm text-white/45">{player.displayName}</p>
+              <p className="mt-1 text-sm text-muted">{player.displayName}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge tone="violet">{tier.label}</Badge>
-                <span className="flex items-center gap-1 text-xs text-white/45"><MapPin className="h-3 w-3" />{player.city}, {player.country}</span>
-                <span className="text-xs text-white/35">Joined {formatDate(player.joinedAt)}</span>
+                <StatusChip tone="info">{tier.label}</StatusChip>
+                <span className="flex items-center gap-1 text-xs text-muted"><MapPin className="h-3 w-3" />{player.city}, {player.country}</span>
+                <span className="text-xs text-muted">Joined {formatDate(player.joinedAt)}</span>
               </div>
             </div>
           </div>
@@ -93,16 +100,21 @@ export function ProfilePage() {
               <p className="max-w-2xl text-sm leading-relaxed text-white/55">{player.bio}</p>
             </div>
 
-            <Stagger className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { label: 'Rank points', value: formatNumber(player.stats.rankPoints), gradient: 'var(--aurora)' },
-                { label: 'Win rate', value: `${player.stats.winRate}%`, gradient: 'linear-gradient(90deg,#35E0FF,#8B5CF6)' },
-                { label: 'Tournaments', value: player.stats.tournaments, gradient: 'linear-gradient(90deg,#FF5E3A,#FF2E7E)' },
-                { label: 'Earnings', value: formatCurrency(player.stats.earnings), gradient: 'linear-gradient(90deg,#C6FF4A,#22C55E)' },
+                { label: 'Rank points', value: player.stats.rankPoints },
+                { label: 'Win rate', value: player.stats.winRate, suffix: '%' },
+                { label: 'Tournaments', value: player.stats.tournaments },
+                { label: 'Earnings', value: player.stats.earnings, prefix: 'UGX ' },
               ].map((tile) => (
-                <StaggerItem key={tile.label}><StatTile {...tile} /></StaggerItem>
+                <Panel tight key={tile.label}>
+                  <p className="text-xs font-medium text-muted">{tile.label}</p>
+                  <p className="mt-3 font-display text-2xl font-semibold text-text">
+                    {tile.prefix}<AnimatedNumber value={tile.value} suffix={tile.suffix} />
+                  </p>
+                </Panel>
               ))}
-            </Stagger>
+            </div>
 
             {/* Game IDs */}
             <div>
@@ -111,15 +123,15 @@ export function ProfilePage() {
                 {player.gameIds.map((gameId) => {
                   const game = gameById[gameId.gameId]
                   return (
-                    <div key={gameId.gameId} className="glass-gradient flex items-center gap-4 p-4">
-                      <span className="grid h-11 w-11 place-items-center rounded-xl" style={{ background: game?.gradient }}>
-                        <Gamepad2 className="h-5 w-5 text-white" />
+                    <Panel tight key={gameId.gameId} className="flex items-center gap-4">
+                      <span className="grid h-10 w-10 place-items-center rounded border border-line bg-surface-raised text-accent">
+                        <Gamepad2 className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[10px] uppercase tracking-wider text-white/40">{game?.playerIdLabel ?? 'Player ID'}</p>
-                        <p className="truncate font-display text-sm font-semibold text-white">{gameId.identifier}</p>
+                        <p className="text-xs text-muted">{game?.playerIdLabel ?? 'Player ID'}</p>
+                        <p className="numeric truncate text-sm font-semibold text-text">{gameId.identifier}</p>
                       </div>
-                    </div>
+                    </Panel>
                   )
                 })}
               </div>
@@ -140,8 +152,8 @@ export function ProfilePage() {
                     legendary: 'text-magenta',
                   }[achievement.rarity]
                   return (
-                    <div key={achievement.id} className="glass-gradient flex items-center gap-4 p-4">
-                      <span className={cn('grid h-11 w-11 place-items-center rounded-xl bg-white/5', tone)}>
+                    <Panel tight key={achievement.id} className="flex items-center gap-4">
+                      <span className={cn('grid h-10 w-10 place-items-center rounded border border-line bg-surface-raised', tone)}>
                         <Trophy className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">
@@ -153,8 +165,8 @@ export function ProfilePage() {
                         </div>
                         <p className="mt-1 text-xs text-white/45">{achievement.description}</p>
                       </div>
-                      {achievement.unlockedAt && <Check className="h-4 w-4 shrink-0 text-volt" />}
-                    </div>
+                      {achievement.unlockedAt && <Check className="h-4 w-4 shrink-0 text-[color:var(--status-live)]" />}
+                    </Panel>
                   )
                 })}
               </div>
@@ -163,79 +175,71 @@ export function ProfilePage() {
             {/* History */}
             <div>
               <h2 className="mb-4 font-display text-xl font-bold text-white">Tournament history</h2>
-              <div className="glass-gradient divide-y divide-white/[0.06] overflow-hidden">
+              <Panel>
                 {history.length ? history.map((event) => (
-                  <Link key={event.id} to={`/tournaments/${event.id}`} className="flex items-center gap-4 p-4 transition hover:bg-white/[0.03]">
-                    <span className="h-10 w-1 rounded-full" style={{ background: event.gradient }} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-white">{event.title}</p>
-                      <p className="mt-0.5 text-xs text-white/40">{gameById[event.gameId]?.name} · {formatDate(event.startDate)}</p>
-                    </div>
-                    <Badge tone={event.status === 'completed' ? 'neutral' : 'volt'}>{event.status}</Badge>
+                  <Link key={event.id} to={`/tournaments/${event.id}`} className="block">
+                    <DataRow
+                      label={<span className="truncate text-sm font-semibold text-text">{event.title}</span>}
+                      meta={<span className="text-[11px] text-muted">{formatDate(event.startDate)}</span>}
+                    >
+                      <span className="truncate text-xs text-muted">{gameById[event.gameId]?.name}</span>
+                    </DataRow>
                   </Link>
                 )) : (
-                  <p className="p-6 text-center text-sm text-white/45">No tournament history yet.</p>
+                  <p className="px-1 py-6 text-center text-sm text-muted">No tournament history yet.</p>
                 )}
-              </div>
+              </Panel>
             </div>
           </div>
 
           <aside className="space-y-6">
-            <div className="glass-gradient p-6" data-role-panel>
-              <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                <ShieldCheck className="h-4 w-4 text-violet" aria-hidden="true" />
-                Access & permissions
-              </h3>
-              <div className="mt-4 space-y-3 text-xs text-white/50">
-                <div className="flex items-center justify-between gap-3">
-                  <span>Role</span>
-                  <Badge tone={role.tone} dot>{role.label}</Badge>
+            <Panel data-role-panel className="p-5">
+              <div className="mb-4 flex items-center gap-2 border-b border-line pb-4">
+                <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                <h3 className="font-display text-base font-semibold text-text">Access & permissions</h3>
+              </div>
+              <DataRow label="Role"><Badge tone={role.tone} dot>{role.label}</Badge></DataRow>
+              <DataRow label="Access level" value={<span className="text-sm text-text">{role.accessLevel}</span>} />
+              <div className="border-t border-line px-4 py-3">
+                <p className="mb-2 text-xs text-muted">Permissions</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {permissions.map((permission) => (
+                    <Badge key={permission} tone="neutral">{permission}</Badge>
+                  ))}
                 </div>
-                <div className="flex justify-between"><span>Access level</span><span className="text-white/80">{role.accessLevel}</span></div>
               </div>
-              <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-white/40">Permissions</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {permissions.map((permission) => (
-                  <Badge key={permission} tone="neutral">{permission}</Badge>
-                ))}
-              </div>
-              <p className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-[11px] leading-relaxed text-white/45">
+              <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
                 {isSupabaseMode
                   ? 'Permissions are enforced by Postgres/RLS and staff assignments scoped to tournaments.'
                   : 'Permissions come from your account role and local staff or team assignments.'}
               </p>
-            </div>
+            </Panel>
 
-            <div className="glass-gradient p-6">
-              <h3 className="font-display text-base font-bold text-white">Rank progression</h3>
-              <p className="mt-1 text-xs text-white/40">Current tier: <span style={{ color: tier.color }}>{tier.label}</span></p>
+            <Panel className="p-5">
+              <h3 className="font-display text-base font-semibold text-text">Rank progression</h3>
+              <p className="mt-1 text-xs text-muted">Current tier: {tier.label}</p>
               <div className="mt-5">
-                <div className="mb-2 flex justify-between text-xs text-white/45">
-                  <span>{formatNumber(player.stats.rankPoints)} RP</span>
-                  <span>{formatNumber(tier.next)} RP</span>
-                </div>
-                <Progress value={((player.stats.rankPoints - tier.floor) / (tier.next - tier.floor)) * 100} gradient={`linear-gradient(90deg, ${tier.color}, #35E0FF)`} />
+                <ProgressBar
+                  value={((player.stats.rankPoints - tier.floor) / (tier.next - tier.floor)) * 100}
+                  label={`${formatNumber(player.stats.rankPoints)} / ${formatNumber(tier.next)} RP`}
+                  tone="accent"
+                />
               </div>
-              <div className="mt-6 space-y-3 border-t border-white/[0.08] pt-5">
-                <div className="flex justify-between text-xs"><span className="text-white/45">Wins</span><span className="font-display font-bold text-volt">{player.stats.wins}</span></div>
-                <div className="flex justify-between text-xs"><span className="text-white/45">Losses</span><span className="font-display font-bold text-ember">{player.stats.losses}</span></div>
-                <div className="flex justify-between text-xs"><span className="text-white/45">Win rate</span><span className="font-display font-bold text-white">{player.stats.winRate}%</span></div>
+              <div className="mt-5 border-t border-line pt-2">
+                <DataRow label="Wins" value={<span className="numeric font-semibold text-[color:var(--status-live)]">{player.stats.wins}</span>} />
+                <DataRow label="Losses" value={<span className="numeric font-semibold text-[color:var(--status-blocked)]">{player.stats.losses}</span>} />
+                <DataRow label="Win rate" value={<span className="numeric font-semibold text-text">{player.stats.winRate}%</span>} />
               </div>
-            </div>
+            </Panel>
 
-            <Reveal>
-              <div className="glass-gradient p-6">
-                <h3 className="font-display text-base font-bold text-white">Account & privacy</h3>
-                <div className="mt-4 space-y-3 text-xs text-white/50">
-                  <div className="flex items-center justify-between"><span>Email</span><span className="text-white/80">{email ?? '—'}</span></div>
-                  <div className="flex items-center justify-between"><span>Profile visibility</span><span className="text-white/80">Public</span></div>
-                  <div className="flex items-center justify-between"><span>Account status</span><span className="text-volt">Active</span></div>
-                </div>
-                <p className="mt-5 rounded-xl border border-line bg-raised p-3 text-[11px] leading-relaxed text-muted">
-                  Profile visibility is public for player identity and standings. Account settings that need server storage are not available in this release.
-                </p>
-              </div>
-            </Reveal>
+            <Panel className="p-5">
+              <h3 className="mb-4 border-b border-line pb-4 font-display text-base font-semibold text-text">Account</h3>
+              <DataRow label="Email" value={<span className="text-sm text-text">{email ?? '—'}</span>} />
+              <DataRow label="Account status" value={<StatusChip tone="success">Active</StatusChip>} />
+              <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
+                Handle, display name, city and bio are stored with your player record.
+              </p>
+            </Panel>
           </aside>
         </div>
       </section>
@@ -244,7 +248,7 @@ export function ProfilePage() {
       {editing && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
             <div className="absolute inset-0 bg-black/80" onClick={() => setEditing(false)} />
-            <div className="glass-gradient relative w-full max-w-lg p-6">
+            <div className="panel relative w-full max-w-lg p-6">
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold text-white">Edit profile</h2>
                 <button onClick={() => setEditing(false)} className="text-white/40 hover:text-white"><X className="h-5 w-5" /></button>

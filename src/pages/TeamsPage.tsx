@@ -6,8 +6,9 @@ import { gameById, games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
-import { Avatar, Badge, Button, CardSkeleton, EmptyState, Progress } from '@/components/ui/primitives'
-import { PageTransition, Reveal, Stagger, StaggerItem } from '@/components/motion/Motion'
+import { Avatar, Badge, Button, CardSkeleton, EmptyState, Panel, ProgressBar } from '@/components/ui/primitives'
+import { PageTransition } from '@/components/motion/Motion'
+import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import type { GameId } from '@/types'
 
 export function TeamsPage() {
@@ -16,6 +17,7 @@ export function TeamsPage() {
   const [creating, setCreating] = useState(false)
   const [form, setForm] = useState({ name: '', tag: '', gameId: 'codm' as GameId, region: '' })
   const [error, setError] = useState('')
+  const [created, setCreated] = useState(false)
 
   const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
@@ -28,6 +30,8 @@ export function TeamsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       setCreating(false)
       setForm({ name: '', tag: '', gameId: 'codm', region: '' })
+      setCreated(true)
+      window.setTimeout(() => setCreated(false), 2500)
     },
     onError: (error: Error) => setError(error.message),
   })
@@ -45,19 +49,22 @@ export function TeamsPage() {
     <PageTransition>
       <section className="relative border-b border-white/[0.08] py-14">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-end md:justify-between lg:px-8">
-          <Reveal>
-            <Badge tone="aqua" className="mb-4"><Users className="h-3 w-3" /> Squads</Badge>
-            <h1 className="font-display text-4xl font-bold tracking-tight text-white">
-              Build your legacy
-            </h1>
-            <p className="mt-3 max-w-xl text-sm text-white/50">Create a team, lead it to trophies and build a competitive identity that outlasts any single tournament.</p>
-          </Reveal>
+          <div>
+            <p className="eyebrow mb-4"><Users className="h-3 w-3" /> Squads</p>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Team roster</h1>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Create a team, manage its roster and track results across events.</p>
+          </div>
           <Button onClick={() => { setError(''); setCreating(true) }}><Plus className="h-4 w-4" /> Create team</Button>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <h2 className="mb-5 font-display text-lg font-bold text-white">Your teams</h2>
+        {created && (
+          <div className="data-row mb-5 text-xs text-[color:var(--status-live)]" role="status">
+            <span className="flex items-center gap-2"><SuccessSignal label="Team created" className="h-4 w-4" /> Team created.</span>
+          </div>
+        )}
+        <h2 className="mb-5 font-display text-lg font-semibold text-text">Your teams</h2>
         {myTeams.length ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {myTeams.map((team) => <TeamCard key={team.id} team={team} players={players} viewerId={playerId!} />)}
@@ -70,13 +77,11 @@ export function TeamsPage() {
         {isLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : (
-          <Stagger className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {teams?.map((team) => (
-              <StaggerItem key={team.id} className="h-full">
-                <TeamCard team={team} players={players} viewerId={playerId!} />
-              </StaggerItem>
+              <TeamCard key={team.id} team={team} players={players} viewerId={playerId!} />
             ))}
-          </Stagger>
+          </div>
         )}
       </section>
 
@@ -85,7 +90,7 @@ export function TeamsPage() {
             <div className="absolute inset-0 bg-black/80" onClick={() => setCreating(false)} />
             <form
               onSubmit={submit}
-              className="glass-gradient relative w-full max-w-lg p-7"
+              className="panel relative w-full max-w-lg p-7"
             >
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-display text-xl font-bold text-white">Create a team</h2>
@@ -128,9 +133,9 @@ export function TeamsPage() {
 function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; players?: import('@/types').Player[]; viewerId: string }) {
   const members = players?.filter((player) => team.memberIds.includes(player.id)) ?? []
   return (
-    <div className="glass-gradient h-full overflow-hidden p-5">
+    <Panel className="h-full p-5">
       <div className="flex items-start gap-4">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl font-display text-sm font-bold text-white shadow-lg" style={{ background: team.gradient }}>
+        <span className="numeric grid h-12 w-12 shrink-0 place-items-center rounded border border-line bg-surface-raised font-display text-sm font-semibold text-accent">
           {team.tag.slice(0, 3)}
         </span>
         <div className="min-w-0 flex-1">
@@ -150,7 +155,7 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
           <span className="text-white/40">{team.wins}W · {team.losses}L</span>
           <span className="font-display font-bold text-white">{formatNumber(team.rankPoints)} RP</span>
         </div>
-        <Progress value={(team.rankPoints / 8000) * 100} gradient={team.gradient} />
+        <ProgressBar value={team.rankPoints} max={8000} label="Rank points" tone="accent" />
       </div>
       <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-4">
         <div className="flex -space-x-2">
@@ -160,8 +165,8 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
             </div>
           ))}
         </div>
-        <span className="text-[10px] text-white/35">Since {formatDate(team.createdAt, { year: undefined })}</span>
+        <span className="text-[10px] text-muted">Since {formatDate(team.createdAt, { year: undefined })}</span>
       </div>
-    </div>
+    </Panel>
   )
 }

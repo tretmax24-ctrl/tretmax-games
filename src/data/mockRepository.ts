@@ -139,7 +139,7 @@ function pushAudit(
     ...entry,
     id: uid('au'),
     at: new Date().toISOString(),
-    actor: 'Demo Admin',
+    actor: 'Operations Admin',
   })
 }
 

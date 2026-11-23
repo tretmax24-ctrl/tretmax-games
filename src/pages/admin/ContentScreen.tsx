@@ -3,7 +3,7 @@ import { Megaphone } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
-import { AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, EmptyState } from '@/components/ui/primitives'
 
 /** Read-only view of published announcements; authoring is a later slice. */
@@ -15,10 +15,9 @@ export function ContentScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="content">
-      <DemoNote>
-        Publishing tools are deferred. This screen lists notifications already visible to players so staff can review
-        what has been communicated.
-      </DemoNote>
+      <ControlNote>
+        <span className="font-semibold text-text">Read-only in this release</span> · This screen lists notices already visible to players.
+      </ControlNote>
       <AdminPanel
         title="Announcements"
         subtitle="Notifications delivered to registered players"

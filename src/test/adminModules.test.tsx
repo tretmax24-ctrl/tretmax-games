@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { repository } from '@/data'
@@ -100,5 +100,19 @@ describe('role-aware admin modules', () => {
     renderAdmin('/admin/settings')
     await waitFor(() => expect(document.querySelector('[data-admin-screen="settings"]')).toBeInTheDocument())
     expect(screen.getByText('Owner / Super Admin')).toBeInTheDocument()
+  })
+
+  it('keeps every rail destination labelled and keyboard reachable', () => {
+    renderAdmin('/admin/overview')
+    const rail = document.querySelector('[data-admin-rail]')
+    expect(rail).not.toBeNull()
+
+    const links = within(rail as HTMLElement).getAllByRole('link')
+    expect(links).toHaveLength(12)
+    for (const link of links) {
+      expect(link.getAttribute('href')).toMatch(/^\/admin\//)
+      expect(link).not.toHaveAttribute('tabindex', '-1')
+      expect(link.textContent?.trim()).toBeTruthy()
+    }
   })
 })

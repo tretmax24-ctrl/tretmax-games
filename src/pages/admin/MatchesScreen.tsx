@@ -8,7 +8,7 @@ import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { hasPermission, primaryRole, tournamentsInScope } from '@/lib/rbac'
 import type { Match, MatchStatus } from '@/types'
-import { ActionMessage, AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
+import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { MatchCard } from '@/components/matches/MatchCard'
 import { Button, EmptyState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
@@ -24,7 +24,7 @@ const statusFilters: Array<{ value: 'all' | MatchStatus; label: string }> = [
   { value: 'disputed', label: 'Disputed' },
 ]
 
-const demoReferee = 'p_referee'
+const staffRefereeId = 'p_referee'
 
 /** Referee-controlled result verification for single-elimination matchups. */
 export function MatchesScreen() {
@@ -107,12 +107,12 @@ export function MatchesScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="matches">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'Brackets, check-ins and verified results live in this browser. Referee review advances the bracket immediately.',
-          'Match writes are checked against tournament-scoped RLS policies; approvals are appended to the audit log.',
+          'Check-ins and verified results update this local workspace. Referee approval advances the bracket.',
+          'Match writes are checked against tournament-scoped policies; approvals are appended to the activity log.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <AdminPanel
         title="Match operations"
@@ -161,7 +161,7 @@ export function MatchesScreen() {
           <p className="mt-3 text-[11px] text-white/50">Referee access: verify submitted results below. Bracket generation is reserved for organizers.</p>
         )}
         {role === 'player' && !canManage && !canReferee && (
-          <p className="mt-3 text-[11px] text-white/50">You have read-only visibility in this preview.</p>
+          <p className="mt-3 text-xs text-muted">You have view-only access to these matches.</p>
         )}
       </AdminPanel>
 
@@ -223,7 +223,7 @@ export function MatchesScreen() {
                       >
                         <option value="">Select referee</option>
                         {players?.map((player) => <option key={player.id} value={player.id}>{player.handle}</option>)}
-                        <option value={demoReferee}>Demo referee ({demoReferee})</option>
+                        <option value={staffRefereeId}>Referee ({staffRefereeId})</option>
                       </select>
                     </div>
                     <Button

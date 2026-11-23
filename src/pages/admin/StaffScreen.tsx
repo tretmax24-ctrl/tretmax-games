@@ -5,7 +5,7 @@ import { repository } from '@/data'
 import { hasPermission, primaryRole, roleMeta, type StaffAssignment, type StaffRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
-import { ActionMessage, AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
+import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
 import { formatDateTime } from '@/lib/utils'
 import { useAdminInvalidate } from './useAdminInvalidate'
@@ -58,9 +58,7 @@ export function StaffScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="staff">
-      <DemoNote>
-        Staff assignments determine operations access. In Supabase mode, writes are restricted by owner-only RLS policies and appended to the audit log.
-      </DemoNote>
+      <ControlNote>Staff assignments determine operations access. Owner-only changes are recorded in the activity log.</ControlNote>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <AdminPanel title="Current access" subtitle="How your permissions are derived">

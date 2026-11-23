@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LockKeyhole, Wallet } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
-import { AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge } from '@/components/ui/primitives'
 import { formatNumber } from '@/lib/utils'
 
@@ -24,9 +24,9 @@ export function FinanceScreen() {
           configured entry fees and prize pools. There are no wallets, transactions or payouts in this release.
         </p>
       </div>
-      <DemoNote>
-        Finance officers have read-only access by design. Owner approval is required for any future payment integration.
-      </DemoNote>
+      <ControlNote>
+        <span className="font-semibold text-text">Read-only in this release</span> · Finance officers review configured values; payment integration is paused.
+      </ControlNote>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="glass p-5">

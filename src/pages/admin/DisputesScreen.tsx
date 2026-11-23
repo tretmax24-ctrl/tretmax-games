@@ -9,7 +9,7 @@ import {
   AdminDistribution,
   AdminPanel,
   ActionMessage,
-  DemoNote,
+  ControlNote,
   MetricText,
 } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
@@ -62,9 +62,7 @@ export function DisputesScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="disputes">
-      <DemoNote>
-        This is a sample moderation queue. There is no automated anti-cheat, evidence upload or binding ruling system — decisions are local demo state only.
-      </DemoNote>
+      <ControlNote>Decisions are recorded here and appended to the activity log. Evidence review is manual in this release.</ControlNote>
 
       <AdminPanel title="Queue health" subtitle="Status buckets and resolution signal">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
@@ -90,9 +88,9 @@ export function DisputesScreen() {
       <ActionMessage message={message} error={error} />
 
       <div className="grid gap-4 xl:grid-cols-12">
-        <AdminPanel title="Dispute queue" subtitle="Triage reported issues and record a sample resolution" span="xl:col-span-9">
+        <AdminPanel title="Dispute queue" subtitle="Triage reported issues and record the resolution" span="xl:col-span-9">
           {disputes?.length === 0 ? (
-            <EmptyState title="Queue clear" description="No sample disputes are currently open." icon={<ShieldCheck className="h-6 w-6" />} />
+            <EmptyState title="Queue clear" description="No disputes are currently open." icon={<ShieldCheck className="h-6 w-6" />} />
           ) : (
             <div className="space-y-4">
               {disputes?.map((item) => (

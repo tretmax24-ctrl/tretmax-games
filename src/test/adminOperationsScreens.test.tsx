@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminPage } from '@/pages/admin/AdminPage'
 import { useAuth } from '@/store/useAuth'
 
@@ -29,6 +29,30 @@ function renderAdmin(initialPath: string) {
 
 const visibleRowTitles = () =>
   Array.from(document.querySelectorAll('[data-admin-table] tbody tr')).map((row) => row.querySelector('p')?.textContent)
+
+const demoFraming = /\b(demo|sample|preview|mock)\b|read-only demo/i
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (query: string) =>
+      ({
+        matches: query.includes('reduced-motion'),
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  )
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
 
 describe('admin operations screens', () => {
   it('shows tournament health counters and an accessible status control', async () => {
@@ -97,8 +121,41 @@ describe('admin operations screens', () => {
   it('filters the activity log by actor', async () => {
     renderAdmin('/admin/audit')
     const filter = await screen.findByLabelText('Filter activity by actor')
-    await screen.findByRole('option', { name: 'Demo Admin' })
-    fireEvent.change(filter, { target: { value: 'Demo Admin' } })
+    await screen.findByRole('option', { name: 'Operations Admin' })
+    fireEvent.change(filter, { target: { value: 'Operations Admin' } })
     await waitFor(() => expect(document.querySelectorAll('[data-admin-audit-entry]')).toHaveLength(2))
   })
+
+  it('keeps finance read-only copy explicit', async () => {
+    renderAdmin('/admin/finance')
+    expect(await screen.findByText('Read-only in this release')).toBeInTheDocument()
+  })
+
+  it('keeps content read-only copy explicit', async () => {
+    renderAdmin('/admin/content')
+    expect(await screen.findByText('Read-only in this release')).toBeInTheDocument()
+  })
+
+  const settledScreens = [
+    { path: '/admin/overview', ready: () => screen.findAllByRole('img', { name: /^Chart:/ }) },
+    { path: '/admin/tournaments', ready: () => screen.findByLabelText('Change status for Volt Kraken Clash') },
+    { path: '/admin/players', ready: () => screen.findByText('@KampalaKid') },
+    { path: '/admin/matches', ready: () => screen.findByText('Match operations') },
+    { path: '/admin/finance', ready: () => screen.findByText('Configured prize pool') },
+    { path: '/admin/content', ready: () => screen.findByText('Announcements') },
+    { path: '/admin/staff', ready: () => screen.findByText('Current access') },
+    { path: '/admin/settings', ready: () => screen.findByText('Data source') },
+    { path: '/admin/registrations', ready: () => screen.findByLabelText('Selected event') },
+    { path: '/admin/results', ready: () => screen.findByText('Volt Kraken Clash') },
+    { path: '/admin/disputes', ready: () => screen.findByText('Score mismatch') },
+    { path: '/admin/audit', ready: () => screen.findAllByText('Dispute opened') },
+  ]
+
+  for (const screenCase of settledScreens) {
+    it(`${screenCase.path} has no demo framing or sample claims`, async () => {
+      renderAdmin(screenCase.path)
+      await screenCase.ready()
+      await waitFor(() => expect(document.body.textContent).not.toMatch(demoFraming))
+    })
+  }
 })

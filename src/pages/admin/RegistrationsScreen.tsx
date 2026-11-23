@@ -4,7 +4,7 @@ import { Check, Users } from 'lucide-react'
 import { repository } from '@/data'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
-import { ActionMessage, DemoNote } from '@/components/admin/AdminPrimitives'
+import { ActionMessage, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
@@ -50,12 +50,12 @@ export function RegistrationsScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="registrations">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'The participant list combines sample entries with registrations made in this browser. Confirming check-in here writes to local state and creates a demo notification.',
-          'The participant list comes from Supabase registration and check-in rows. Confirming check-in here writes to Supabase and is checked against tournament rules on the server.',
+          'Confirming check-in updates this local workspace and notifies the player.',
+          'Confirming check-in writes to Supabase and notifies the player.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <div className="glass-gradient flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">

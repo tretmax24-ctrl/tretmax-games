@@ -174,7 +174,7 @@ export function AnimatedNumber({
     maximumFractionDigits: decimals,
   }) + suffix
 
-  return <span className={cn('numeric', className)}>{text}</span>
+  return <span data-animated-number className={cn('numeric', className)}>{text}</span>
 }
 
 type ProgressTone = 'accent' | 'success' | 'warning' | 'danger' | 'info'

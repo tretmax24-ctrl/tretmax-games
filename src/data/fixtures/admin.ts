@@ -12,7 +12,7 @@ export const resultSubmissions: ResultSubmission[] = [
     submittedScore: '2–1',
     submittedAt: '2026-11-20T18:42:00Z',
     status: 'pending',
-    evidenceNote: 'Match room ID 4482 · final scoreboard screenshot attached (sample evidence metadata).',
+    evidenceNote: 'Match room ID 4482 · final scoreboard screenshot attached (evidence metadata).',
   },
   {
     id: 'rs_2',
@@ -25,7 +25,7 @@ export const resultSubmissions: ResultSubmission[] = [
     submittedScore: '2–0',
     submittedAt: '2026-11-20T17:15:00Z',
     status: 'pending',
-    evidenceNote: 'Two scoreboard captures and room replay reference supplied (sample evidence metadata).',
+    evidenceNote: 'Two scoreboard captures and room replay reference supplied (evidence metadata).',
   },
   {
     id: 'rs_3',
@@ -38,7 +38,7 @@ export const resultSubmissions: ResultSubmission[] = [
     submittedScore: '1–0',
     submittedAt: '2026-11-20T15:08:00Z',
     status: 'pending',
-    evidenceNote: 'Move log PGN exported from the lobby (sample evidence metadata).',
+    evidenceNote: 'Move log PGN exported from the lobby (evidence metadata).',
   },
   {
     id: 'rs_4',
@@ -51,7 +51,7 @@ export const resultSubmissions: ResultSubmission[] = [
     submittedScore: '98–87',
     submittedAt: '2026-11-20T13:26:00Z',
     status: 'pending',
-    evidenceNote: 'Survival placements and kill feed summary uploaded (sample evidence metadata).',
+    evidenceNote: 'Survival placements and kill feed summary uploaded (evidence metadata).',
   },
   {
     id: 'rs_5',
@@ -129,11 +129,11 @@ export const disputes: Dispute[] = [
     openedBy: 'KnightMove',
     against: 'QueenPawn',
     reason: 'Fair-play concern',
-    detail: 'Unusual move accuracy flagged by the sample anti-cheat summary.',
+    detail: 'Unusual move accuracy flagged in the reviewed match summary.',
     status: 'resolved',
     createdAt: '2026-11-19T12:10:00Z',
     updatedAt: '2026-11-19T18:40:00Z',
-    resolutionNote: 'Reviewed move log; no violation found. Sample case closed.',
+    resolutionNote: 'Reviewed move log; no violation found. Case closed.',
   },
 ]
 
@@ -177,7 +177,7 @@ export const auditLog: AuditEntry[] = [
   {
     id: 'au_5',
     at: '2026-11-20T16:12:00Z',
-    actor: 'Demo Admin',
+    actor: 'Operations Admin',
     action: 'Review started',
     target: 'Kampala Open 2026',
     detail: 'Dispute d_3 moved to in-review.',
@@ -186,22 +186,22 @@ export const auditLog: AuditEntry[] = [
   {
     id: 'au_6',
     at: '2026-11-19T18:40:00Z',
-    actor: 'Demo Admin',
+    actor: 'Operations Admin',
     action: 'Dispute resolved',
     target: 'Blitz Masters Cup',
-    detail: 'No violation found in sample move log.',
+    detail: 'No violation found in the reviewed move log.',
     tone: 'volt',
   },
 ]
 
-/** Sample "today" counters for the demo snapshot (not live telemetry). */
+/** Seed counters for the local workspace snapshot. */
 export const adminToday = {
   registrations: 34,
   checkIns: 21,
   avgReviewMinutes: 18,
 }
 
-/** Sample operational telemetry — clearly labelled in the UI as demo data. */
+/** Seed operational telemetry used by the local workspace and Supabase fixtures. */
 export const adminTrend: AdminTrendPoint[] = [
   { day: 'Mon', registrations: 38, submissions: 12, disputes: 2 },
   { day: 'Tue', registrations: 52, submissions: 18, disputes: 1 },

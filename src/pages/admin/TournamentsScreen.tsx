@@ -7,7 +7,7 @@ import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
-import { AdminPanel, ActionMessage, DemoNote, MetricText } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ActionMessage, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
 import { Badge, Button } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 import type { CompetitionScope, GameId, TournamentFormat, TournamentStatus } from '@/types'
@@ -121,12 +121,12 @@ export function TournamentsScreen() {
 
   return (
     <div className="space-y-6" data-admin-screen="tournaments">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'Tournament creation and status changes persist in this browser only. Entry fees and prize pools are sample configuration — no payments are processed.',
-          'Tournament creation and status changes are written to Supabase. Entry fees and prize pools are descriptive sample configuration — no payments are processed.',
+          'Event changes persist in this local workspace. Fees and prize pools are descriptive only.',
+          'Event changes are written to Supabase. Fees and prize pools are descriptive only.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -169,7 +169,7 @@ export function TournamentsScreen() {
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-volt/15 text-volt"><Plus className="h-4 w-4" /></span>
             <div>
               <h3 className="font-display text-base font-bold text-white">New tournament</h3>
-              <p className="text-[11px] text-white/40">{modeNote('Adds an event to the local demo catalogue.', 'Adds an event to the Supabase tournament catalogue.')}</p>
+              <p className="text-xs text-muted">{modeNote('Adds an event to the local workspace.', 'Adds an event to the Supabase tournament catalogue.')}</p>
             </div>
           </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -200,7 +200,7 @@ export function TournamentsScreen() {
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-white/60">Entry type</span>
               <select className="field" value={draft.entryType} onChange={(event) => set('entryType', event.target.value as 'free' | 'paid')}>
-                <option value="free">Free</option><option value="paid">Paid (demo config)</option>
+                <option value="free">Free</option><option value="paid">Paid</option>
               </select>
             </label>
             <label className="block">

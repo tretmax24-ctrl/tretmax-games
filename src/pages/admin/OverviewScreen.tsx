@@ -9,7 +9,7 @@ import {
   ReviewLoadPanel,
   StatusMix,
 } from '@/components/admin/AnalyticsPanels'
-import { AdminPanel, DemoNote } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { repository } from '@/data'
 import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
 import { modeNote } from '@/lib/modeCopy'
@@ -42,12 +42,12 @@ export function OverviewScreen() {
 
   return (
     <div className="space-y-5">
-      <DemoNote>
+      <ControlNote>
         {modeNote(
-          'Operational counters combine sample fixtures with your local demo actions. They are not live platform statistics.',
-          'Operational counters are computed from Supabase rows. Seeded content is sample data; no payments are processed.',
+          'Counters are calculated from records in this local workspace.',
+          'Counters are calculated from Supabase rows.',
         )}
-      </DemoNote>
+      </ControlNote>
 
       <KpiStrip kpis={analytics.kpis} loading={loading} />
 
