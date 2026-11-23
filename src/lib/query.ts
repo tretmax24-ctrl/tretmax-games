@@ -18,6 +18,8 @@ export const queryKeys = {
   players: ['players'] as const,
   player: (id: string) => ['player', id] as const,
   teams: ['teams'] as const,
+  teamInvitations: ['team', 'invitations'] as const,
+  teamStats: (teamId: string) => ['team', 'stats', teamId] as const,
   leaderboards: (gameId?: string) => ['leaderboards', gameId] as const,
   notifications: ['notifications'] as const,
   activity: ['activity'] as const,

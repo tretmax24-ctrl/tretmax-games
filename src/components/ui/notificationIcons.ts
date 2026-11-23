@@ -7,6 +7,7 @@ import {
   Target,
   Trophy,
   Users,
+  UserRoundPlus,
   type LucideIcon,
 } from 'lucide-react'
 import type { AppNotification } from '@/types'
@@ -21,6 +22,7 @@ export const notificationIcons: Record<AppNotification['type'], LucideIcon> = {
   bracket: GitBranch,
   result: ChartNoAxesColumn,
   team: Users,
+  invitation: UserRoundPlus,
   announcement: Megaphone,
 }
 
@@ -32,5 +34,6 @@ export const notificationTones: Record<AppNotification['type'], NotificationTone
   bracket: 'accent',
   result: 'info',
   team: 'info',
+  invitation: 'accent',
   announcement: 'accent',
 }

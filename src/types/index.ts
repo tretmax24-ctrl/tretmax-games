@@ -254,6 +254,7 @@ export type NotificationType =
   | 'bracket'
   | 'result'
   | 'team'
+  | 'invitation'
   | 'announcement'
 
 export interface AppNotification {
@@ -263,6 +264,8 @@ export interface AppNotification {
   body: string
   createdAt: string
   read: boolean
+  /** Pending team invitation this notification asks the viewer to answer. */
+  invitationId?: string
 }
 
 export interface ActivityItem {

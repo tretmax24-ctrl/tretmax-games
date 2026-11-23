@@ -34,6 +34,15 @@ export const notifications: AppNotification[] = [
     read: true,
   },
   {
+    id: 'n_7',
+    type: 'invitation',
+    title: 'Team invitation awaiting response',
+    body: 'GrandMasterX invited you to join Vortex Gaming. Accept or decline to update your roster.',
+    createdAt: '2026-11-21T09:00:00Z',
+    read: false,
+    invitationId: 'inv_fixture',
+  },
+  {
     id: 'n_5',
     type: 'announcement',
     title: 'Ranked season is live',

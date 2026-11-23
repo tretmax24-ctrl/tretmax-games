@@ -243,3 +243,48 @@ test.describe('Help centre', () => {
     expect(summary).toEqual([])
   })
 })
+
+test.describe('Team invitations', () => {
+  test('captain invites a player who accepts in a later session', async ({ page }) => {
+    // This flow spans two sessions and several lazy routes; the default 30s
+    // timeout is too tight under parallel workers.
+    test.slow()
+
+    const setSession = (playerId: string, handle: string, email: string) =>
+      page.evaluate(({ playerId, handle, email }) => {
+        localStorage.setItem('tretmax:auth:v1', JSON.stringify({ playerId, handle, email, role: 'player' }))
+      }, { playerId, handle, email })
+
+    await page.goto('/')
+    await setSession('p_you', 'KampalaKid', 'captain@tretmax.local')
+    await page.goto('/teams')
+    await expect(page.getByRole('heading', { name: 'Team roster' })).toBeVisible({ timeout: 15_000 })
+
+    const yourTeams = page.getByRole('region', { name: 'Your teams' })
+    const phantom = yourTeams.locator('[data-team-id="t_phantom"]')
+    await expect(phantom).toBeVisible({ timeout: 15_000 })
+    await phantom.getByRole('button', { name: 'Manage roster' }).click()
+    await phantom.getByLabel('Invite player').selectOption('p_8')
+    await phantom.getByRole('button', { name: 'Invite', exact: true }).click()
+
+    await expect(page.getByText('GoalMachine invited to Phantom Squad.')).toBeVisible()
+    const invitations = page.getByRole('region', { name: 'Invitations' })
+    await expect(invitations.getByText('GoalMachine')).toBeVisible({ timeout: 15_000 })
+    await expect(invitations.getByRole('button', { name: 'Revoke' })).toBeVisible()
+
+    // Switching the persisted workspace session proves the invitee, not the
+    // captain, is the actor allowed to answer the pending invitation.
+    await setSession('p_8', 'GoalMachine', 'goalmachine@tretmax.local')
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Team roster' })).toBeVisible({ timeout: 15_000 })
+
+    const incoming = page.getByRole('region', { name: 'Invitations' })
+    await expect(incoming.getByRole('button', { name: 'Accept' })).toBeVisible({ timeout: 15_000 })
+    await incoming.getByRole('button', { name: 'Accept' }).click()
+    await expect(page.getByText('Invitation accepted.')).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Team roster' })).toBeVisible({ timeout: 15_000 })
+    await expect(yourTeams.locator('[data-team-id="t_phantom"]')).toBeVisible({ timeout: 15_000 })
+  })
+})

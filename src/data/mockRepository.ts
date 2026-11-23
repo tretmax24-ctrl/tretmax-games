@@ -36,6 +36,31 @@ import type {
 } from '@/types'
 
 const STORAGE_KEY = 'tretmax:demo-state:v1'
+const AUTH_STORAGE_KEY = 'tretmax:auth:v1'
+
+/** A demo invitation that makes the seeded invitation notification actionable. */
+const seededInvitation: TeamInvitation = {
+  id: 'inv_fixture',
+  teamId: 't_vortex',
+  inviterId: 'p_10',
+  inviteeId: currentPlayerId,
+  status: 'pending',
+  createdAt: '2026-11-20T00:00:00.000Z',
+  expiresAt: '2099-01-01T00:00:00.000Z',
+}
+
+/** Read the signed-in player at call time so session switches affect authorization. */
+function currentActorId(): string {
+  if (typeof localStorage === 'undefined') return currentPlayerId
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (!raw) return currentPlayerId
+    const parsed = JSON.parse(raw) as { playerId?: string | null; state?: { playerId?: string | null } }
+    return parsed.state?.playerId ?? parsed.playerId ?? currentPlayerId
+  } catch {
+    return currentPlayerId
+  }
+}
 
 interface PersistedState {
   registrations: Record<string, string[]>
@@ -70,7 +95,7 @@ const defaultState = (): PersistedState => ({
   playerPatches: {},
   notifications: seedNotifications.map((item) => ({ ...item })),
   teams: seedTeams.map((item) => clone(item)),
-  teamInvitations: [],
+  teamInvitations: [clone(seededInvitation)],
   adminTournaments: [],
   tournamentStatusPatches: {},
   submissions: seedSubmissions.map((item) => ({ ...item })),
@@ -351,7 +376,7 @@ export const mockRepository: Repository = {
     await sleep(LATENCY)
     const state = loadState()
     const team = requireTeam(state, teamId)
-    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can invite players')
+    if (team.captainId !== currentActorId()) throw new Error('Only the team captain can invite players')
     const invitee = requirePlayer(state, inviteeId)
     const duplicate = state.teamInvitations.some((item) =>
       item.teamId === teamId && item.inviteeId === inviteeId && item.status === 'pending',
@@ -383,7 +408,7 @@ export const mockRepository: Repository = {
     const state = loadState()
     const invitation = state.teamInvitations.find((item) => item.id === id)
     if (!invitation) throw new Error('Invitation not found')
-    if (invitation.inviteeId !== currentPlayerId) {
+    if (invitation.inviteeId !== currentActorId()) {
       throw new Error('Only the invitee can respond to this invitation')
     }
     if (invitation.status !== 'pending') throw new Error('This invitation has already been responded to')
@@ -413,7 +438,7 @@ export const mockRepository: Repository = {
     const invitation = state.teamInvitations.find((item) => item.id === id)
     if (!invitation) throw new Error('Invitation not found')
     const team = requireTeam(state, invitation.teamId)
-    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can revoke an invitation')
+    if (team.captainId !== currentActorId()) throw new Error('Only the team captain can revoke an invitation')
     if (invitation.status !== 'pending') throw new Error('Only a pending invitation can be revoked')
     invitation.status = 'revoked'
     saveState(state)
@@ -424,7 +449,7 @@ export const mockRepository: Repository = {
     await sleep(LATENCY)
     const state = loadState()
     const team = requireTeam(state, teamId)
-    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can add members')
+    if (team.captainId !== currentActorId()) throw new Error('Only the team captain can add members')
     const player = requirePlayer(state, playerId)
     if (team.memberIds.includes(playerId)) throw new Error('That player is already on the team')
     syncTeamMembership(state, team, player, true)
@@ -436,7 +461,7 @@ export const mockRepository: Repository = {
     await sleep(LATENCY)
     const state = loadState()
     const team = requireTeam(state, teamId)
-    if (team.captainId !== currentPlayerId) throw new Error('Only the team captain can remove members')
+    if (team.captainId !== currentActorId()) throw new Error('Only the team captain can remove members')
     const player = requirePlayer(state, playerId)
     if (playerId === team.captainId) throw new Error('The team captain cannot be removed')
     if (!team.memberIds.includes(playerId)) throw new Error('That player is not on the team')
@@ -449,7 +474,7 @@ export const mockRepository: Repository = {
     await sleep(LATENCY)
     const state = loadState()
     const team = requireTeam(state, teamId)
-    if (team.captainId !== currentPlayerId) {
+    if (team.captainId !== currentActorId()) {
       throw new Error('Only the current captain can transfer captaincy')
     }
     const player = requirePlayer(state, newCaptainId)

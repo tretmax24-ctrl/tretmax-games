@@ -41,7 +41,9 @@ describe('team invitations (mock mode)', () => {
 
     expect(reloaded).toHaveLength(1)
     expect(reloaded[0]).toMatchObject({ id: invitation.id, teamId: 't_phantom', inviteeId: INVITEE })
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).teamInvitations).toHaveLength(1)
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).teamInvitations).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: invitation.id, inviteeId: INVITEE })]),
+    )
   })
 
   it('rejects a second pending invitation for the same team and player', async () => {
@@ -226,6 +228,35 @@ describe('team stats (mock mode)', () => {
       losses: 1,
       tournamentsEntered: 2,
     })
+  })
+})
+
+describe('session-aware authorization (mock mode)', () => {
+  const signInAs = (playerId: string) => {
+    localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+      playerId, email: `${playerId}@tretmax.local`, role: 'player', handle: playerId,
+    }))
+  }
+
+  it('uses the signed-in captain to create and revoke invitations', async () => {
+    signInAs('p_10')
+
+    const invitation = await mockRepository.createTeamInvitation('t_vortex', 'p_8')
+
+    expect(invitation).toMatchObject({ inviterId: 'p_10', inviteeId: 'p_8', status: 'pending' })
+    await expect(mockRepository.revokeInvitation(invitation.id)).resolves.toMatchObject({ status: 'revoked' })
+  })
+
+  it('uses the signed-in invitee to respond to an invitation', async () => {
+    signInAs('p_10')
+    const invitation = await mockRepository.createTeamInvitation('t_vortex', 'p_8')
+
+    signInAs('p_8')
+    const responded = await mockRepository.respondToInvitation(invitation.id, true)
+
+    expect(responded).toMatchObject({ id: invitation.id, status: 'accepted' })
+    const team = (await mockRepository.getTeams()).find((item) => item.id === 't_vortex')!
+    expect(team.memberIds).toContain('p_8')
   })
 })
 

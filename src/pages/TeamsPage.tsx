@@ -18,9 +18,47 @@ export function TeamsPage() {
   const [form, setForm] = useState({ name: '', tag: '', gameId: 'codm' as GameId, region: '' })
   const [error, setError] = useState('')
   const [created, setCreated] = useState(false)
+  const [invitationStatus, setInvitationStatus] = useState('')
 
   const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: invitations, isLoading: invitationsLoading } = useQuery({
+    queryKey: queryKeys.teamInvitations,
+    queryFn: () => repository.getTeamInvitations(),
+    enabled: !!playerId,
+  })
+
+  const invalidateTeamData = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.teams })
+    queryClient.invalidateQueries({ queryKey: queryKeys.players })
+    queryClient.invalidateQueries({ queryKey: queryKeys.teamInvitations })
+    queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+  }
+
+  const respond = useMutation({
+    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => repository.respondToInvitation(id, accept),
+    onSuccess: (invitation) => {
+      invalidateTeamData()
+      setInvitationStatus(invitation.status === 'accepted' ? 'Invitation accepted.' : 'Invitation declined.')
+    },
+    onError: (caught: Error) => setInvitationStatus(`Unable to respond: ${caught.message}`),
+  })
+  const revoke = useMutation({
+    mutationFn: (id: string) => repository.revokeInvitation(id),
+    onSuccess: () => {
+      invalidateTeamData()
+      setInvitationStatus('Invitation revoked.')
+    },
+    onError: (caught: Error) => setInvitationStatus(`Unable to revoke: ${caught.message}`),
+  })
+
+  const teamById = (id: string) => teams?.find((team) => team.id === id)
+  const handleOf = (id: string) => players?.find((player) => player.id === id)?.handle ?? id
+  const captainedTeamIds = teams?.filter((team) => team.captainId === playerId).map((team) => team.id) ?? []
+  const incoming = invitations?.filter((item) =>
+    item.status === 'pending' && !!playerId && item.inviteeId === playerId) ?? []
+  const outgoing = invitations?.filter((item) =>
+    item.status === 'pending' && !!playerId && item.inviterId === playerId && captainedTeamIds.includes(item.teamId)) ?? []
 
   const create = useMutation({
     mutationFn: () => repository.createTeam({ ...form, captainId: playerId! }),
@@ -64,14 +102,56 @@ export function TeamsPage() {
             <span className="flex items-center gap-2"><SuccessSignal label="Team created" className="h-4 w-4" /> Team created.</span>
           </div>
         )}
-        <h2 className="mb-5 font-display text-lg font-semibold text-text">Your teams</h2>
-        {myTeams.length ? (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {myTeams.map((team) => <TeamCard key={team.id} team={team} players={players} viewerId={playerId!} />)}
-          </div>
-        ) : (
-          <EmptyState title="No teams yet" description="Create a team or accept an invitation to start competing together." action={<Button onClick={() => setCreating(true)}>Create your first team</Button>} />
+        {!!playerId && (
+          <section aria-labelledby="team-invitations-heading" className="mb-12">
+            <h2 id="team-invitations-heading" className="mb-5 font-display text-lg font-semibold text-text">Invitations</h2>
+            {invitationStatus && (
+              <p role="status" aria-live="polite" className="data-row mb-4 text-xs text-[color:var(--status-live)]">{invitationStatus}</p>
+            )}
+            {invitationsLoading ? (
+              <p className="text-sm text-muted" role="status">Loading invitations…</p>
+            ) : incoming.length || outgoing.length ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                {incoming.map((invitation) => (
+                  <Panel key={invitation.id} className="data-row flex flex-wrap items-center justify-between gap-3 p-4" data-invitation-id={invitation.id}>
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-semibold text-text">{teamById(invitation.teamId)?.name ?? 'Team'}</p>
+                      <p className="mt-1 text-xs text-muted">Invited by <span className="text-text">{handleOf(invitation.inviterId)}</span></p>
+                      <p className="numeric mt-1 text-[10px] text-muted">Expires {formatDate(invitation.expiresAt)}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" loading={respond.isPending} onClick={() => respond.mutate({ id: invitation.id, accept: true })}>Accept</Button>
+                      <Button size="sm" variant="secondary" loading={respond.isPending} onClick={() => respond.mutate({ id: invitation.id, accept: false })}>Decline</Button>
+                    </div>
+                  </Panel>
+                ))}
+                {outgoing.map((invitation) => (
+                  <Panel key={invitation.id} className="data-row flex flex-wrap items-center justify-between gap-3 p-4" data-invitation-id={invitation.id}>
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-semibold text-text">{teamById(invitation.teamId)?.name ?? 'Team'}</p>
+                      <p className="mt-1 text-xs text-muted">Invited <span className="text-text">{handleOf(invitation.inviteeId)}</span></p>
+                      <p className="numeric mt-1 text-[10px] text-muted">Expires {formatDate(invitation.expiresAt)}</p>
+                    </div>
+                    <Button size="sm" variant="danger" loading={revoke.isPending} onClick={() => revoke.mutate(invitation.id)}>Revoke</Button>
+                  </Panel>
+                ))}
+              </div>
+            ) : (
+              <Panel className="p-6"><p className="text-sm text-muted">No team invitations</p></Panel>
+            )}
+          </section>
         )}
+
+        <section aria-labelledby="your-teams-heading">
+          <h2 id="your-teams-heading" className="mb-5 font-display text-lg font-semibold text-text">Your teams</h2>
+          {myTeams.length ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {myTeams.map((team) => <TeamCard key={team.id} team={team} players={players} viewerId={playerId!} />)}
+            </div>
+          ) : (
+            <EmptyState title="No teams yet" description="Create a team or accept an invitation to start competing together." action={<Button onClick={() => setCreating(true)}>Create your first team</Button>} />
+          )}
+        </section>
 
         <h2 className="mb-5 mt-14 font-display text-lg font-bold text-white">All teams</h2>
         {isLoading ? (
@@ -131,9 +211,62 @@ export function TeamsPage() {
 }
 
 function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; players?: import('@/types').Player[]; viewerId: string }) {
+  const queryClient = useQueryClient()
+  const [managing, setManaging] = useState(false)
+  const [invitee, setInvitee] = useState('')
+  const [transferTo, setTransferTo] = useState('')
+  const [rosterStatus, setRosterStatus] = useState('')
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery({
+    queryKey: queryKeys.teamStats(team.id),
+    queryFn: () => repository.getTeamStats(team.id),
+  })
   const members = players?.filter((player) => team.memberIds.includes(player.id)) ?? []
+  const candidates = players?.filter((player) => !team.memberIds.includes(player.id)) ?? []
+  const isCaptain = team.captainId === viewerId
+
+  const invalidateRoster = () => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.teams })
+    queryClient.invalidateQueries({ queryKey: queryKeys.players })
+    queryClient.invalidateQueries({ queryKey: queryKeys.teamMemberships })
+    queryClient.invalidateQueries({ queryKey: queryKeys.teamInvitations })
+    queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+  }
+  const invite = useMutation({
+    mutationFn: (playerId: string) => repository.createTeamInvitation(team.id, playerId),
+    onSuccess: (_invitation, playerId) => {
+      invalidateRoster()
+      setInvitee('')
+      setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} invited to ${team.name}.`)
+    },
+    onError: (caught: Error) => setRosterStatus(`Unable to invite: ${caught.message}`),
+  })
+  const remove = useMutation({
+    mutationFn: (playerId: string) => repository.removeTeamMember(team.id, playerId),
+    onSuccess: (_team, playerId) => {
+      invalidateRoster()
+      setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} removed from ${team.name}.`)
+    },
+    onError: (caught: Error) => setRosterStatus(`Unable to remove: ${caught.message}`),
+  })
+  const transfer = useMutation({
+    mutationFn: (playerId: string) => repository.transferCaptaincy(team.id, playerId),
+    onSuccess: (_team, playerId) => {
+      invalidateRoster()
+      setTransferTo('')
+      setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} is now captain of ${team.name}.`)
+    },
+    onError: (caught: Error) => setRosterStatus(`Unable to transfer captaincy: ${caught.message}`),
+  })
+
+  const requestTransfer = () => {
+    if (!transferTo) return
+    const handle = players?.find((player) => player.id === transferTo)?.handle ?? transferTo
+    if (!window.confirm(`Transfer captaincy of ${team.name} to ${handle}?`)) return
+    transfer.mutate(transferTo)
+  }
+
   return (
-    <Panel className="h-full p-5">
+    <Panel data-team-id={team.id} className="h-full p-5">
       <div className="flex items-start gap-4">
         <span className="numeric grid h-12 w-12 shrink-0 place-items-center rounded border border-line bg-surface-raised font-display text-sm font-semibold text-accent">
           {team.tag.slice(0, 3)}
@@ -157,6 +290,20 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
         </div>
         <ProgressBar value={team.rankPoints} max={8000} label="Rank points" tone="accent" />
       </div>
+      <div className="mt-4 border-t border-white/[0.08] pt-3">
+        <p className="mb-1.5 text-xs font-medium text-muted">Team statistics</p>
+        {statsLoading ? (
+          <p role="status" className="text-xs text-muted">Loading team stats…</p>
+        ) : statsError || !stats ? (
+          <p className="text-xs text-ember">Team stats unavailable</p>
+        ) : stats.matchesPlayed === 0 && stats.tournamentsEntered === 0 ? (
+          <p className="text-xs text-muted">No recorded stats yet</p>
+        ) : (
+          <p className="numeric text-xs text-text">
+            {stats.matchesPlayed} matches · {stats.wins}W · {stats.losses}L · {stats.tournamentsEntered} tournaments
+          </p>
+        )}
+      </div>
       <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-4">
         <div className="flex -space-x-2">
           {members.slice(0, 4).map((member) => (
@@ -167,6 +314,71 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
         </div>
         <span className="text-[10px] text-muted">Since {formatDate(team.createdAt, { year: undefined })}</span>
       </div>
+      {isCaptain && (
+        <div className="mt-4 border-t border-white/[0.08] pt-4">
+          <button
+            type="button"
+            className="flex w-full items-center justify-between gap-3 text-left text-xs font-semibold text-text"
+            aria-expanded={managing}
+            aria-controls={`${team.id}-roster`}
+            onClick={() => setManaging((open) => !open)}
+          >
+            Manage roster
+            <span aria-hidden="true">{managing ? '−' : '+'}</span>
+          </button>
+          {managing && (
+            <div id={`${team.id}-roster`} className="mt-4 space-y-4">
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Invite player</span>
+                  <select className="field" value={invitee} onChange={(event) => setInvitee(event.target.value)}>
+                    <option value="">Select a player</option>
+                    {candidates.map((player) => (
+                      <option key={player.id} value={player.id}>{player.handle}</option>
+                    ))}
+                  </select>
+                </label>
+                <Button size="sm" disabled={!invitee} loading={invite.isPending} onClick={() => invitee && invite.mutate(invitee)}>Invite</Button>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-medium text-muted">Members</p>
+                <ul className="space-y-2">
+                  {members.map((member) => (
+                    <li key={member.id} className="data-row flex flex-wrap items-center justify-between gap-2 py-2">
+                      <span className="text-xs text-text">{member.handle}</span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={member.id === team.captainId}
+                        onClick={() => remove.mutate(member.id)}
+                      >
+                        Remove {member.handle}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Transfer captaincy to</span>
+                  <select className="field" value={transferTo} onChange={(event) => setTransferTo(event.target.value)}>
+                    <option value="">Select a member</option>
+                    {members.filter((member) => member.id !== team.captainId).map((member) => (
+                      <option key={member.id} value={member.id}>{member.handle}</option>
+                    ))}
+                  </select>
+                </label>
+                <Button size="sm" variant="secondary" disabled={!transferTo} loading={transfer.isPending} onClick={requestTransfer}>
+                  Transfer captaincy
+                </Button>
+              </div>
+              {rosterStatus && (
+                <p role="status" aria-live="polite" className="data-row text-xs text-[color:var(--status-live)]">{rosterStatus}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </Panel>
   )
 }

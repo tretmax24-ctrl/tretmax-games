@@ -8,12 +8,40 @@ import { Badge, Button, CardSkeleton, EmptyState, Panel, StatusChip } from '@/co
 import { PageTransition } from '@/components/motion/Motion'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { notificationIcons, notificationTones } from '@/components/ui/notificationIcons'
+import { useAuth } from '@/store/useAuth'
 
 export function NotificationsPage() {
+  const { playerId } = useAuth()
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [confirmed, setConfirmed] = useState(false)
+  const [responded, setResponded] = useState<string[]>([])
+  const [invitationStatus, setInvitationStatus] = useState('')
   const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
+  const { data: invitations } = useQuery({
+    queryKey: queryKeys.teamInvitations,
+    queryFn: () => repository.getTeamInvitations(),
+    enabled: !!playerId,
+  })
+  const actionableInvitationIds = new Set(
+    invitations?.filter((item) => item.status === 'pending' && item.inviteeId === playerId).map((item) => item.id) ?? [],
+  )
+
+  const respond = useMutation({
+    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => repository.respondToInvitation(id, accept),
+    onSuccess: (invitation) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams })
+      queryClient.invalidateQueries({ queryKey: queryKeys.players })
+      queryClient.invalidateQueries({ queryKey: queryKeys.teamInvitations })
+      setResponded((ids) => [...ids, invitation.id])
+      setInvitationStatus(invitation.status === 'accepted' ? 'Invitation accepted.' : 'Invitation declined.')
+    },
+    onError: (caught: Error, variables) => {
+      setResponded((ids) => [...ids, variables.id])
+      setInvitationStatus(`Unable to respond: ${caught.message}`)
+    },
+  })
 
   const settle = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
@@ -65,39 +93,70 @@ export function NotificationsPage() {
           </div>
         )}
 
+        {invitationStatus && (
+          <p role="status" aria-live="polite" className="data-row mb-5 text-xs text-[color:var(--status-live)]">{invitationStatus}</p>
+        )}
+
         {isLoading ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : visible.length ? (
           <Panel>
             {visible.map((item) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => !item.read && markOne.mutate(item.id)}
+                data-notification-id={item.id}
                 className={cn(
-                  'flex w-full items-start gap-4 p-4 text-left transition-colors hover:bg-surface-raised',
+                  'flex flex-wrap items-start gap-4 p-4 transition-colors hover:bg-surface-raised',
                   !item.read && 'border-l-2 border-accent',
                 )}
               >
-                {(() => {
-                  const Icon = notificationIcons[item.type]
-                  return (
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded border border-line bg-surface-raised text-muted">
-                      <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => !item.read && markOne.mutate(item.id)}
+                  className="flex min-w-0 flex-1 items-start gap-4 text-left"
+                >
+                  {(() => {
+                    const Icon = notificationIcons[item.type]
+                    return (
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded border border-line bg-surface-raised text-muted">
+                        <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                    )
+                  })()}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-sm font-semibold text-text">{item.title}</span>
+                      <Badge tone={notificationTones[item.type]}>{item.type}</Badge>
+                      {!item.read && <StatusChip tone="accent">New</StatusChip>}
                     </span>
-                  )
-                })()}
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-sm font-semibold text-text">{item.title}</p>
-                    <Badge tone={notificationTones[item.type]}>{item.type}</Badge>
-                    {!item.read && <StatusChip tone="accent">New</StatusChip>}
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-muted">{item.body}</p>
-                  <p className="numeric mt-2 text-[10px] text-muted">{formatDateTime(item.createdAt)}</p>
-                </div>
+                    <span className="mt-1.5 block text-xs leading-relaxed text-muted">{item.body}</span>
+                    <span className="numeric mt-2 block text-[10px] text-muted">{formatDateTime(item.createdAt)}</span>
+                  </span>
+                </button>
                 {!item.read && <span className="mt-1 shrink-0 text-[10px] font-semibold text-accent">Mark read</span>}
-              </button>
+                {item.type === 'invitation' && item.invitationId &&
+                  (actionableInvitationIds.has(item.invitationId) || responded.includes(item.invitationId)) && (
+                  <div className="flex w-full gap-2 sm:w-auto">
+                    <Button
+                      size="sm"
+                      disabled={responded.includes(item.invitationId)}
+                      loading={respond.isPending}
+                      onClick={() => respond.mutate({ id: item.invitationId!, accept: true })}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={responded.includes(item.invitationId)}
+                      loading={respond.isPending}
+                      onClick={() => respond.mutate({ id: item.invitationId!, accept: false })}
+                    >
+                      Decline
+                    </Button>
+                  </div>
+                )}
+              </div>
             ))}
           </Panel>
         ) : (
