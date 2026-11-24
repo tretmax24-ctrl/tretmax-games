@@ -1130,6 +1130,74 @@ describe('Supabase repository mapping', () => {
   })
 })
 
+describe('Supabase staff assignment reads', () => {
+  const staffRow = (id: string, userId: string, expiresAt?: string): Row => ({
+    id,
+    user_id: userId,
+    role: 'match_referee',
+    tournament_id: '*',
+    created_at: '2026-01-01T00:00:00.000Z',
+    ...(expiresAt ? { expires_at: expiresAt } : {}),
+  })
+
+  it('revokes expired assignments before reading staff assignments', async () => {
+    const expired = staffRow('sa_exp', 'p_exp', '2000-01-01T00:00:00.000Z')
+    const tables: Tables = {
+      staff_assignments: [{ ...expired }, staffRow('sa_perm', 'p_perm')],
+    }
+    const rpcLog: RpcCall[] = []
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpcLog,
+      rpc: (name) => {
+        if (name !== 'revoke_expired_staff_assignments') throw new Error(`unexpected RPC: ${name}`)
+        tables.staff_assignments = tables.staff_assignments.filter((row) => row.id !== expired.id)
+        return { data: [] }
+      },
+    }))
+
+    const assignments = await repository.getStaffAssignments()
+
+    expect(rpcLog).toEqual([{
+      name: 'revoke_expired_staff_assignments',
+      args: { p_now: expect.any(String) },
+    }])
+    expect(assignments.map((item) => item.userId)).toEqual(['p_perm'])
+  })
+
+  it('returns staff assignments when the revoke RPC is unavailable', async () => {
+    const tables: Tables = { staff_assignments: [staffRow('sa_1', 'p_perm')] }
+    const client = fakeClient(tables)
+    delete client.rpc
+    const repository = createSupabaseRepository(client)
+
+    await expect(repository.getStaffAssignments()).resolves.toEqual([{
+      userId: 'p_perm', role: 'match_referee', createdAt: '2026-01-01T00:00:00.000Z',
+    }])
+  })
+
+  it('returns staff assignments when the revoke RPC throws', async () => {
+    const tables: Tables = { staff_assignments: [staffRow('sa_1', 'p_perm')] }
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpc: () => { throw new Error('rpc unavailable') },
+    }))
+
+    await expect(repository.getStaffAssignments()).resolves.toEqual([{
+      userId: 'p_perm', role: 'match_referee', createdAt: '2026-01-01T00:00:00.000Z',
+    }])
+  })
+
+  it('returns staff assignments when the revoke RPC reports an error', async () => {
+    const tables: Tables = { staff_assignments: [staffRow('sa_1', 'p_perm')] }
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpc: () => ({ data: null, error: { message: 'permission denied' } }),
+    }))
+
+    await expect(repository.getStaffAssignments()).resolves.toEqual([{
+      userId: 'p_perm', role: 'match_referee', createdAt: '2026-01-01T00:00:00.000Z',
+    }])
+  })
+})
+
 describe('Task 9 account settings seam', () => {
   const playerRow = (overrides: Row = {}): Row => ({
     id: 'p_you',

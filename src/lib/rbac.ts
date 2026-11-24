@@ -204,12 +204,23 @@ const MODULE_PERMISSIONS: Record<AdminModule, Permission[]> = {
   settings: ['admin.settings.manage'],
 }
 
+/**
+ * Expired assignments are retained for the audit trail but must not confer
+ * authority. A missing or unparsable expiry means the assignment is permanent.
+ */
+const activeStaffAssignments = (assignments: StaffAssignment[]): StaffAssignment[] =>
+  assignments.filter((assignment) => {
+    if (!assignment.expiresAt) return true
+    const expiresAt = Date.parse(assignment.expiresAt)
+    return !Number.isFinite(expiresAt) || expiresAt > Date.now()
+  })
+
 /** Roles a person actually holds, highest authority first. */
 export function roleCategories(context: AccessContext): RoleCategory[] {
   if (context.accountRole === 'owner' || context.accountRole === 'admin') return ['owner']
 
   const categories: RoleCategory[] = []
-  for (const assignment of context.staffAssignments) {
+  for (const assignment of activeStaffAssignments(context.staffAssignments)) {
     if (!categories.includes(assignment.role)) categories.push(assignment.role)
   }
   if (context.teamMemberships.some((membership) => membership.role === 'captain')) {
@@ -233,7 +244,10 @@ export function permissionsFor(role: RoleCategory): Permission[] {
 
 /** Every permission implied by all roles the person actually holds. */
 export function permissionsForContext(context: AccessContext): Permission[] {
-  const categories = roleCategories(context)
+  const categories = roleCategories({
+    ...context,
+    staffAssignments: activeStaffAssignments(context.staffAssignments),
+  })
   if (categories.includes('owner')) return permissionsFor('owner')
   const granted = new Set<Permission>()
   for (const category of categories) {
@@ -249,13 +263,14 @@ export function hasPermission(
   scope: { tournamentId?: string } = {},
 ): boolean {
   const categories = roleCategories(context)
+  const assignments = activeStaffAssignments(context.staffAssignments)
   if (permission === 'public.view') return true
   if (categories.includes('owner')) return ALL_PERMISSIONS.includes(permission)
   if (categories.includes('player') && MEMBER_PERMISSIONS.includes(permission)) return true
   if (categories.includes('team_captain') && permission === 'team.manage') return true
-  if (permission === 'admin.view' && context.staffAssignments.length > 0) return true
+  if (permission === 'admin.view' && assignments.length > 0) return true
 
-  for (const assignment of context.staffAssignments) {
+  for (const assignment of assignments) {
     if (!STAFF_PERMISSIONS[assignment.role].includes(permission)) continue
     if (assignment.tournamentId && scope.tournamentId !== '*' && assignment.tournamentId !== scope.tournamentId) continue
     return true
@@ -265,7 +280,7 @@ export function hasPermission(
 
 /** Tournaments a scoped staff member may select; unscoped users see all. */
 export function tournamentsInScope<T extends { id: string }>(context: AccessContext, tournaments: T[]): T[] {
-  if (!context.staffAssignments.some((assignment) => Boolean(assignment.tournamentId))) return tournaments
+  if (!activeStaffAssignments(context.staffAssignments).some((assignment) => Boolean(assignment.tournamentId))) return tournaments
   return tournaments.filter((tournament) =>
     hasPermission(context, 'admin.tournaments.manage', { tournamentId: tournament.id })
     || hasPermission(context, 'admin.matches.manage', { tournamentId: tournament.id })

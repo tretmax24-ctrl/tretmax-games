@@ -157,6 +157,78 @@ describe('RBAC staff assignments', () => {
   })
 })
 
+describe('RBAC staff assignment expiry', () => {
+  const past = new Date(Date.now() - 60_000).toISOString()
+  const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+
+  it('denies admin.view to an expired staff assignment', () => {
+    const expired = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{ userId: 'p_staff', role: 'match_referee', expiresAt: past, createdAt: '' }],
+    })
+    expect(hasPermission(expired, 'admin.view')).toBe(false)
+  })
+
+  it('does not grant a role category to an expired staff assignment', () => {
+    const expired = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{ userId: 'p_staff', role: 'match_referee', expiresAt: past, createdAt: '' }],
+    })
+    expect(roleCategories(expired)).not.toContain('match_referee')
+    expect(primaryRole(expired)).toBe('player')
+  })
+
+  it('omits expired assignment permissions from permissionsForContext and adminModulesFor', () => {
+    const expired = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{ userId: 'p_staff', role: 'match_referee', expiresAt: past, createdAt: '' }],
+    })
+    expect(permissionsForContext(expired)).not.toContain('admin.matches.referee')
+    expect(adminModulesFor(expired)).toEqual([])
+  })
+
+  it('does not apply tournament scoping from an expired assignment', () => {
+    const expired = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{
+        userId: 'p_staff', role: 'tournament_manager', tournamentId: 't_1', expiresAt: past, createdAt: '',
+      }],
+    })
+    const tournaments = [{ id: 't_1' }, { id: 't_2' }]
+    expect(tournamentsInScope(expired, tournaments)).toEqual(tournaments)
+    expect(hasPermission(expired, 'admin.tournaments.manage', { tournamentId: 't_1' })).toBe(false)
+  })
+
+  it('keeps future and permanent assignments authoritative', () => {
+    for (const expiresAt of [future, undefined]) {
+      const active = context({
+        accountRole: 'staff',
+        playerId: 'p_staff',
+        staffAssignments: [{
+          userId: 'p_staff', role: 'tournament_manager', tournamentId: 't_1', createdAt: '',
+          ...(expiresAt ? { expiresAt } : {}),
+        }],
+      })
+      expect(roleCategories(active)).toContain('tournament_manager')
+      expect(hasPermission(active, 'admin.view')).toBe(true)
+      expect(hasPermission(active, 'admin.tournaments.manage', { tournamentId: 't_1' })).toBe(true)
+    }
+  })
+
+  it('treats an invalid expiry timestamp as active', () => {
+    const invalid = context({
+      accountRole: 'staff',
+      playerId: 'p_staff',
+      staffAssignments: [{ userId: 'p_staff', role: 'match_referee', expiresAt: 'not-a-date', createdAt: '' }],
+    })
+    expect(hasPermission(invalid, 'admin.matches.referee')).toBe(true)
+  })
+})
+
 describe('RBAC catalogue', () => {
   it('describes all seven identified role categories', () => {
     expect(Object.keys(roleMeta).sort()).toEqual([

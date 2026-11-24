@@ -1998,6 +1998,16 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     },
 
     async getStaffAssignments() {
+      if (client.rpc) {
+        try {
+          const revoked = await client.rpc<Row[] | null>('revoke_expired_staff_assignments', {
+            p_now: new Date().toISOString(),
+          })
+          throwIfError(revoked.error)
+        } catch {
+          // Best effort only: RBAC filters expired assignments client-side.
+        }
+      }
       return requireRows(await client.from('staff_assignments').select('*')).map(mapStaffAssignment)
     },
 
