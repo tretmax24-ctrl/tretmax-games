@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Clock3 } from 'lucide-react'
@@ -9,19 +10,28 @@ import { formatDateTime } from '@/lib/utils'
 import { AdminRail } from '@/components/admin/AdminRail'
 import { Badge, Button, ErrorState } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
-import { ApprovalsScreen } from './ApprovalsScreen'
-import { AuditScreen } from './AuditScreen'
-import { ContentScreen } from './ContentScreen'
-import { DisputesScreen } from './DisputesScreen'
-import { FinanceScreen } from './FinanceScreen'
-import { MatchesScreen } from './MatchesScreen'
-import { OverviewScreen } from './OverviewScreen'
-import { PlayersScreen } from './PlayersScreen'
-import { RegistrationsScreen } from './RegistrationsScreen'
-import { ResultsScreen } from './ResultsScreen'
-import { SettingsScreen } from './SettingsScreen'
-import { StaffScreen } from './StaffScreen'
-import { TournamentsScreen } from './TournamentsScreen'
+const ApprovalsScreen = lazy(() => import('./ApprovalsScreen').then((m) => ({ default: m.ApprovalsScreen })))
+const AuditScreen = lazy(() => import('./AuditScreen').then((m) => ({ default: m.AuditScreen })))
+const ContentScreen = lazy(() => import('./ContentScreen').then((m) => ({ default: m.ContentScreen })))
+const DisputesScreen = lazy(() => import('./DisputesScreen').then((m) => ({ default: m.DisputesScreen })))
+const FinanceScreen = lazy(() => import('./FinanceScreen').then((m) => ({ default: m.FinanceScreen })))
+const MatchesScreen = lazy(() => import('./MatchesScreen').then((m) => ({ default: m.MatchesScreen })))
+const OverviewScreen = lazy(() => import('./OverviewScreen').then((m) => ({ default: m.OverviewScreen })))
+const PlayersScreen = lazy(() => import('./PlayersScreen').then((m) => ({ default: m.PlayersScreen })))
+const RegistrationsScreen = lazy(() => import('./RegistrationsScreen').then((m) => ({ default: m.RegistrationsScreen })))
+const ResultsScreen = lazy(() => import('./ResultsScreen').then((m) => ({ default: m.ResultsScreen })))
+const SettingsScreen = lazy(() => import('./SettingsScreen').then((m) => ({ default: m.SettingsScreen })))
+const StaffScreen = lazy(() => import('./StaffScreen').then((m) => ({ default: m.StaffScreen })))
+const TournamentsScreen = lazy(() => import('./TournamentsScreen').then((m) => ({ default: m.TournamentsScreen })))
+
+/** Shared Suspense fallback while a lazily loaded admin module resolves. */
+function ModuleFallback() {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
+      Loading module
+    </div>
+  )
+}
 
 /** Direct URLs are gated with the same permissions that hide the rail links. */
 function ModuleRoute({
@@ -97,23 +107,25 @@ export function AdminPage() {
             </div>
           </header>
 
-          <Routes>
-            <Route index element={<Navigate to="/admin/overview" replace />} />
-            <Route path="overview" element={<ModuleRoute module="overview" modules={modules}><OverviewScreen /></ModuleRoute>} />
-            <Route path="tournaments" element={<ModuleRoute module="tournaments" modules={modules}><TournamentsScreen /></ModuleRoute>} />
-            <Route path="players" element={<ModuleRoute module="players" modules={modules}><PlayersScreen /></ModuleRoute>} />
-            <Route path="matches" element={<ModuleRoute module="matches" modules={modules}><MatchesScreen /></ModuleRoute>} />
-            <Route path="finance" element={<ModuleRoute module="finance" modules={modules}><FinanceScreen /></ModuleRoute>} />
-            <Route path="content" element={<ModuleRoute module="content" modules={modules}><ContentScreen /></ModuleRoute>} />
-            <Route path="staff" element={<ModuleRoute module="staff" modules={modules}><StaffScreen /></ModuleRoute>} />
-            <Route path="settings" element={<ModuleRoute module="settings" modules={modules}><SettingsScreen /></ModuleRoute>} />
-            <Route path="registrations" element={<OwnerRoute owner={isOwner}><RegistrationsScreen /></OwnerRoute>} />
-            <Route path="results" element={<OwnerRoute owner={isOwner}><ResultsScreen /></OwnerRoute>} />
-            <Route path="disputes" element={<OwnerRoute owner={isOwner}><DisputesScreen /></OwnerRoute>} />
-            <Route path="audit" element={<OwnerRoute owner={isOwner}><AuditScreen /></OwnerRoute>} />
-            <Route path="approvals" element={<OwnerRoute owner={isOwner}><ApprovalsScreen /></OwnerRoute>} />
-            <Route path="*" element={<Navigate to="/admin/overview" replace />} />
-          </Routes>
+          <Suspense fallback={<ModuleFallback />}>
+            <Routes>
+              <Route index element={<Navigate to="/admin/overview" replace />} />
+              <Route path="overview" element={<ModuleRoute module="overview" modules={modules}><OverviewScreen /></ModuleRoute>} />
+              <Route path="tournaments" element={<ModuleRoute module="tournaments" modules={modules}><TournamentsScreen /></ModuleRoute>} />
+              <Route path="players" element={<ModuleRoute module="players" modules={modules}><PlayersScreen /></ModuleRoute>} />
+              <Route path="matches" element={<ModuleRoute module="matches" modules={modules}><MatchesScreen /></ModuleRoute>} />
+              <Route path="finance" element={<ModuleRoute module="finance" modules={modules}><FinanceScreen /></ModuleRoute>} />
+              <Route path="content" element={<ModuleRoute module="content" modules={modules}><ContentScreen /></ModuleRoute>} />
+              <Route path="staff" element={<ModuleRoute module="staff" modules={modules}><StaffScreen /></ModuleRoute>} />
+              <Route path="settings" element={<ModuleRoute module="settings" modules={modules}><SettingsScreen /></ModuleRoute>} />
+              <Route path="registrations" element={<OwnerRoute owner={isOwner}><RegistrationsScreen /></OwnerRoute>} />
+              <Route path="results" element={<OwnerRoute owner={isOwner}><ResultsScreen /></OwnerRoute>} />
+              <Route path="disputes" element={<OwnerRoute owner={isOwner}><DisputesScreen /></OwnerRoute>} />
+              <Route path="audit" element={<OwnerRoute owner={isOwner}><AuditScreen /></OwnerRoute>} />
+              <Route path="approvals" element={<OwnerRoute owner={isOwner}><ApprovalsScreen /></OwnerRoute>} />
+              <Route path="*" element={<Navigate to="/admin/overview" replace />} />
+            </Routes>
+          </Suspense>
         </div>
       </div>
     </PageTransition>

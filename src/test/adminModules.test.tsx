@@ -120,4 +120,19 @@ describe('role-aware admin modules', () => {
       expect(link.textContent?.trim()).toBeTruthy()
     }
   })
+
+  it('lazily resolves a module and keeps navigation gating on the next visit', async () => {
+    // A not-yet-resolved module suspends on first paint and shows the shared fallback.
+    const first = renderAdmin('/admin/matches')
+    expect(screen.getByText('Loading module')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="matches"]')).toBeInTheDocument())
+    first.unmount()
+
+    // A referee is gated out of staff; the direct URL falls back to the overview landing screen.
+    await assignStaffRole('match_referee')
+    renderAdmin('/admin/staff', 'player')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/admin/overview'))
+    await waitFor(() => expect(document.querySelector('[data-admin-panel="pulse"]')).toBeInTheDocument())
+    expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull()
+  })
 })

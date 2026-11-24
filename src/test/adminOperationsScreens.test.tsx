@@ -71,7 +71,7 @@ afterEach(() => {
 describe('admin operations screens', () => {
   it('shows tournament health counters and an accessible status control', async () => {
     renderAdmin('/admin/tournaments')
-    expect(document.querySelector('[data-admin-screen="tournaments"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="tournaments"]')).toBeInTheDocument())
     await waitFor(() => expect(document.querySelectorAll('[data-admin-stat]').length).toBeGreaterThanOrEqual(3))
     await waitFor(() => expect(document.querySelector('[data-admin-table]')).toBeInTheDocument())
     const status = await screen.findByLabelText('Change status for Volt Kraken Clash')
@@ -93,7 +93,7 @@ describe('admin operations screens', () => {
 
   it('shows registration progress and named check-in controls', async () => {
     renderAdmin('/admin/registrations')
-    expect(document.querySelector('[data-admin-screen="registrations"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="registrations"]')).toBeInTheDocument())
     const select = await screen.findByLabelText('Selected event')
     expect(select).toBeInTheDocument()
     await waitFor(() => expect(document.querySelectorAll('[data-admin-stat]').length).toBeGreaterThanOrEqual(2))
@@ -110,21 +110,21 @@ describe('admin operations screens', () => {
 
   it('shows review workload and status filters with pressed state', async () => {
     renderAdmin('/admin/results')
-    expect(document.querySelector('[data-admin-screen="results"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="results"]')).toBeInTheDocument())
     await waitFor(() => expect(document.querySelectorAll('[data-admin-filter][aria-pressed="true"]').length).toBe(1))
     await waitFor(() => expect(document.querySelector('[data-admin-distribution]')).toBeInTheDocument())
   })
 
   it('shows dispute distribution and keeps resolution actions', async () => {
     renderAdmin('/admin/disputes')
-    expect(document.querySelector('[data-admin-screen="disputes"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="disputes"]')).toBeInTheDocument())
     await waitFor(() => expect(document.querySelector('[data-admin-distribution]')).toBeInTheDocument())
     expect(await screen.findAllByRole('button', { name: /Resolve|Start review|Dismiss|Reopen case/ })).not.toHaveLength(0)
   })
 
   it('filters the activity log by action', async () => {
     renderAdmin('/admin/audit')
-    expect(document.querySelector('[data-admin-screen="audit"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="audit"]')).toBeInTheDocument())
     const filter = await screen.findByLabelText('Filter activity by action')
     await screen.findByRole('option', { name: 'Result submitted' })
     fireEvent.change(filter, { target: { value: 'Result submitted' } })
@@ -193,8 +193,8 @@ describe('admin operations screens', () => {
 
     renderAdmin('/admin/finance')
 
-    const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
     expect(await screen.findByText('Combined demo balance')).toBeInTheDocument()
+    const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
     expect(screenRoot).toHaveTextContent('UGX 1,250')
     expect(screenRoot).toHaveTextContent('Bob venue fee')
     expect(screenRoot).toHaveTextContent('Demo — no money moves')
@@ -208,7 +208,7 @@ describe('admin operations screens', () => {
     expect(feeRow!.querySelector('[class*="info"]')).toBeNull()
   })
 
-  it('flattens wallet transactions newest first and keeps the six-row slice', () => {
+  it('flattens wallet transactions newest first and keeps the six-row slice', async () => {
     const transaction = (
       id: string,
       label: string,
@@ -253,6 +253,7 @@ describe('admin operations screens', () => {
 
     renderAdmin('/admin/finance')
 
+    await screen.findByRole('heading', { name: 'Demo ledger' })
     const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
     expect(screenRoot).toHaveTextContent('UGX 1,200')
     const entries = Array.from(document.querySelectorAll('[data-demo-ledger-entry]'))

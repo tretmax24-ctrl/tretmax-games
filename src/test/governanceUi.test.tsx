@@ -82,7 +82,7 @@ afterEach(() => {
 describe('governance screens', () => {
   it('exports audit rows through labelled date filters and reports an empty result', async () => {
     renderAdmin('/admin/audit')
-    expect(document.querySelector('[data-admin-screen="audit"]')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('[data-admin-screen="audit"]')).toBeInTheDocument())
     await screen.findAllByText('Dispute opened')
 
     const from = await screen.findByLabelText('From')
