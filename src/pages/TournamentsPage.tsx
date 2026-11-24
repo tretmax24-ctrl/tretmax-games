@@ -283,16 +283,36 @@ export function TournamentDetailPage() {
   })
 
   const payEntryFee = useMutation({
-    mutationFn: async () => {
+    mutationFn: async ({ settlement }: { settlement: 'prepaid' | 'on_spot' }) => {
+      const ledgerPlayerId = playerId ?? 'p_you'
+      const label = settlement === 'on_spot'
+        ? `Entry fee due at venue — ${tournament!.title}`
+        : `Entry fee — ${tournament!.title}`
+      if (settlement === 'on_spot') {
+        const registration = await repository.registerForTournament(tournamentId, playerId!)
+        await simulateTransaction({
+          type: 'entry_fee',
+          amount: tournament!.entryFee,
+          label,
+          settlement: 'on_spot',
+        }, ledgerPlayerId)
+        return registration
+      }
       await simulateTransaction({
         type: 'entry_fee',
         amount: tournament!.entryFee,
-        label: `Entry fee — ${tournament!.title}`,
-      })
+        label,
+        settlement: 'prepaid',
+      }, ledgerPlayerId)
       return repository.registerForTournament(tournamentId, playerId!)
     },
-    onSuccess: () => {
-      setEntryFeeStatus({ type: 'success', text: 'Entry fee recorded (demo). Registration confirmed.' })
+    onSuccess: (_registration, { settlement }) => {
+      setEntryFeeStatus({
+        type: 'success',
+        text: settlement === 'on_spot'
+          ? 'Registration confirmed. Entry fee is due at venue (demo).'
+          : 'Entry fee recorded (demo). Registration confirmed.',
+      })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
@@ -678,14 +698,31 @@ export function TournamentDetailPage() {
                     </>
                   ) : tournament.status === 'registering' && slotsLeft > 0 ? (
                     tournament.entryType === 'paid' && tournament.entryFee > 0 ? (
-                      <Button
-                        className="w-full"
-                        size="lg"
-                        loading={payEntryFee.isPending}
-                        onClick={() => payEntryFee.mutate()}
-                      >
-                        Pay entry fee (demo)
-                      </Button>
+                      <>
+                        <Button
+                          className="w-full"
+                          size="lg"
+                          loading={payEntryFee.isPending}
+                          onClick={() => payEntryFee.mutate({ settlement: 'prepaid' })}
+                        >
+                          Pay entry fee (demo)
+                        </Button>
+                        <Button
+                          className="w-full"
+                          variant="secondary"
+                          size="lg"
+                          loading={payEntryFee.isPending}
+                          onClick={() => payEntryFee.mutate({ settlement: 'on_spot' })}
+                        >
+                          Register and pay at venue (demo)
+                        </Button>
+                        <Link
+                          to="/wallet"
+                          className="block text-center text-xs text-accent transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                        >
+                          View demo wallet
+                        </Link>
+                      </>
                     ) : (
                       <Button
                         className="w-full"
@@ -702,9 +739,11 @@ export function TournamentDetailPage() {
                     </Button>
                   )}
                   <p className="text-center text-[11px] leading-relaxed text-muted">
-                    {tournament.entryType === 'paid'
-                      ? 'Entry fees are recorded against the event. No charges are made in this workspace.'
-                      : 'Free event. No payment required.'}
+                    {tournament.entryType === 'paid' && tournament.entryFee > 0
+                      ? 'Pay now uses your demo balance. Pay at venue records a due entry only; no real charge is made on either path.'
+                      : tournament.entryType === 'paid'
+                        ? 'Entry fees are recorded against the event. No charges are made in this workspace.'
+                        : 'Free event. No payment required.'}
                   </p>
                 </div>
 

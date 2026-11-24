@@ -109,7 +109,10 @@ test.describe('Shell polish, accessibility and shareable filters', () => {
 test.describe('Demo payment surfaces', () => {
   const player = { playerId: 'p_you', email: 'you@tretmax.local', role: 'player', handle: 'KampalaKid' }
 
-  const wallet = (balance: number) => ({
+  const walletKey = (session: typeof player) => `tretmax:payments-demo:v1:${session.playerId}`
+
+  const wallet = (balance: number, playerId: string) => ({
+    playerId,
     balance,
     transactions: balance > 0
       ? [{
@@ -119,17 +122,19 @@ test.describe('Demo payment surfaces', () => {
           status: 'completed',
           createdAt: '2026-11-24T08:00:00.000Z',
           label: 'Demo deposit',
+          settlement: 'prepaid',
+          playerId,
         }]
       : [],
   })
 
   const seed = async (page: import('@playwright/test').Page, session: typeof player, balance: number) => {
     await page.addInitScript(
-      ({ nextSession, nextWallet }) => {
+      ({ nextSession, nextWallet, nextWalletKey }) => {
         localStorage.setItem('tretmax:auth:v1', JSON.stringify(nextSession))
-        localStorage.setItem('tretmax:payments-demo:v1', JSON.stringify(nextWallet))
+        localStorage.setItem(nextWalletKey, JSON.stringify(nextWallet))
       },
-      { nextSession: session, nextWallet: wallet(balance) },
+      { nextSession: session, nextWallet: wallet(balance, session.playerId), nextWalletKey: walletKey(session) },
     )
   }
 
@@ -158,7 +163,10 @@ test.describe('Demo payment surfaces', () => {
 
     await expect(page.getByText('Entry fee recorded (demo). Registration confirmed.')).toBeVisible()
     await expect(page.getByText('You are registered')).toBeVisible()
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tretmax:payments-demo:v1') ?? '{}'))
+    const stored = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+      walletKey(player),
+    )
     expect(stored.balance).toBe(0)
     expect(stored.transactions.some((entry: { type: string; amount: number }) => entry.type === 'entry_fee' && entry.amount === 8000)).toBe(true)
   })
@@ -171,9 +179,37 @@ test.describe('Demo payment surfaces', () => {
 
     await expect(page.getByRole('alert')).toHaveText('Insufficient demo balance.')
     await expect(page.getByText('You are registered')).toHaveCount(0)
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tretmax:payments-demo:v1') ?? '{}'))
+    const stored = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+      walletKey(player),
+    )
     expect(stored.balance).toBe(0)
     expect(stored.transactions).toHaveLength(0)
+  })
+
+  test('registers a zero-balance player at the venue without debiting the demo wallet', async ({ page }) => {
+    await seed(page, player, 0)
+
+    await page.goto('/tournaments/t_inferno')
+    const venue = page.getByRole('button', { name: 'Register and pay at venue (demo)' })
+    await expect(venue).toBeVisible()
+    await venue.click()
+
+    await expect(page.getByText('Registration confirmed. Entry fee is due at venue (demo).')).toBeVisible()
+    await expect(page.getByText('You are registered')).toBeVisible()
+    const stored = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+      walletKey(player),
+    )
+    expect(stored.balance).toBe(0)
+    expect(stored.transactions).toHaveLength(1)
+    expect(stored.transactions[0]).toMatchObject({
+      type: 'entry_fee',
+      amount: 8000,
+      settlement: 'on_spot',
+      playerId: player.playerId,
+    })
+    expect(stored.transactions[0].label).toContain('Inferno Solo Series')
   })
 
   test('shows the demo ledger in finance without implying live money', async ({ page }) => {
