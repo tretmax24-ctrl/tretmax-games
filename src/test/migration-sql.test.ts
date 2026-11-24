@@ -801,3 +801,45 @@ describe('Task 9 account migrations', () => {
     expect(sql17).toContain("'Onboarding progress updated'")
   })
 })
+
+describe('Task 2.2 check-in and invitation migrations', () => {
+  it('ships forward SQL files 0018 and 0019', () => {
+    expect(migrationFiles).toContain('0018_check_in_registration_guard.sql')
+    expect(migrationFiles).toContain('0019_pending_invitation_unique.sql')
+  })
+
+  it('replaces the check-in function with an active-registration guard in 0018', () => {
+    const sql = readMigration('0018_check_in_registration_guard.sql')
+    const from = sql.indexOf('create or replace function private.enforce_check_in()')
+    expect(from, 'enforce_check_in replacement').toBeGreaterThanOrEqual(0)
+    const fn = sql.slice(from, sql.indexOf('$$;', from))
+
+    // The original tournament / window conditions remain intact.
+    expect(fn).toContain("raise exception 'Tournament % does not exist', new.tournament_id")
+    expect(fn).toContain('if not t.check_in_required then')
+    expect(fn).toContain("raise exception 'This tournament does not require check-in'")
+    expect(fn).toContain("t.status not in ('check-in', 'upcoming')")
+    expect(fn).toContain("raise exception 'Check-in is not open for this tournament'")
+    expect(fn).toContain('return new;')
+
+    // A player may check in only with an active registration from either source.
+    expect(fn).toContain('public.tournament_registrations')
+    expect(fn).toContain('public.tournament_registration_records')
+    expect(fn).toMatch(/status\s+in\s*\('registered',\s*'waitlisted'\)/)
+    expect(fn).toMatch(/raise exception '[^']*(registration|registered)[^']*'/i)
+
+    // The 0001 trigger stays bound to the replaced function; do not recreate it.
+    expect(sql).not.toContain('create trigger')
+  })
+
+  it('adds a guarded partial unique index for pending invitations in 0019', () => {
+    const sql = readMigration('0019_pending_invitation_unique.sql')
+    expect(sql).toMatch(/create\s+unique\s+index\s+if\s+not\s+exists\s+[a-z0-9_]+/i)
+    expect(sql).toMatch(/on\s+public\.team_invitations\s*\(\s*team_id\s*,\s*invitee_id\s*\)/i)
+    expect(sql).toContain("where status = 'pending'")
+
+    // Dirty data must be cleaned up by an operator, never deleted silently.
+    expect(sql).toMatch(/cleanup[^\n]*duplicate/i)
+    expect(sql).not.toMatch(/delete\s+from\s+public\.team_invitations/i)
+  })
+})
