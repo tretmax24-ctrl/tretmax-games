@@ -4,15 +4,21 @@ import type {
   AdminTrendPoint,
   AppNotification,
   AuditEntry,
+  CheckInReceipt,
   CreateTournamentInput,
   Dispute,
   DisputeStatus,
   Game,
+  JoinDetails,
   LeaderboardEntry,
   Match,
   MatchStatus,
   Player,
+  ReminderPreference,
+  ReminderType,
   ResultSubmission,
+  RoomAssignment,
+  ScheduledReminder,
   StaffAssignment,
   SubmitMatchResultInput,
   Team,
@@ -98,4 +104,32 @@ export interface Repository {
   setStaffAssignment(input: Omit<StaffAssignment, 'createdAt'>): Promise<StaffAssignment>
   removeStaffAssignment(userId: string, role: StaffAssignment['role'], tournamentId?: string): Promise<void>
   getTeamMemberships(): Promise<TeamMembership[]>
+
+  /* Rooms, join details and in-person receipts. Visibility is decided by the
+     repository/access context; an `isAdmin` hint from the caller is ignored. */
+  getRoomAssignments(scope?: { tournamentId?: string; matchId?: string }): Promise<RoomAssignment[]>
+  setRoomAssignment(input: Omit<RoomAssignment, 'id' | 'createdAt'>): Promise<RoomAssignment>
+  bulkAssignRooms(input: {
+    tournamentId: string
+    matchIds: string[]
+    roomPrefix: string
+    joinLinkBase?: string
+    opensAt: string
+    closesAt: string
+  }): Promise<RoomAssignment[]>
+  getJoinDetails(input: {
+    tournamentId: string
+    playerId: string
+    matchId?: string
+    isAdmin?: boolean
+  }): Promise<JoinDetails>
+  getCheckInReceipt(tournamentId: string, playerId: string): Promise<CheckInReceipt | undefined>
+
+  /* Preferences are per player; due rows are scheduled from the local tab in
+     this release. Server-side cron/Edge scheduling is deferred. */
+  getReminderPreferences(playerId: string): Promise<ReminderPreference[]>
+  setReminderPreference(playerId: string, type: ReminderType, enabled: boolean): Promise<ReminderPreference>
+  scheduleReminders(tournamentId: string): Promise<ScheduledReminder[]>
+  getDueReminders(nowIso?: string): Promise<ScheduledReminder[]>
+  markReminderSent(id: string): Promise<ScheduledReminder>
 }

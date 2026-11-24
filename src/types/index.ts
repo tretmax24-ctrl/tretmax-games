@@ -257,6 +257,68 @@ export type NotificationType =
   | 'invitation'
   | 'dispute'
   | 'announcement'
+  | 'reminder'
+
+/* ---------------- Rooms, receipts and reminders ---------------- */
+
+export type RoomScope = 'tournament' | 'match'
+
+/** `lobbyPasswordRef` is an opaque reference; plaintext passwords are never stored. */
+export interface RoomAssignment {
+  id: string
+  scope: RoomScope
+  tournamentId: string
+  matchId?: string
+  roomId: string
+  joinLink?: string
+  lobbyPasswordRef?: string
+  opensAt: string
+  closesAt: string
+  createdAt: string
+}
+
+export interface JoinDetails {
+  roomId: string
+  joinLink?: string
+  opensAt: string
+  closesAt: string
+  available: boolean
+  unavailableReason?: 'not-assigned' | 'outside-window' | 'not-eligible'
+}
+
+export interface CheckInReceipt {
+  id: string
+  tournamentId: string
+  playerId: string
+  code: string
+  issuedAt: string
+  expiresAt?: string
+}
+
+export type ReminderType =
+  | 'checkin-opens'
+  | 'checkin-closes'
+  | 'match-start'
+  | 'registration-deadline'
+
+export interface ReminderPreference {
+  playerId: string
+  type: ReminderType
+  enabled: boolean
+}
+
+export type ReminderStatus = 'pending' | 'sent' | 'cancelled'
+
+export interface ScheduledReminder {
+  id: string
+  type: ReminderType
+  tournamentId: string
+  matchId?: string
+  playerId: string
+  dueAt: string
+  status: ReminderStatus
+  createdAt: string
+}
 
 export interface AppNotification {
   id: string

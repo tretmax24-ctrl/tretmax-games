@@ -15,6 +15,7 @@ const expectedTypes = {
   invitation: true,
   dispute: true,
   announcement: true,
+  reminder: true,
 } satisfies Record<AppNotification['type'], true>
 
 const notificationTypes = Object.keys(expectedTypes) as AppNotification['type'][]

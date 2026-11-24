@@ -3,12 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, CheckCheck, Inbox } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
+import { reminderLabels } from '@/lib/reminders'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge, Button, CardSkeleton, EmptyState, Panel, StatusChip } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { notificationIcons, notificationTones } from '@/components/ui/notificationIcons'
 import { useAuth } from '@/store/useAuth'
+import type { ReminderType } from '@/types'
+
+const REMINDER_TYPES: ReminderType[] = ['checkin-opens', 'checkin-closes', 'match-start', 'registration-deadline']
 
 export function NotificationsPage() {
   const { playerId } = useAuth()
@@ -19,12 +23,33 @@ export function NotificationsPage() {
   const [pendingResponseIds, setPendingResponseIds] = useState<string[]>([])
   const [invitationStatus, setInvitationStatus] = useState('')
   const [invitationError, setInvitationError] = useState('')
+  const [reminderDraft, setReminderDraft] = useState<Partial<Record<ReminderType, boolean>>>({})
+  const [reminderStatus, setReminderStatus] = useState('')
   const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
   const { data: invitations } = useQuery({
     queryKey: queryKeys.teamInvitations,
     queryFn: () => repository.getTeamInvitations(),
     enabled: !!playerId,
   })
+  const { data: reminderPreferences } = useQuery({
+    queryKey: queryKeys.reminderPreferences(playerId ?? 'visitor'),
+    queryFn: () => repository.getReminderPreferences(playerId!),
+    enabled: Boolean(playerId),
+  })
+
+  const saveReminders = useMutation({
+    mutationFn: () => Promise.all(REMINDER_TYPES.map((type) => repository.setReminderPreference(
+      playerId!,
+      type,
+      reminderDraft[type] ?? reminderPreferences?.find((row) => row.type === type)?.enabled ?? true,
+    ))),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.reminderPreferences(playerId ?? 'visitor') })
+      setReminderStatus('Preferences saved')
+    },
+    onError: (error: Error) => setReminderStatus(`Could not save preferences: ${error.message}`),
+  })
+
   const actionableInvitationIds = new Set(
     invitations?.filter((item) => item.status === 'pending' && item.inviteeId === playerId).map((item) => item.id) ?? [],
   )
@@ -110,6 +135,42 @@ export function NotificationsPage() {
         >
           {invitationError || invitationStatus}
         </p>
+
+        {Boolean(playerId) && (
+          <Panel className="mb-6 p-6" data-reminder-preferences>
+            <h2 className="font-display text-base font-semibold text-text">Reminder preferences</h2>
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Local reminders fire while this tab is open. Server-side scheduling is not configured in this release.
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {REMINDER_TYPES.map((type) => {
+                const checked = reminderDraft[type] ?? reminderPreferences?.find((row) => row.type === type)?.enabled ?? true
+                return (
+                  <label key={type} htmlFor={`reminder-${type}`} className="flex items-center gap-2 text-sm text-text">
+                    <input
+                      id={`reminder-${type}`}
+                      type="checkbox"
+                      className="h-4 w-4 accent-[color:var(--accent)]"
+                      checked={checked}
+                      onChange={(event) => setReminderDraft((draft) => ({ ...draft, [type]: event.target.checked }))}
+                    />
+                    {reminderLabels[type]}
+                  </label>
+                )
+              })}
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button
+                size="sm"
+                loading={saveReminders.isPending}
+                onClick={() => saveReminders.mutate()}
+              >
+                Save preferences
+              </Button>
+              <p role="status" aria-live="polite" data-reminder-status className="text-xs text-muted">{reminderStatus}</p>
+            </div>
+          </Panel>
+        )}
 
         {isLoading ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>

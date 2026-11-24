@@ -2,8 +2,9 @@ import { Suspense, lazy, useEffect } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { configurationError } from '@/data'
+import { configurationError, repository } from '@/data'
 import { queryClient } from '@/lib/query'
+import { runLocalReminderTick } from '@/lib/reminders'
 import { AppShell } from '@/components/layout/AppShell'
 import { useAuth } from '@/store/useAuth'
 import { RequireAuth } from './RequireAuth'
@@ -40,9 +41,20 @@ function ScrollToTop() {
 
 function AuthBootstrap() {
   const initialize = useAuth((state) => state.initialize)
+  const playerId = useAuth((state) => state.playerId)
   useEffect(() => {
     void initialize()
   }, [initialize])
+
+  useEffect(() => {
+    if (!playerId) return
+    /* One local-tab ticker only. Reminders fire while this tab stays open;
+       server-side pg_cron/Edge scheduling is explicitly deferred. */
+    const timer = window.setInterval(() => {
+      void runLocalReminderTick(repository)
+    }, 60_000)
+    return () => window.clearInterval(timer)
+  }, [playerId])
   return null
 }
 

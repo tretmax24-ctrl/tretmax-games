@@ -19,12 +19,18 @@ import type {
   AppNotification,
   AuditEntry,
   BracketMatch,
+  CheckInReceipt,
   Dispute,
+  JoinDetails,
   Match,
   MatchParticipant,
   MatchStatus,
   Player,
+  ReminderPreference,
+  ReminderType,
   ResultSubmission,
+  RoomAssignment,
+  ScheduledReminder,
   StaffAssignment,
   SubmitMatchResultInput,
   Team,
@@ -65,6 +71,22 @@ function currentActorId(): string {
   }
 }
 
+/** Session role is trusted local context; callers cannot pass an isAdmin hint. */
+function currentActorRole(): string {
+  if (typeof localStorage === 'undefined') return 'player'
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
+    if (!raw) return 'player'
+    const parsed = JSON.parse(raw) as {
+      role?: string
+      state?: { role?: string }
+    }
+    return parsed.state?.role ?? parsed.role ?? 'player'
+  } catch {
+    return 'player'
+  }
+}
+
 interface PersistedState {
   registrations: Record<string, string[]>
   checkIns: Record<string, string[]>
@@ -82,6 +104,10 @@ interface PersistedState {
   staffAssignments: StaffAssignment[]
   teamMemberships: TeamMembership[]
   bracketPatches: Record<string, BracketMatch[]>
+  roomAssignments: RoomAssignment[]
+  checkInReceipts: CheckInReceipt[]
+  reminderPreferences: ReminderPreference[]
+  scheduledReminders: ScheduledReminder[]
 }
 
 const seedMemberships = (): TeamMembership[] => seedTeams.flatMap((team) =>
@@ -108,6 +134,10 @@ const defaultState = (): PersistedState => ({
   staffAssignments: [],
   teamMemberships: seedMemberships(),
   bracketPatches: {},
+  roomAssignments: [],
+  checkInReceipts: [],
+  reminderPreferences: [],
+  scheduledReminders: [],
 })
 
 function loadState(): PersistedState {
@@ -238,6 +268,78 @@ function syncTeamMembership(state: PersistedState, team: Team, player: Player, a
   }
 }
 
+const REMINDER_TYPES: ReminderType[] = ['checkin-opens', 'checkin-closes', 'match-start', 'registration-deadline']
+
+const shortId = (value: string) => value.replace(/^[a-z]+_/i, '').slice(0, 12)
+
+const receiptCode = () => {
+  const suffix = uid('rc').replace(/^rc_/, '').toUpperCase().padEnd(6, '0').slice(0, 6)
+  return suffix.replace(/[^A-Z0-9]/g, '0')
+}
+
+function issueReceipt(state: PersistedState, tournamentId: string, playerId: string) {
+  const existing = state.checkInReceipts.find((row) =>
+    row.tournamentId === tournamentId && row.playerId === playerId,
+  )
+  if (existing) return existing
+  const receipt: CheckInReceipt = {
+    id: uid('rcpt'),
+    tournamentId,
+    playerId,
+    code: `TMX-${shortId(tournamentId)}-${shortId(playerId)}-${receiptCode()}`,
+    issuedAt: new Date().toISOString(),
+  }
+  state.checkInReceipts.unshift(receipt)
+  return receipt
+}
+
+const reminderKey = (row: Pick<ScheduledReminder, 'type' | 'tournamentId' | 'matchId' | 'playerId' | 'dueAt'>) =>
+  `${row.type}|${row.tournamentId}|${row.matchId ?? ''}|${row.playerId}|${row.dueAt}`
+
+function requireOrganiser() {
+  const role = currentActorRole()
+  if (role !== 'admin' && role !== 'owner') {
+    throw new Error('Only an organiser can manage room details')
+  }
+}
+
+function requireRoomTournament(state: PersistedState, id: string) {
+  const tournament = hydrateTournaments(state).find((item) => item.id === id)
+  if (!tournament) throw new Error('Tournament not found')
+  return tournament
+}
+
+function validateRoomWindow(opensAt: string, closesAt: string) {
+  if (!Number.isFinite(Date.parse(opensAt)) || !Number.isFinite(Date.parse(closesAt))) {
+    throw new Error('Enter valid room dates')
+  }
+  if (Date.parse(opensAt) >= Date.parse(closesAt)) {
+    throw new Error('Room must open before it closes')
+  }
+}
+
+function makeRoom(input: Omit<RoomAssignment, 'id' | 'createdAt'>): RoomAssignment {
+  return {
+    ...input,
+    id: uid('room'),
+    createdAt: new Date().toISOString(),
+  }
+}
+
+/** Trusted local access facts never include a caller-supplied `isAdmin` hint. */
+function canViewRoom(state: PersistedState, tournamentId: string, playerId: string) {
+  if (['admin', 'owner'].includes(currentActorRole())) return true
+  if (state.staffAssignments.some((item) =>
+    item.userId === playerId &&
+    ['tournament_manager', 'match_referee'].includes(item.role) &&
+    (item.tournamentId === '*' || item.tournamentId === tournamentId),
+  )) return true
+  const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+  const registered = state.registrations[tournamentId] ?? tournament?.registeredPlayerIds ?? []
+  const checkedIn = state.checkIns[tournamentId] ?? tournament?.checkedInPlayerIds ?? []
+  return registered.includes(playerId) || checkedIn.includes(playerId)
+}
+
 /** Generated brackets are the source of truth once a matchup exists. */
 function syncBrackets(state: PersistedState) {
   const tournamentIds = [...new Set(state.matches.map((match) => match.tournamentId))]
@@ -322,6 +424,7 @@ export const mockRepository: Repository = {
     if (checkedIn.includes(playerId)) throw new Error('Already checked in')
     checkedIn.push(playerId)
     state.checkIns[id] = checkedIn
+    issueReceipt(state, id, playerId)
     pushNotification(state, {
       type: 'checkin',
       title: 'Check-in complete',
@@ -760,6 +863,7 @@ export const mockRepository: Repository = {
       tone: 'aqua',
     })
     saveState(state)
+    await this.scheduleReminders(tournament.id)
     return clone(tournament)
   },
 
@@ -790,6 +894,7 @@ export const mockRepository: Repository = {
     if (checkedIn.includes(playerId)) throw new Error('Player is already checked in')
     checkedIn.push(playerId)
     state.checkIns[tournamentId] = checkedIn
+    issueReceipt(state, tournamentId, playerId)
     const player = hydratePlayers(state).find((item) => item.id === playerId)
     pushAudit(state, {
       action: 'Check-in confirmed',
@@ -809,6 +914,7 @@ export const mockRepository: Repository = {
       'Organiser check-in recorded',
       `${player?.handle ?? playerId}, your spot at ${tournament.title} was confirmed by an organiser.`,
     )
+    await this.scheduleReminders(tournamentId)
     return hydrateTournaments(state).find((item) => item.id === tournamentId)!
   },
 
@@ -1076,6 +1182,257 @@ export const mockRepository: Repository = {
   async getTeamMemberships() {
     await sleep(LATENCY / 2)
     return clone(loadState().teamMemberships)
+  },
+
+  /* ---------------- Rooms, receipts and reminders ---------------- */
+
+  async getRoomAssignments(scope) {
+    await sleep(LATENCY / 3)
+    return clone(loadState().roomAssignments).filter((room) =>
+      (!scope?.tournamentId || room.tournamentId === scope.tournamentId) &&
+      (!scope?.matchId || room.matchId === scope.matchId),
+    )
+  },
+
+  async setRoomAssignment(input) {
+    await sleep(LATENCY)
+    requireOrganiser()
+    const state = loadState()
+    const tournament = requireRoomTournament(state, input.tournamentId)
+    if (input.scope === 'match') {
+      if (!input.matchId) throw new Error('Select a match for a match-scoped room')
+      const match = state.matches.find((item) => item.id === input.matchId)
+      if (!match || match.tournamentId !== input.tournamentId) throw new Error('Match not found for this tournament')
+    }
+    validateRoomWindow(input.opensAt, input.closesAt)
+    const duplicate = state.roomAssignments.some((room) =>
+      room.scope === input.scope &&
+      room.tournamentId === input.tournamentId &&
+      (room.matchId ?? '') === (input.matchId ?? '') &&
+      room.roomId === input.roomId,
+    )
+    if (duplicate) throw new Error('That room is already assigned for this scope')
+
+    const room = makeRoom(input)
+    state.roomAssignments = [...state.roomAssignments, room]
+    pushAudit(state, {
+      action: 'Room assigned',
+      target: tournament.title,
+      detail: `${room.roomId}${room.matchId ? ` · ${room.matchId}` : ' · tournament'}`,
+      tone: 'aqua',
+    })
+    saveState(state)
+    return clone(room)
+  },
+
+  async bulkAssignRooms(input) {
+    await sleep(LATENCY)
+    requireOrganiser()
+    const state = loadState()
+    const tournament = requireRoomTournament(state, input.tournamentId)
+    const matchIds = [...new Set(input.matchIds)]
+    if (!matchIds.length) throw new Error('Select at least one match')
+    for (const matchId of matchIds) {
+      const match = state.matches.find((item) => item.id === matchId)
+      if (!match || match.tournamentId !== input.tournamentId) throw new Error('Match not found for this tournament')
+    }
+    validateRoomWindow(input.opensAt, input.closesAt)
+
+    const desired = matchIds.map((matchId, index) => {
+      const roomId = `${input.roomPrefix.trim()}-${index + 1}`
+      return {
+        scope: 'match' as const,
+        tournamentId: input.tournamentId,
+        matchId,
+        roomId,
+        joinLink: input.joinLinkBase ? `${input.joinLinkBase}${roomId}` : undefined,
+        opensAt: input.opensAt,
+        closesAt: input.closesAt,
+      }
+    })
+
+    const unchanged = desired.every((item) => state.roomAssignments.some((room) =>
+      room.scope === item.scope &&
+      room.tournamentId === item.tournamentId &&
+      room.matchId === item.matchId &&
+      room.roomId === item.roomId &&
+      (room.joinLink ?? '') === (item.joinLink ?? '') &&
+      room.opensAt === item.opensAt &&
+      room.closesAt === item.closesAt,
+    ))
+    if (unchanged) {
+      return clone(desired.map((item) => state.roomAssignments.find((room) =>
+        room.scope === item.scope &&
+        room.tournamentId === item.tournamentId &&
+        room.matchId === item.matchId &&
+        room.roomId === item.roomId,
+      )!))
+    }
+
+    const updated: RoomAssignment[] = []
+    for (const item of desired) {
+      const existing = state.roomAssignments.find((room) =>
+        room.scope === 'match' && room.tournamentId === item.tournamentId && room.matchId === item.matchId,
+      )
+      if (existing) {
+        Object.assign(existing, item)
+        updated.push(existing)
+      } else {
+        const created = makeRoom(item)
+        state.roomAssignments.push(created)
+        updated.push(created)
+      }
+    }
+    state.roomAssignments = state.roomAssignments.filter((room) =>
+      room.scope !== 'match' ||
+      room.tournamentId !== input.tournamentId ||
+      !input.matchIds.includes(room.matchId ?? '') ||
+      updated.includes(room),
+    )
+    pushAudit(state, {
+      action: 'Rooms assigned',
+      target: tournament.title,
+      detail: `${updated.length} match ${updated.length === 1 ? 'room' : 'rooms'} · ${input.roomPrefix.trim()}`,
+      tone: 'aqua',
+    })
+    saveState(state)
+    return clone(updated)
+  },
+
+  async getJoinDetails(input) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    // The signed-in local session is the only trusted viewer. `input.isAdmin`
+    // and even `input.playerId` cannot elevate access.
+    const viewer = currentActorId()
+    const rooms = state.roomAssignments
+    const room = input.matchId
+      ? rooms.find((item) => item.scope === 'match' && item.tournamentId === input.tournamentId && item.matchId === input.matchId)
+        ?? rooms.find((item) => item.scope === 'tournament' && item.tournamentId === input.tournamentId)
+      : rooms.find((item) => item.scope === 'tournament' && item.tournamentId === input.tournamentId)
+    if (!room) {
+      return {
+        roomId: '',
+        joinLink: '',
+        opensAt: '',
+        closesAt: '',
+        available: false,
+        unavailableReason: 'not-assigned',
+      }
+    }
+    const window = {
+      opensAt: room.opensAt,
+      closesAt: room.closesAt,
+    }
+    const hide = (reason: NonNullable<JoinDetails['unavailableReason']>): JoinDetails => ({
+      roomId: '',
+      joinLink: '',
+      ...window,
+      available: false,
+      unavailableReason: reason,
+    })
+    if (!canViewRoom(state, input.tournamentId, viewer)) return hide('not-eligible')
+    const now = Date.now()
+    if (now < Date.parse(room.opensAt) || now > Date.parse(room.closesAt)) return hide('outside-window')
+    return {
+      roomId: room.roomId,
+      joinLink: room.joinLink ?? '',
+      ...window,
+      available: true,
+    }
+  },
+
+  async getCheckInReceipt(tournamentId, playerId) {
+    await sleep(LATENCY / 3)
+    const receipt = loadState().checkInReceipts.find((row) =>
+      row.tournamentId === tournamentId && row.playerId === playerId,
+    )
+    return receipt ? clone(receipt) : undefined
+  },
+
+  async getReminderPreferences(playerId) {
+    await sleep(LATENCY / 3)
+    const persisted = loadState().reminderPreferences.filter((row) => row.playerId === playerId)
+    const byType = new Map(persisted.map((row) => [row.type, row.enabled]))
+    return REMINDER_TYPES.map((type) => ({ playerId, type, enabled: byType.get(type) ?? true }))
+  },
+
+  async setReminderPreference(playerId, type, enabled) {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const preference: ReminderPreference = { playerId, type, enabled }
+    state.reminderPreferences = [
+      ...state.reminderPreferences.filter((row) => !(row.playerId === playerId && row.type === type)),
+      preference,
+    ]
+    saveState(state)
+    return clone(preference)
+  },
+
+  async scheduleReminders(tournamentId) {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    const preferences = new Map(state.reminderPreferences.map((row) => [`${row.playerId}|${row.type}`, row.enabled]))
+    const players = state.registrations[tournamentId] ?? tournament.registeredPlayerIds
+    const matches = state.matches.filter((match) => match.tournamentId === tournamentId)
+    const createdAt = new Date().toISOString()
+    const due: ScheduledReminder[] = state.scheduledReminders.filter((row) => row.tournamentId === tournamentId)
+      .map((row) => ({ ...row }))
+    const add = (type: ReminderType, playerId: string, dueAt: string | undefined, matchId?: string) => {
+      if (!dueAt || !Number.isFinite(Date.parse(dueAt))) return
+      const candidate: ScheduledReminder = {
+        id: uid('rem'),
+        type,
+        tournamentId,
+        ...(matchId ? { matchId } : {}),
+        playerId,
+        dueAt: new Date(dueAt).toISOString(),
+        status: 'pending',
+        createdAt,
+      }
+      if (due.some((row) => reminderKey(row) === reminderKey(candidate))) return
+      due.push(candidate)
+    }
+    const enabled = (playerId: string, type: ReminderType) => preferences.get(`${playerId}|${type}`) ?? true
+    for (const playerId of players) {
+      if (enabled(playerId, 'registration-deadline')) add('registration-deadline', playerId, tournament.registrationDeadline)
+      if (enabled(playerId, 'checkin-opens')) add('checkin-opens', playerId, tournament.registrationDeadline)
+      if (enabled(playerId, 'checkin-closes')) add('checkin-closes', playerId, tournament.startDate)
+      if (enabled(playerId, 'match-start')) {
+        for (const match of matches) add('match-start', playerId, (match as any).scheduledAt, match.id)
+      }
+    }
+    state.scheduledReminders = due
+    saveState(state)
+    return clone(due)
+  },
+
+  async getDueReminders(nowIso) {
+    await sleep(LATENCY / 3)
+    const now = Date.parse(nowIso ?? new Date().toISOString())
+    return clone(loadState().scheduledReminders)
+      .filter((row) => row.status === 'pending' && Date.parse(row.dueAt) <= now)
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+  },
+
+  async markReminderSent(id) {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const reminder = state.scheduledReminders.find((row) => row.id === id)
+    if (!reminder) throw new Error('Reminder not found')
+    if (reminder.status !== 'sent') {
+      reminder.status = 'sent'
+      pushAudit(state, {
+        action: 'Reminder sent',
+        target: reminder.tournamentId,
+        detail: `${reminder.type} · ${reminder.id}`,
+        tone: 'aqua',
+      })
+      saveState(state)
+    }
+    return clone(reminder)
   },
 }
 

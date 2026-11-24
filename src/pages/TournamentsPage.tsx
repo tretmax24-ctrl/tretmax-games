@@ -222,6 +222,8 @@ export function TournamentDetailPage() {
     })
   }
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [linkStatus, setLinkStatus] = useState('')
+  const [receiptStatus, setReceiptStatus] = useState('')
 
   const { data: tournament, isLoading, isError } = useQuery({
     queryKey: queryKeys.tournament(tournamentId),
@@ -232,6 +234,25 @@ export function TournamentDetailPage() {
     queryFn: () => repository.getMatches(tournamentId),
   })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: joinDetails } = useQuery({
+    queryKey: queryKeys.joinDetails(tournamentId),
+    queryFn: () => repository.getJoinDetails({ tournamentId, playerId: playerId! }),
+    enabled: Boolean(playerId),
+  })
+  const { data: checkInReceipt } = useQuery({
+    queryKey: queryKeys.checkInReceipt(tournamentId),
+    queryFn: () => repository.getCheckInReceipt(tournamentId, playerId!),
+    enabled: Boolean(playerId),
+  })
+
+  const copyText = async (value: string, onDone: (text: string) => void) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      onDone('Link copied')
+    } catch {
+      onDone('Could not copy link')
+    }
+  }
 
   const register = useMutation({
     mutationFn: () => repository.registerForTournament(tournamentId, playerId!),
@@ -247,9 +268,11 @@ export function TournamentDetailPage() {
   const checkIn = useMutation({
     mutationFn: () => repository.checkIn(tournamentId, playerId!),
     onSuccess: () => {
-      setMessage({ type: 'success', text: 'Checked in. Your slot is confirmed.' })
+      setMessage({ type: 'success', text: 'Checked in. Your slot is confirmed and your receipt is ready.' })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+      queryClient.invalidateQueries({ queryKey: queryKeys.checkInReceipt(tournamentId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.joinDetails(tournamentId) })
     },
     onError: (error: Error) => setMessage({ type: 'error', text: error.message }),
   })
@@ -360,6 +383,55 @@ export function TournamentDetailPage() {
                   <DataRow label="Entry" value={formatCurrency(tournament.entryFee, tournament.currency)} />
                   <DataRow label="Scope" value={tournament.scope === 'both' ? 'Solo and team' : `${tournament.scope} only`} />
                 </div>
+              </Panel>
+              <Panel className="p-6" data-room-details>
+                <h2 className="font-display text-base font-semibold text-text">Room &amp; join details</h2>
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  Password is held by the organiser — use the official channel
+                </p>
+                <div className="mt-4">
+                  <DataRow label="Room" value={joinDetails?.roomId ?? ''} />
+                  <DataRow
+                    label="Open window"
+                    value={joinDetails?.available
+                      ? `${formatDateTime(joinDetails.opensAt)} – ${formatDateTime(joinDetails.closesAt)}`
+                      : 'Not available yet'}
+                  />
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={!joinDetails?.available || !joinDetails.joinLink}
+                    onClick={() => copyText(joinDetails?.joinLink ?? '', setLinkStatus)}
+                  >
+                    Copy join link
+                  </Button>
+                  <p role="status" aria-live="polite" className="text-xs text-muted">{linkStatus}</p>
+                </div>
+              </Panel>
+              <Panel className="p-6" data-checkin-receipt>
+                <h2 className="font-display text-base font-semibold text-text">Check-in receipt</h2>
+                {checkInReceipt ? (
+                  <>
+                    <div className="mt-4">
+                      <DataRow label="Code" value={checkInReceipt.code} />
+                      <DataRow label="Issued" value={formatDateTime(checkInReceipt.issuedAt)} />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => copyText(checkInReceipt.code, setReceiptStatus)}
+                      >
+                        Copy receipt code
+                      </Button>
+                      <p role="status" aria-live="polite" className="text-xs text-muted">{receiptStatus}</p>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Your receipt will appear after check-in.</p>
+                )}
               </Panel>
               {tournament.standings.length > 0 && (
                 <Panel className="p-6">

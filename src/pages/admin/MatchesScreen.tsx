@@ -7,7 +7,7 @@ import { canTransition, parseScoreInput } from '@/lib/matchup'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { hasPermission, primaryRole, tournamentsInScope } from '@/lib/rbac'
-import type { Match, MatchStatus } from '@/types'
+import type { Match, MatchStatus, RoomScope } from '@/types'
 import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { MatchCard } from '@/components/matches/MatchCard'
 import { Button, EmptyState } from '@/components/ui/primitives'
@@ -55,6 +55,22 @@ export function MatchesScreen() {
   const [refereeDraft, setRefereeDraft] = useState<Record<string, string>>({})
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [roomScope, setRoomScope] = useState<RoomScope>('tournament')
+  const [roomMatchId, setRoomMatchId] = useState('')
+  const [roomId, setRoomId] = useState('')
+  const [joinLink, setJoinLink] = useState('')
+  const [opensAt, setOpensAt] = useState('')
+  const [closesAt, setClosesAt] = useState('')
+  const [roomPrefix, setRoomPrefix] = useState('bracket')
+  const [selectedMatchIds, setSelectedMatchIds] = useState<string[]>([])
+  const [roomMessage, setRoomMessage] = useState('')
+  const [roomError, setRoomError] = useState('')
+
+  const { data: roomAssignments } = useQuery({
+    queryKey: queryKeys.rooms({ tournamentId: selected?.id }),
+    queryFn: () => repository.getRoomAssignments({ tournamentId: selected!.id }),
+    enabled: Boolean(selected) && canManage,
+  })
 
   const onSuccess = (text: string) => {
     invalidate()
@@ -102,6 +118,65 @@ export function MatchesScreen() {
     mutationFn: ({ id, status }: { id: string; status: MatchStatus }) => repository.setMatchStatus(id, status),
     onSuccess: (_match, variables) => onSuccess(`Match marked ${variables.status}.`), onError,
   })
+  const toIso = (value: string) => {
+    const parsed = new Date(value)
+    if (!Number.isFinite(parsed.getTime())) throw new Error('Enter valid room dates')
+    return parsed.toISOString()
+  }
+  const roomMutation = useMutation({
+    mutationFn: () => repository.setRoomAssignment({
+      scope: roomScope,
+      tournamentId: selected!.id,
+      ...(roomScope === 'match' ? { matchId: roomMatchId } : {}),
+      roomId: roomId.trim(),
+      ...(joinLink.trim() ? { joinLink: joinLink.trim() } : {}),
+      opensAt: toIso(opensAt),
+      closesAt: toIso(closesAt),
+    }),
+    onSuccess: () => {
+      invalidate()
+      setRoomError('')
+      setRoomMessage('Room assigned')
+    },
+    onError: (err: Error) => {
+      setRoomMessage('')
+      setRoomError(err.message)
+    },
+  })
+  const bulkRoomMutation = useMutation({
+    mutationFn: () => repository.bulkAssignRooms({
+      tournamentId: selected!.id,
+      matchIds: selectedMatchIds,
+      roomPrefix: roomPrefix.trim(),
+      ...(joinLink.trim() ? { joinLinkBase: joinLink.trim().replace(/\/$/, '') + '/' } : {}),
+      opensAt: toIso(opensAt),
+      closesAt: toIso(closesAt),
+    }),
+    onSuccess: (created) => {
+      invalidate()
+      setRoomError('')
+      setRoomMessage(`${created.length} rooms assigned`)
+    },
+    onError: (err: Error) => {
+      setRoomMessage('')
+      setRoomError(err.message)
+    },
+  })
+
+  const copyRoomLink = async (link?: string) => {
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setRoomMessage('Link copied')
+      setRoomError('')
+    } catch {
+      setRoomMessage('')
+      setRoomError('Could not copy link')
+    }
+  }
+
+  const roomFormReady = Boolean(selected && roomId.trim() && opensAt && closesAt &&
+    (roomScope === 'tournament' || roomMatchId))
 
   const visibleMatches = (matches ?? []).filter((match) => filter === 'all' || match.status === filter)
 
@@ -164,6 +239,108 @@ export function MatchesScreen() {
           <p className="mt-3 text-xs text-muted">You have view-only access to these matches.</p>
         )}
       </AdminPanel>
+
+      {canManage && (
+        <AdminPanel
+          title="Room assignments"
+          subtitle="Publish a room for the whole event or for individual matches"
+        >
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label htmlFor="room-scope" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Room scope</label>
+              <select
+                id="room-scope"
+                aria-label="Room scope"
+                className="field mt-1.5"
+                value={roomScope}
+                onChange={(event) => setRoomScope(event.target.value as RoomScope)}
+              >
+                <option value="tournament">Tournament</option>
+                <option value="match">Match</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="room-match" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Match</label>
+              <select
+                id="room-match"
+                aria-label="Match"
+                className="field mt-1.5"
+                value={roomMatchId}
+                disabled={roomScope !== 'match'}
+                onChange={(event) => setRoomMatchId(event.target.value)}
+              >
+                <option value="">Select match</option>
+                {(matches ?? []).map((match) => <option key={match.id} value={match.id}>{match.a?.label ?? match.id} vs {match.b?.label ?? 'TBD'}</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="room-id" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Room ID</label>
+              <input id="room-id" aria-label="Room ID" className="field mt-1.5" value={roomId} onChange={(event) => setRoomId(event.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="room-link" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Join link</label>
+              <input id="room-link" aria-label="Join link" className="field mt-1.5" value={joinLink} onChange={(event) => setJoinLink(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="room-opens" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Opens at</label>
+              <input id="room-opens" aria-label="Opens at" type="datetime-local" className="field mt-1.5" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="room-closes" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Closes at</label>
+              <input id="room-closes" aria-label="Closes at" type="datetime-local" className="field mt-1.5" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} />
+            </div>
+            <div className="flex items-end">
+              <Button size="sm" disabled={!roomFormReady} loading={roomMutation.isPending} onClick={() => roomMutation.mutate()}>Assign room</Button>
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-white/[0.07] pt-4">
+            <label htmlFor="room-matches" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Matches</label>
+            <select
+              id="room-matches"
+              aria-label="Matches"
+              multiple
+              className="field mt-1.5 min-h-24"
+              value={selectedMatchIds}
+              onChange={(event) => setSelectedMatchIds(Array.from(event.target.selectedOptions, (option) => option.value))}
+            >
+              {(matches ?? []).map((match) => <option key={match.id} value={match.id}>{match.a?.label ?? match.id} vs {match.b?.label ?? 'TBD'}</option>)}
+            </select>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              <div>
+                <label htmlFor="room-prefix" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Room prefix</label>
+                <input id="room-prefix" aria-label="Room prefix" className="field mt-1.5" value={roomPrefix} onChange={(event) => setRoomPrefix(event.target.value)} />
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!selected || selectedMatchIds.length === 0 || !opensAt || !closesAt}
+                loading={bulkRoomMutation.isPending}
+                onClick={() => bulkRoomMutation.mutate()}
+              >
+                Assign rooms to selected matches
+              </Button>
+            </div>
+          </div>
+
+          <p role="status" aria-live="polite" className="mt-4 text-xs text-[color:var(--status-live)]">{roomMessage}</p>
+          <p role="alert" className="mt-1 text-xs text-ember">{roomError}</p>
+
+          {(roomAssignments ?? []).length > 0 && (
+            <div className="mt-4 space-y-2">
+              {roomAssignments!.map((room) => (
+                <div key={room.id} className="flex flex-wrap items-center justify-between gap-2 border border-white/[0.07] bg-white/[0.02] p-3 text-xs">
+                  <span className="font-semibold text-white/80">{room.roomId}</span>
+                  <span className="text-white/45">{room.matchId ?? 'Tournament'}</span>
+                  {room.joinLink && (
+                    <Button size="sm" variant="ghost" onClick={() => copyRoomLink(room.joinLink)}>Copy link</Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </AdminPanel>
+      )}
 
       {visibleMatches.length === 0 ? (
         <div className="glass p-8">

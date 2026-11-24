@@ -58,6 +58,14 @@ export const notifications: AppNotification[] = [
     createdAt: '2026-11-17T14:30:00Z',
     read: true,
   },
+  {
+    id: 'n_8',
+    type: 'reminder',
+    title: 'Check-in opens reminder',
+    body: 'Check-in opens for Volt Kraken Clash (t_kraken) is due now.',
+    createdAt: '2026-11-22T18:00:00Z',
+    read: false,
+  },
 ]
 
 export const activity: ActivityItem[] = [

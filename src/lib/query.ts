@@ -32,4 +32,9 @@ export const queryKeys = {
   match: (id: string) => ['match', id] as const,
   staffAssignments: ['admin', 'staff-assignments'] as const,
   teamMemberships: ['team', 'memberships'] as const,
+  rooms: (scope?: object) => ['rooms', scope ?? {}] as const,
+  joinDetails: (tournamentId: string, matchId?: string) => ['join-details', tournamentId, matchId ?? 'tournament'] as const,
+  checkInReceipt: (tournamentId: string) => ['check-in-receipt', tournamentId] as const,
+  reminderPreferences: (playerId: string) => ['reminder-preferences', playerId] as const,
+  dueReminders: ['due-reminders'] as const,
 }

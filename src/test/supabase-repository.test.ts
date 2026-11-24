@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest'
 import {
   asClient,
   createSupabaseRepository,
+  mapCheckInReceipt,
   mapGame,
+  mapJoinDetails,
   mapPlayer,
+  mapReminderPreference,
+  mapRoomAssignment,
+  mapScheduledReminder,
   mapTournament,
   type RepositoryClient,
 } from '@/data/supabaseRepository'
@@ -23,6 +28,11 @@ interface Operation {
   columns?: string
   values?: Row | Row[]
   ids?: string[]
+}
+
+interface RpcCall {
+  name: string
+  args?: Row
 }
 
 class FakeQuery {
@@ -149,7 +159,12 @@ class FakeQuery {
 
 function fakeClient(
   tables: Tables,
-  options: { userId?: string | null; log?: Operation[] } = {},
+  options: {
+    userId?: string | null
+    log?: Operation[]
+    rpc?: (name: string, args?: Row) => { data: any; error?: { message: string } | null }
+    rpcLog?: RpcCall[]
+  } = {},
 ): RepositoryClient {
   return {
     from: (table: string) => new FakeQuery(tables, table, 'read', options.log) as unknown as RepositoryClient['from'] extends (
@@ -162,6 +177,11 @@ function fakeClient(
         data: options.userId === null ? null : { id: options.userId ?? 'user-1' },
         error: null,
       }),
+    },
+    rpc: async <T,>(name: string, args?: Row) => {
+      options.rpcLog?.push({ name, args })
+      const result = options.rpc?.(name, args) ?? { data: null, error: null }
+      return { data: result.data as T, error: result.error ?? null }
     },
   }
 }
@@ -539,5 +559,212 @@ describe('Supabase repository mapping', () => {
     })
     expect(assignment.tournamentId).toBeUndefined()
     expect(assignment.createdAt).toBeTruthy()
+  })
+
+  it('maps room, receipt and reminder rows from snake_case', () => {
+    const room = mapRoomAssignment({
+      id: 'room_1', scope: 'match', tournament_id: 't_kraken', match_id: 'm_1_0',
+      room_id: 'ARENA-1', join_link: 'https://rooms.local/ARENA-1', lobby_password_ref: 'pw_ref',
+      opens_at: '2026-11-24T08:00:00Z', closes_at: '2026-11-24T10:00:00Z',
+      created_at: '2026-11-24T07:00:00Z',
+    })
+    const receipt = mapCheckInReceipt({
+      id: 'rcpt_1', tournament_id: 't_kraken', player_id: 'p_you',
+      code: 'TMX-kraken-you-ABC123', issued_at: '2026-11-24T08:30:00Z', expires_at: null,
+    })
+    const preference = mapReminderPreference({ player_id: 'p_you', type: 'match-start', enabled: 0 })
+    const reminder = mapScheduledReminder({
+      id: 'rem_1', type: 'match-start', tournament_id: 't_kraken', match_id: 'm_1_0',
+      player_id: 'p_you', due_at: '2026-11-24T09:00:00Z', status: 'pending',
+      created_at: '2026-11-24T07:00:00Z',
+    })
+
+    expect(room).toMatchObject({
+      id: 'room_1', scope: 'match', tournamentId: 't_kraken', matchId: 'm_1_0',
+      roomId: 'ARENA-1', joinLink: 'https://rooms.local/ARENA-1', lobbyPasswordRef: 'pw_ref',
+      opensAt: '2026-11-24T08:00:00Z', closesAt: '2026-11-24T10:00:00Z',
+      createdAt: '2026-11-24T07:00:00Z',
+    })
+    expect(receipt).toEqual({
+      id: 'rcpt_1', tournamentId: 't_kraken', playerId: 'p_you',
+      code: 'TMX-kraken-you-ABC123', issuedAt: '2026-11-24T08:30:00Z',
+    })
+    expect(preference).toEqual({ playerId: 'p_you', type: 'match-start', enabled: false })
+    expect(reminder).toEqual({
+      id: 'rem_1', type: 'match-start', tournamentId: 't_kraken', matchId: 'm_1_0',
+      playerId: 'p_you', dueAt: '2026-11-24T09:00:00Z', status: 'pending',
+      createdAt: '2026-11-24T07:00:00Z',
+    })
+    expect(mapJoinDetails({
+      room_id: 'ARENA-1', join_link: null,
+      opens_at: '2026-11-24T08:00:00Z', closes_at: '2026-11-24T10:00:00Z',
+    })).toEqual({
+      roomId: 'ARENA-1', joinLink: '', opensAt: '2026-11-24T08:00:00Z',
+      closesAt: '2026-11-24T10:00:00Z', available: true,
+    })
+    expect(mapJoinDetails(undefined)).toEqual({
+      roomId: '', joinLink: '', opensAt: '', closesAt: '',
+      available: false, unavailableReason: 'not-assigned',
+    })
+  })
+
+  it('writes room rows through the RLS-protected select/insert path', async () => {
+    const now = Date.now()
+    const tables: Tables = {
+      user_roles: [{ user_id: 'user-1', role: 'admin' }],
+      tournaments: [{ id: 't_kraken', title: 'Kraken' }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const room = await repository.setRoomAssignment({
+      scope: 'tournament', tournamentId: 't_kraken', roomId: 'ARENA-2',
+      opensAt: new Date(now - 60_000).toISOString(), closesAt: new Date(now + 60_000).toISOString(),
+    })
+
+    expect(tables.room_assignments).toHaveLength(1)
+    expect(tables.room_assignments[0]).toMatchObject({
+      scope: 'tournament', tournament_id: 't_kraken', room_id: 'ARENA-2',
+    })
+    expect(room.roomId).toBe('ARENA-2')
+    expect((await repository.getRoomAssignments({ tournamentId: 't_kraken' }))[0].id).toBe(room.id)
+  })
+
+  it('ignores an isAdmin hint when the signed-in viewer has no trusted access', async () => {
+    const now = Date.now()
+    const tables: Tables = {
+      profiles: [{ user_id: 'user-1', player_id: 'p_viewer' }],
+      room_assignments: [{
+        id: 'room_1', scope: 'tournament', tournament_id: 't_kraken', room_id: 'ARENA-1',
+        join_link: 'https://rooms.local/ARENA-1',
+        opens_at: new Date(now - 60_000).toISOString(),
+        closes_at: new Date(now + 60_000).toISOString(),
+        created_at: new Date(now - 120_000).toISOString(),
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const details = await repository.getJoinDetails({ tournamentId: 't_kraken', playerId: 'p_viewer', isAdmin: true })
+
+    expect(details).toMatchObject({ roomId: '', joinLink: '', available: false, unavailableReason: 'not-eligible' })
+    expect(tables.room_assignments[0].room_id).toBe('ARENA-1')
+  })
+
+  it('returns room details to a registered player inside the window', async () => {
+    const now = Date.now()
+    const tables: Tables = {
+      profiles: [{ user_id: 'user-1', player_id: 'p_you' }],
+      tournament_registrations: [{ tournament_id: 't_kraken', player_id: 'p_you' }],
+      room_assignments: [{
+        id: 'room_1', scope: 'tournament', tournament_id: 't_kraken', room_id: 'ARENA-1',
+        join_link: 'https://rooms.local/ARENA-1',
+        opens_at: new Date(now - 60_000).toISOString(),
+        closes_at: new Date(now + 60_000).toISOString(),
+        created_at: new Date(now - 120_000).toISOString(),
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const details = await repository.getJoinDetails({ tournamentId: 't_kraken', playerId: 'p_you', isAdmin: true })
+
+    expect(details).toMatchObject({ roomId: 'ARENA-1', joinLink: 'https://rooms.local/ARENA-1', available: true })
+  })
+
+  it('reads receipts and defaults reminder preferences to enabled', async () => {
+    const tables: Tables = {
+      check_in_receipts: [{
+        id: 'rcpt_1', tournament_id: 't_kraken', player_id: 'p_you',
+        code: 'TMX-kraken-you-ABC123', issued_at: '2026-11-24T08:30:00Z',
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    expect((await repository.getCheckInReceipt('t_kraken', 'p_you'))?.code).toBe('TMX-kraken-you-ABC123')
+    expect(await repository.getCheckInReceipt('t_kraken', 'p_other')).toBeUndefined()
+    expect(await repository.getReminderPreferences('p_you')).toEqual([
+      { playerId: 'p_you', type: 'checkin-opens', enabled: true },
+      { playerId: 'p_you', type: 'checkin-closes', enabled: true },
+      { playerId: 'p_you', type: 'match-start', enabled: true },
+      { playerId: 'p_you', type: 'registration-deadline', enabled: true },
+    ])
+  })
+
+  it('binds preference writes to the signed-in player', async () => {
+    const tables: Tables = {
+      profiles: [{ user_id: 'user-1', player_id: 'p_you' }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await expect(repository.setReminderPreference('p_other', 'match-start', false))
+      .rejects.toThrow('Preferences can only be changed for the signed-in player')
+    expect(tables.reminder_preferences).toBeUndefined()
+
+    const saved = await repository.setReminderPreference('p_you', 'match-start', false)
+    expect(saved).toEqual({ playerId: 'p_you', type: 'match-start', enabled: false })
+    expect(tables.reminder_preferences[0]).toMatchObject({ player_id: 'p_you', type: 'match-start', enabled: false })
+  })
+
+  it('schedules reminders through unqualified trusted RPC names', async () => {
+    const rpcLog: RpcCall[] = []
+    const reminderRows: Row[] = [{
+      id: 'rem_1', type: 'checkin-opens', tournament_id: 't_kraken', player_id: 'p_you',
+      due_at: '2026-11-24T08:00:00Z', status: 'pending', created_at: '2026-11-24T07:00:00Z',
+    }]
+    const repository = createSupabaseRepository(fakeClient({}, {
+      rpcLog,
+      rpc: (name) => ({ data: name === 'schedule_tournament_reminders' ? reminderRows : null }),
+    }))
+
+    const reminders = await repository.scheduleReminders('t_kraken')
+
+    expect(rpcLog).toEqual([{ name: 'schedule_tournament_reminders', args: { p_tournament_id: 't_kraken' } }])
+    expect(reminders[0]).toMatchObject({ id: 'rem_1', type: 'checkin-opens', tournamentId: 't_kraken' })
+  })
+
+  it('derives due rows locally when the trusted RPC is unavailable', async () => {
+    const tables: Tables = {
+      tournaments: [{
+        id: 't_kraken', registration_deadline: '2026-11-25T18:00:00Z',
+        start_date: '2026-11-26T10:00:00Z',
+      }],
+      tournament_registrations: [{ tournament_id: 't_kraken', player_id: 'p_you' }],
+      matches: [{ id: 'm_1_0', tournament_id: 't_kraken', scheduled_at: '2026-11-26T10:00:00Z' }],
+      reminder_preferences: [{ player_id: 'p_you', type: 'match-start', enabled: false }],
+    }
+    const client = fakeClient(tables)
+    delete client.rpc
+    const repository = createSupabaseRepository(client)
+
+    const reminders = await repository.scheduleReminders('t_kraken')
+
+    expect(reminders.map((row) => row.type).sort()).toEqual([
+      'checkin-closes', 'checkin-opens', 'registration-deadline',
+    ])
+    expect(tables.scheduled_reminders).toBeUndefined()
+  })
+
+  it('filters due reminders, sorts them and marks them sent via trusted RPC', async () => {
+    const rpcLog: RpcCall[] = []
+    const tables: Tables = {
+      scheduled_reminders: [
+        { id: 'rem_late', type: 'match-start', tournament_id: 't_kraken', player_id: 'p_you', due_at: '2026-12-01T10:00:00Z', status: 'pending' },
+        { id: 'rem_early', type: 'checkin-opens', tournament_id: 't_kraken', player_id: 'p_you', due_at: '2026-11-24T08:00:00Z', status: 'pending' },
+        { id: 'rem_sent', type: 'checkin-closes', tournament_id: 't_kraken', player_id: 'p_you', due_at: '2026-11-24T07:00:00Z', status: 'sent' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpcLog,
+      rpc: (name) => ({
+        data: name === 'mark_scheduled_reminder_sent'
+          ? { id: 'rem_early', type: 'checkin-opens', tournament_id: 't_kraken', player_id: 'p_you', due_at: '2026-11-24T08:00:00Z', status: 'sent', created_at: '2026-11-24T07:00:00Z' }
+          : null,
+      }),
+    }))
+
+    const due = await repository.getDueReminders('2026-11-24T09:00:00Z')
+    expect(due.map((row) => row.id)).toEqual(['rem_early'])
+
+    const sent = await repository.markReminderSent('rem_early')
+    expect(sent.status).toBe('sent')
+    expect(rpcLog).toEqual([{ name: 'mark_scheduled_reminder_sent', args: { p_id: 'rem_early' } }])
   })
 })

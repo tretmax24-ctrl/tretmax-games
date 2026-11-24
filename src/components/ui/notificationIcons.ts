@@ -9,6 +9,7 @@ import {
   Trophy,
   Users,
   UserRoundPlus,
+  BellRing,
   type LucideIcon,
 } from 'lucide-react'
 import type { AppNotification } from '@/types'
@@ -26,6 +27,7 @@ export const notificationIcons: Record<AppNotification['type'], LucideIcon> = {
   invitation: UserRoundPlus,
   dispute: Scale,
   announcement: Megaphone,
+  reminder: BellRing,
 }
 
 export const notificationTones: Record<AppNotification['type'], NotificationTone> = {
@@ -39,4 +41,5 @@ export const notificationTones: Record<AppNotification['type'], NotificationTone
   invitation: 'accent',
   dispute: 'warning',
   announcement: 'accent',
+  reminder: 'warning',
 }

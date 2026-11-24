@@ -288,3 +288,80 @@ test.describe('Team invitations', () => {
     await expect(yourTeams.locator('[data-team-id="t_phantom"]')).toBeVisible({ timeout: 15_000 })
   })
 })
+
+test.describe('Room details and receipts', () => {
+  test('publishes rooms, gates join details and completes a receipt flow', async ({ page, context }) => {
+    // This flow spans three sessions and six lazy routes under parallel
+    // workers; the default 30s timeout is too tight.
+    test.slow()
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+
+    const roomWindow = await page.evaluate(() => {
+      const at = (offsetMinutes: number) => {
+        const date = new Date(Date.now() + offsetMinutes * 60_000)
+        const pad = (value: number) => String(value).padStart(2, '0')
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+      }
+      return { opensAt: at(-30), closesAt: at(240) }
+    })
+    const setSession = (playerId: string, role: 'admin' | 'player', handle: string) =>
+      page.evaluate((session) => {
+        localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+      }, { playerId, role, handle, email: `${playerId}@tretmax.local` })
+
+    await page.goto('/')
+    await setSession('p_you', 'admin', 'Operator')
+    await page.evaluate(() => {
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        registrations: { t_kraken: ['p_you', 'p_6', 'p_10'] },
+        checkIns: { t_kraken: [] },
+        tournamentStatusPatches: { t_kraken: 'check-in' },
+      }))
+    })
+
+    await page.goto('/admin/matches')
+    await expect(page.locator('[data-admin-screen="matches"]')).toBeVisible({ timeout: 15_000 })
+    await page.locator('#matches-tournament').selectOption('t_kraken')
+    await page.getByRole('button', { name: 'Generate bracket' }).click()
+    await expect(page.locator('#room-matches option')).not.toHaveCount(0, { timeout: 15_000 })
+
+    await page.locator('#room-id').fill('ARENA-1')
+    await page.locator('#room-link').fill('https://rooms.tretmax.local/ARENA-1')
+    await page.locator('#room-opens').fill(roomWindow.opensAt)
+    await page.locator('#room-closes').fill(roomWindow.closesAt)
+    await page.getByRole('button', { name: 'Assign room', exact: true }).click()
+    await expect(page.locator('[data-admin-screen="matches"]')).toContainText('Room assigned')
+
+    await page.locator('#room-matches').selectOption({ index: 0 })
+    await page.getByRole('button', { name: 'Assign rooms to selected matches' }).click()
+    await expect(page.locator('[data-admin-screen="matches"]')).toContainText(/1 rooms assigned/)
+
+    await setSession('p_you', 'player', 'KampalaKid')
+    await page.goto('/tournaments/t_kraken')
+    await expect(page.locator('[data-room-details]')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-room-details]')).toContainText('ARENA-1')
+    await expect(page.locator('[data-checkin-receipt]')).toContainText('Your receipt will appear after check-in.')
+    const copyJoinLink = page.getByRole('button', { name: 'Copy join link' })
+    await expect(copyJoinLink).toBeEnabled()
+    await copyJoinLink.click()
+    await expect(page.locator('[data-room-details] [role="status"]')).toHaveText('Link copied')
+
+    await page.getByRole('button', { name: 'Check in now' }).click()
+    await expect(page.getByText('Checked in. Your slot is confirmed and your receipt is ready.')).toBeVisible()
+    await expect(page.locator('[data-checkin-receipt]')).toContainText('TMX-')
+    await page.getByRole('button', { name: 'Copy receipt code' }).click()
+    await expect(page.locator('[data-checkin-receipt] [role="status"]')).toHaveText('Link copied')
+
+    await page.goto('/notifications')
+    await expect(page.locator('[data-reminder-preferences]')).toBeVisible({ timeout: 15_000 })
+    await page.getByLabel('Match start').uncheck()
+    await page.getByRole('button', { name: 'Save preferences' }).click()
+    await expect(page.locator('[data-reminder-status]')).toHaveText('Preferences saved')
+
+    await setSession('p_9', 'player', 'RaptorUG')
+    await page.goto('/tournaments/t_kraken')
+    await expect(page.locator('[data-room-details]')).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('[data-room-details]')).not.toContainText('ARENA-1')
+    await expect(page.getByRole('button', { name: 'Copy join link' })).toBeDisabled()
+  })
+})

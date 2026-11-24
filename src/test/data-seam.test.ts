@@ -39,4 +39,33 @@ describe('repository seam', () => {
       }
     }
   })
+
+  it('defines the room, receipt and reminder seam in both repositories', () => {
+    const contract = readFileSync(path.join(srcRoot, 'data/repository.ts'), 'utf8')
+    const mock = readFileSync(path.join(srcRoot, 'data/mockRepository.ts'), 'utf8')
+    const supabase = readFileSync(path.join(srcRoot, 'data/supabaseRepository.ts'), 'utf8')
+    const methods = [
+      'getRoomAssignments',
+      'setRoomAssignment',
+      'bulkAssignRooms',
+      'getJoinDetails',
+      'getCheckInReceipt',
+      'getReminderPreferences',
+      'setReminderPreference',
+      'scheduleReminders',
+      'getDueReminders',
+      'markReminderSent',
+    ]
+
+    for (const method of methods) {
+      expect(contract, `${method} must be on Repository`).toContain(`${method}(`)
+      expect(mock, `${method} must be implemented locally`).toContain(`async ${method}(`)
+      expect(supabase, `${method} must be implemented remotely`).toContain(`async ${method}(`)
+    }
+    expect(contract).toContain('createNotification(input:')
+    expect(supabase).not.toContain("from('check_in_receipts').insert")
+    expect(supabase).not.toContain('supabase.auth.admin')
+    expect(supabase).toContain("client.rpc<Row[] | null>('schedule_tournament_reminders'")
+    expect(supabase).toContain("client.rpc<Row | null>('mark_scheduled_reminder_sent'")
+  })
 })

@@ -11,17 +11,23 @@ import type {
   AppNotification,
   AuditEntry,
   BracketMatch,
+  CheckInReceipt,
   CreateTournamentInput,
   Dispute,
   DisputeStatus,
   Game,
+  JoinDetails,
   LeaderboardEntry,
   Match,
   MatchParticipant,
   MatchStatus,
   Player,
   PlayerStats,
+  ReminderPreference,
+  ReminderType,
   ResultSubmission,
+  RoomAssignment,
+  ScheduledReminder,
   StaffAssignment,
   Standing,
   SubmitMatchResultInput,
@@ -75,6 +81,8 @@ export interface RepositoryClient {
   auth: {
     getUser(): PromiseLike<QueryResult<{ id: string; email?: string } | null>>
   }
+  /** Trusted, permission-gated functions used where direct client writes are unsafe. */
+  rpc?<T>(name: string, args?: Row): PromiseLike<QueryResult<T>>
 }
 
 const unconfiguredClient = {
@@ -100,6 +108,10 @@ export const asClient = (client: typeof supabase): RepositoryClient => {
           error: error ? { message: error.message } : null,
         }
       },
+    },
+    rpc: async <T,>(name: string, args?: Row): Promise<QueryResult<T>> => {
+      const { data, error } = await client.rpc(name, args ?? {})
+      return { data: data as T, error: error ? { message: error.message } : null }
     },
   }
 }
@@ -296,6 +308,63 @@ export const mapStaffAssignment = (row: Row): StaffAssignment => ({
   userId: row.user_id,
   role: row.role,
   ...(row.tournament_id ? { tournamentId: row.tournament_id } : {}),
+  createdAt: row.created_at,
+})
+
+export const mapRoomAssignment = (row: Row): RoomAssignment => ({
+  id: row.id,
+  scope: row.scope,
+  tournamentId: row.tournament_id,
+  ...(row.match_id ? { matchId: row.match_id } : {}),
+  roomId: row.room_id,
+  ...(row.join_link ? { joinLink: row.join_link } : {}),
+  ...(row.lobby_password_ref ? { lobbyPasswordRef: row.lobby_password_ref } : {}),
+  opensAt: row.opens_at,
+  closesAt: row.closes_at,
+  createdAt: row.created_at,
+})
+
+/** RLS returns only rows the caller may see; hidden rows become empty fields. */
+export const mapJoinDetails = (row: Row | undefined): JoinDetails => row
+  ? {
+      roomId: row.room_id,
+      joinLink: row.join_link ?? '',
+      opensAt: row.opens_at,
+      closesAt: row.closes_at,
+      available: true,
+    }
+  : {
+      roomId: '',
+      joinLink: '',
+      opensAt: '',
+      closesAt: '',
+      available: false,
+      unavailableReason: 'not-assigned',
+    }
+
+export const mapCheckInReceipt = (row: Row): CheckInReceipt => ({
+  id: row.id,
+  tournamentId: row.tournament_id,
+  playerId: row.player_id,
+  code: row.code,
+  issuedAt: row.issued_at,
+  ...(row.expires_at ? { expiresAt: row.expires_at } : {}),
+})
+
+export const mapReminderPreference = (row: Row): ReminderPreference => ({
+  playerId: row.player_id,
+  type: row.type,
+  enabled: Boolean(row.enabled),
+})
+
+export const mapScheduledReminder = (row: Row): ScheduledReminder => ({
+  id: row.id,
+  type: row.type,
+  tournamentId: row.tournament_id,
+  ...(row.match_id ? { matchId: row.match_id } : {}),
+  playerId: row.player_id,
+  dueAt: row.due_at,
+  status: row.status,
   createdAt: row.created_at,
 })
 
@@ -538,6 +607,96 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     } catch {
       return undefined
     }
+  }
+
+  const authUserId = async (): Promise<string> => {
+    const user = requireOne(await client.auth.getUser())
+    if (!user) throw new Error('Sign in to continue')
+    return String(user.id)
+  }
+
+  const requireRoomManager = async (tournamentId: string): Promise<void> => {
+    const userId = await authUserId()
+    const roles = requireRows(await client.from('user_roles').select('role').eq('user_id', userId))
+    if (roles.some((row) => ['admin', 'owner'].includes(String(row.role)))) return
+    const staff = requireRows(await client.from('staff_assignments').select('role,tournament_id').eq('user_id', userId))
+    if (staff.some((row) =>
+      row.role === 'tournament_manager' &&
+      (row.tournament_id === '*' || row.tournament_id === tournamentId),
+    )) return
+    throw new Error('Only an organiser can manage room details')
+  }
+
+  /** All inputs come from trusted session/RLS context, never an isAdmin hint. */
+  const roomAccessFacts = async (tournamentId: string) => {
+    const playerId = await currentPlayerIdOrUndefined()
+    if (!playerId) return { admin: false, privileged: false, participant: false }
+    const userId = await authUserId()
+    const [roles, staff, registrations, checkIns] = await Promise.all([
+      client.from('user_roles').select('role').eq('user_id', userId),
+      client.from('staff_assignments').select('role,tournament_id').eq('user_id', userId),
+      client.from('tournament_registrations').select('player_id')
+        .eq('tournament_id', tournamentId).eq('player_id', playerId),
+      client.from('tournament_check_ins').select('player_id')
+        .eq('tournament_id', tournamentId).eq('player_id', playerId),
+    ])
+    const roleRows = requireRows(roles)
+    const staffRows = requireRows(staff)
+    const admin = roleRows.some((row) => ['admin', 'owner'].includes(String(row.role)))
+    const privileged = admin || staffRows.some((row) =>
+      ['tournament_manager', 'match_referee'].includes(String(row.role)) &&
+      (row.tournament_id === '*' || row.tournament_id === tournamentId),
+    )
+    const participant = requireRows(registrations).length > 0 || requireRows(checkIns).length > 0
+    return { admin, privileged, participant }
+  }
+
+  const reminderKey = (row: Row) =>
+    `${row.type}|${row.tournament_id}|${row.match_id ?? ''}|${row.player_id}|${row.due_at}`
+
+  /** Derive the full due set; persistence is done by the trusted RPC when available. */
+  const buildReminderRows = async (tournamentId: string): Promise<Row[]> => {
+    const [row, registrations, matches, preferences] = await Promise.all([
+      client.from('tournaments').select('*').eq('id', tournamentId).maybeSingle(),
+      client.from('tournament_registrations').select('player_id').eq('tournament_id', tournamentId),
+      client.from('matches').select('id,scheduled_at').eq('tournament_id', tournamentId),
+      client.from('reminder_preferences').select('*'),
+    ])
+    const tournament = requireOne(row)
+    if (!tournament) throw new Error('Tournament not found')
+    const preferenceMap = new Map(requireRows(preferences).map((item) =>
+      [`${item.player_id}|${item.type}`, Boolean(item.enabled)],
+    ))
+    const players = [...new Set(requireRows(registrations).map((item) => String(item.player_id)))]
+    const due: Row[] = []
+    const createdAt = new Date().toISOString()
+    const add = (type: ReminderType, playerId: string, dueAt: unknown, matchId?: string) => {
+      if (!dueAt || !Number.isFinite(Date.parse(String(dueAt)))) return
+      const candidate: Row = {
+        id: uid('rem'),
+        type,
+        tournament_id: tournamentId,
+        ...(matchId ? { match_id: matchId } : {}),
+        player_id: playerId,
+        due_at: new Date(String(dueAt)).toISOString(),
+        status: 'pending',
+        created_at: createdAt,
+      }
+      const key = reminderKey(candidate)
+      if (!due.some((item) => reminderKey(item) === key)) due.push(candidate)
+    }
+    for (const playerId of players) {
+      const enabled = (type: ReminderType) => preferenceMap.get(`${playerId}|${type}`) ?? true
+      if (enabled('registration-deadline')) add('registration-deadline', playerId, tournament.registration_deadline)
+      if (enabled('checkin-opens')) add('checkin-opens', playerId, tournament.registration_deadline)
+      if (enabled('checkin-closes')) add('checkin-closes', playerId, tournament.start_date)
+      if (enabled('match-start')) {
+        for (const match of requireRows(matches)) {
+          add('match-start', playerId, match.scheduled_at, String(match.id))
+        }
+      }
+    }
+    return due
   }
 
   /**
@@ -1108,7 +1267,9 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
           cover_pattern: 'grid',
         }),
       )
-      return hydratedTournament(id)
+      const created = await hydratedTournament(id)
+      await this.scheduleReminders(id)
+      return created
     },
 
     async updateTournamentStatus(id: string, status: TournamentStatus) {
@@ -1129,6 +1290,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         title: 'Organiser check-in recorded',
         body: `Your spot at ${tournament.title} was confirmed by an organiser.`,
       })
+      await this.scheduleReminders(tournamentId)
       return tournament
     },
 
@@ -1343,6 +1505,213 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         playerId: row.player_id,
         role: row.role === 'captain' || captains.has(`${row.team_id}:${row.player_id}`) ? 'captain' : 'member',
       }))
+    },
+
+    /* ---------------- Rooms, receipts and reminders ---------------- */
+
+    async getRoomAssignments(scope) {
+      let query = client.from('room_assignments').select('*')
+      if (scope?.tournamentId) query = query.eq('tournament_id', scope.tournamentId)
+      if (scope?.matchId) query = query.eq('match_id', scope.matchId)
+      return requireRows(await query).map(mapRoomAssignment)
+    },
+
+    async setRoomAssignment(input) {
+      await requireRoomManager(input.tournamentId)
+      const tournament = requireOne(
+        await client.from('tournaments').select('*').eq('id', input.tournamentId).maybeSingle(),
+      )
+      if (!tournament) throw new Error('Tournament not found')
+      if (input.scope === 'match') {
+        if (!input.matchId) throw new Error('Select a match for a match-scoped room')
+        const match = requireOne(await client.from('matches').select('*').eq('id', input.matchId).maybeSingle())
+        if (!match || match.tournament_id !== input.tournamentId) throw new Error('Match not found for this tournament')
+      }
+      if (Date.parse(input.opensAt) >= Date.parse(input.closesAt)) {
+        throw new Error('Room must open before it closes')
+      }
+      const duplicates = requireRows(await client.from('room_assignments').select('id')
+        .eq('tournament_id', input.tournamentId).eq('room_id', input.roomId))
+      if (duplicates.some((row) => (row.match_id ?? '') === (input.matchId ?? ''))) {
+        throw new Error('That room is already assigned for this scope')
+      }
+      const id = uid('room')
+      const createdAt = new Date().toISOString()
+      requireMutation(await client.from('room_assignments').insert({
+        id,
+        scope: input.scope,
+        tournament_id: input.tournamentId,
+        ...(input.matchId ? { match_id: input.matchId } : {}),
+        room_id: input.roomId,
+        ...(input.joinLink ? { join_link: input.joinLink } : {}),
+        ...(input.lobbyPasswordRef ? { lobby_password_ref: input.lobbyPasswordRef } : {}),
+        opens_at: input.opensAt,
+        closes_at: input.closesAt,
+        created_at: createdAt,
+      }))
+      return { ...input, id, createdAt }
+    },
+
+    async bulkAssignRooms(input) {
+      await requireRoomManager(input.tournamentId)
+      const tournament = requireOne(
+        await client.from('tournaments').select('*').eq('id', input.tournamentId).maybeSingle(),
+      )
+      if (!tournament) throw new Error('Tournament not found')
+      const matchIds = [...new Set(input.matchIds)]
+      if (!matchIds.length) throw new Error('Select at least one match')
+      const matches = requireRows(await client.from('matches').select('*').eq('tournament_id', input.tournamentId))
+      if (matchIds.some((id) => !matches.some((match) => match.id === id))) {
+        throw new Error('Match not found for this tournament')
+      }
+      if (Date.parse(input.opensAt) >= Date.parse(input.closesAt)) {
+        throw new Error('Room must open before it closes')
+      }
+      const existingRows = requireRows(
+        await client.from('room_assignments').select('*').eq('tournament_id', input.tournamentId),
+      )
+      const desired = matchIds.map((matchId, index) => {
+        const roomId = `${input.roomPrefix.trim()}-${index + 1}`
+        return {
+          scope: 'match' as const,
+          tournamentId: input.tournamentId,
+          matchId,
+          roomId,
+          joinLink: input.joinLinkBase ? `${input.joinLinkBase}${roomId}` : undefined,
+          opensAt: input.opensAt,
+          closesAt: input.closesAt,
+        }
+      })
+      const unchanged = desired.every((item) => existingRows.some((row) =>
+        row.scope === 'match' && row.match_id === item.matchId && row.room_id === item.roomId &&
+        (row.join_link ?? '') === (item.joinLink ?? '') &&
+        row.opens_at === item.opensAt && row.closes_at === item.closesAt,
+      ))
+      if (unchanged) {
+        return desired.map((item) => mapRoomAssignment(existingRows.find((row) =>
+          row.scope === 'match' && row.match_id === item.matchId && row.room_id === item.roomId,
+        )!))
+      }
+      const result: RoomAssignment[] = []
+      for (const item of desired) {
+        const existing = existingRows.find((row) => row.scope === 'match' && row.match_id === item.matchId)
+        const columns = {
+          room_id: item.roomId,
+          join_link: item.joinLink ?? null,
+          opens_at: item.opensAt,
+          closes_at: item.closesAt,
+        }
+        if (existing) {
+          requireMutation(await client.from('room_assignments').update(columns).eq('id', existing.id))
+          result.push({ ...mapRoomAssignment({ ...existing, ...columns }), ...item })
+        } else {
+          const createdAt = new Date().toISOString()
+          const id = uid('room')
+          requireMutation(await client.from('room_assignments').insert({
+            id,
+            ...columns,
+            scope: 'match',
+            tournament_id: input.tournamentId,
+            match_id: item.matchId,
+            created_at: createdAt,
+          }))
+          result.push({ ...item, id, createdAt })
+        }
+      }
+      return result
+    },
+
+    async getJoinDetails(input) {
+      // RLS and private.can_view_room_details are authoritative. The client
+      // hint is never consulted; participant facts come from the session.
+      void input.isAdmin
+      const [facts, rooms] = await Promise.all([
+        roomAccessFacts(input.tournamentId),
+        client.from('room_assignments').select('*').eq('tournament_id', input.tournamentId),
+      ])
+      const visible = requireRows(rooms)
+      const room = input.matchId
+        ? visible.find((item) => item.scope === 'match' && item.match_id === input.matchId)
+          ?? visible.find((item) => item.scope === 'tournament')
+        : visible.find((item) => item.scope === 'tournament')
+      const hide = (reason: NonNullable<JoinDetails['unavailableReason']>): JoinDetails => ({
+        roomId: '',
+        joinLink: '',
+        opensAt: room?.opens_at ?? '',
+        closesAt: room?.closes_at ?? '',
+        available: false,
+        unavailableReason: reason,
+      })
+      if (!facts.privileged && !facts.participant) return hide('not-eligible')
+      if (!room) return hide('not-assigned')
+      const now = Date.now()
+      if (now < Date.parse(room.opens_at) || now > Date.parse(room.closes_at)) return hide('outside-window')
+      return mapJoinDetails(room)
+    },
+
+    async getCheckInReceipt(tournamentId, playerId) {
+      const row = requireOne(await client.from('check_in_receipts').select('*')
+        .eq('tournament_id', tournamentId).eq('player_id', playerId).maybeSingle())
+      return row ? mapCheckInReceipt(row) : undefined
+    },
+
+    async getReminderPreferences(playerId) {
+      const rows = requireRows(await client.from('reminder_preferences').select('*').eq('player_id', playerId))
+      const enabled = new Map(rows.map(mapReminderPreference).map((row) => [row.type, row.enabled]))
+      const defaults: ReminderType[] = ['checkin-opens', 'checkin-closes', 'match-start', 'registration-deadline']
+      return defaults.map((type) => ({
+        playerId,
+        type,
+        enabled: enabled.get(type) ?? true,
+      }))
+    },
+
+    async setReminderPreference(playerId, type, enabled) {
+      const actor = await actingPlayerId()
+      if (actor !== playerId) throw new Error('Preferences can only be changed for the signed-in player')
+      const existing = requireRows(
+        await client.from('reminder_preferences').select('*').eq('player_id', playerId).eq('type', type),
+      )
+      if (existing[0]) {
+        requireMutation(await client.from('reminder_preferences').update({ enabled }).eq('id', existing[0].id))
+      } else {
+        requireMutation(await client.from('reminder_preferences').insert({
+          id: uid('pref'),
+          player_id: playerId,
+          type,
+          enabled,
+          created_at: new Date().toISOString(),
+        }))
+      }
+      return { playerId, type, enabled }
+    },
+
+    async scheduleReminders(tournamentId) {
+      // The trusted RPC is authoritative. Only injected clients without that
+      // seam derive rows locally, which keeps unit tests hermetic.
+      if (client.rpc) {
+        const result = await client.rpc<Row[] | null>('schedule_tournament_reminders', { p_tournament_id: tournamentId })
+        throwIfError(result.error)
+        return (result.data ?? []).map(mapScheduledReminder)
+      }
+      const derived = await buildReminderRows(tournamentId)
+      return derived.map(mapScheduledReminder)
+    },
+
+    async getDueReminders(nowIso) {
+      const now = Date.parse(nowIso ?? new Date().toISOString())
+      const rows = requireRows(await client.from('scheduled_reminders').select('*').eq('status', 'pending'))
+        .filter((row) => Date.parse(String(row.due_at)) <= now)
+      return rows.map(mapScheduledReminder).sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+    },
+
+    async markReminderSent(id) {
+      if (!client.rpc) throw new Error('Trusted reminder RPC is unavailable')
+      const result = await client.rpc<Row | null>('mark_scheduled_reminder_sent', { p_id: id })
+      throwIfError(result.error)
+      const row = requireOne({ data: result.data ?? null, error: null })
+      if (!row) throw new Error('Reminder not found')
+      return mapScheduledReminder(row)
     },
   }
 }

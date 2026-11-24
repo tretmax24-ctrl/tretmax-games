@@ -24,7 +24,7 @@ export const helpTopics: HelpTopic[] = [
       {
         question: 'Where are rooms, join links and team chat?',
         answer:
-          'Rooms, join links and captain-to-member chat are not available yet. Coordinate through an external channel, and watch the tournament brief for official room details.',
+          'Room IDs, join windows and copyable join links appear on a tournament overview once an organiser publishes them; watch the tournament brief for official room details. Lobby passwords are held by the organiser — use the official channel. Captain-to-member chat is not available yet, so coordinate through an external channel.',
       },
     ],
   },
