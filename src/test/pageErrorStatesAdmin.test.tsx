@@ -168,3 +168,138 @@ describe('retryable error states on account and admin screens', () => {
     await expectRetryableError('Registrations could not be loaded.', () => getRegistrations.mock.calls.length)
   })
 })
+
+describe('retryable error states on remaining admin screens', () => {
+  it('shows a retryable error state when overview analytics cannot be loaded', async () => {
+    vi.spyOn(repository, 'getAdminAudit').mockResolvedValue([])
+    vi.spyOn(repository, 'getResultSubmissions').mockResolvedValue([])
+    vi.spyOn(repository, 'getDisputes').mockResolvedValue([])
+    const getAdminTrend = vi.spyOn(repository, 'getAdminTrend').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/overview')
+
+    await expectRetryableError('Overview analytics could not be loaded.', () => getAdminTrend.mock.calls.length)
+  })
+
+  it('shows a retryable error state when the tournament catalogue cannot be loaded', async () => {
+    const getTournaments = vi.spyOn(repository, 'getTournaments').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/tournaments')
+
+    await expectRetryableError('Tournaments could not be loaded.', () => getTournaments.mock.calls.length)
+  })
+
+  it('shows a retryable error state when the match tournament list cannot be loaded', async () => {
+    const getTournaments = vi.spyOn(repository, 'getTournaments').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/matches')
+
+    await expectRetryableError('Matches could not be loaded.', () => getTournaments.mock.calls.length)
+  })
+
+  it('shows a retryable error state when the matches for a tournament cannot be loaded', async () => {
+    vi.spyOn(repository, 'getTournaments').mockResolvedValue([tournamentFixtures[0]])
+    const getMatches = vi.spyOn(repository, 'getMatches').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/matches')
+
+    await expectRetryableError('Matches could not be loaded.', () => getMatches.mock.calls.length)
+  })
+
+  it('shows a retryable error state when result submissions cannot be loaded', async () => {
+    const getResultSubmissions = vi.spyOn(repository, 'getResultSubmissions').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/results')
+
+    await expectRetryableError('Result submissions could not be loaded.', () => getResultSubmissions.mock.calls.length)
+  })
+
+  it('shows a retryable error state when disputes cannot be loaded', async () => {
+    const getDisputes = vi.spyOn(repository, 'getDisputes').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/disputes')
+
+    await expectRetryableError('Disputes could not be loaded.', () => getDisputes.mock.calls.length)
+  })
+
+  it('shows a retryable error state when finance data cannot be loaded', async () => {
+    const getTournaments = vi.spyOn(repository, 'getTournaments').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/finance')
+
+    await expectRetryableError('Finance data could not be loaded.', () => getTournaments.mock.calls.length)
+  })
+
+  it('shows a retryable error state when announcements cannot be loaded', async () => {
+    const getNotifications = vi.spyOn(repository, 'getNotifications').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/content')
+
+    await expectRetryableError('Announcements could not be loaded.', () => getNotifications.mock.calls.length)
+  })
+
+  it('does not show an error state for an empty but successful announcements result', async () => {
+    vi.spyOn(repository, 'getNotifications').mockResolvedValue([])
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/content')
+
+    expect(await screen.findByText('No announcements yet')).toBeInTheDocument()
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
+  })
+
+  it('shows a retryable error state when staff assignments cannot be loaded', async () => {
+    const getStaffAssignments = vi.spyOn(repository, 'getStaffAssignments').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/staff')
+
+    await expectRetryableError('Staff assignments could not be loaded.', () => getStaffAssignments.mock.calls.length)
+  })
+
+  it('shows a retryable error state when the activity log cannot be loaded', async () => {
+    const getAdminAudit = vi.spyOn(repository, 'getAdminAudit').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/audit')
+
+    await expectRetryableError('Activity log could not be loaded.', () => getAdminAudit.mock.calls.length)
+  })
+
+  it('does not show an error state for an empty but successful activity log', async () => {
+    vi.spyOn(repository, 'getAdminAudit').mockResolvedValue([])
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/audit')
+
+    expect((await screen.findAllByText('No activity yet')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
+  })
+
+  it('shows a retryable error state when approval requests cannot be loaded', async () => {
+    const getApprovalRequests = vi.spyOn(repository, 'getApprovalRequests').mockRejectedValue(new Error('network down'))
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/approvals')
+
+    await expectRetryableError('Approval requests could not be loaded.', () => getApprovalRequests.mock.calls.length)
+  })
+
+  it('does not show an error state for an empty but successful approval queue', async () => {
+    vi.spyOn(repository, 'getApprovalRequests').mockResolvedValue([])
+    useAuth.setState({ role: 'admin' })
+
+    renderAdmin('/admin/approvals')
+
+    expect(await screen.findByText('No approval requests')).toBeInTheDocument()
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument()
+  })
+})

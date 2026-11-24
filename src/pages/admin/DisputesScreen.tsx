@@ -12,7 +12,7 @@ import {
   ControlNote,
   MetricText,
 } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 import type { DisputeStatus } from '@/types'
 
@@ -25,7 +25,7 @@ const disputeTone: Record<DisputeStatus, 'volt' | 'aqua' | 'violet' | 'ember' | 
 
 export function DisputesScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: disputes } = useQuery({ queryKey: queryKeys.disputes, queryFn: repository.getDisputes })
+  const { data: disputes, isError, refetch } = useQuery({ queryKey: queryKeys.disputes, queryFn: repository.getDisputes })
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -40,6 +40,14 @@ export function DisputesScreen() {
     },
     onError: (err: Error) => setError(err.message),
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="disputes">
+        <ErrorState message="Disputes could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   const analytics = deriveAdminAnalytics({ disputes })
   const statusBuckets = [

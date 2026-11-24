@@ -10,7 +10,7 @@ import { hasPermission, primaryRole, tournamentsInScope } from '@/lib/rbac'
 import type { Match, MatchStatus, Player, RoomScope } from '@/types'
 import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { MatchCard } from '@/components/matches/MatchCard'
-import { Button, EmptyState } from '@/components/ui/primitives'
+import { Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
 const statusFilters: Array<{ value: 'all' | MatchStatus; label: string }> = [
@@ -160,14 +160,22 @@ export function MatchesScreen() {
   const canReferee = hasPermission(access, 'admin.matches.referee')
   const role = primaryRole(access)
 
-  const { data: tournaments } = useQuery({
+  const {
+    data: tournaments,
+    isError: tournamentsError,
+    refetch: refetchTournaments,
+  } = useQuery({
     queryKey: queryKeys.tournaments({}),
     queryFn: () => repository.getTournaments(),
   })
   const [selectedId, setSelectedId] = useState('')
   const availableTournaments = tournamentsInScope(access, tournaments ?? [])
   const selected = availableTournaments.find((item) => item.id === selectedId) ?? availableTournaments[0]
-  const { data: matches } = useQuery({
+  const {
+    data: matches,
+    isError: matchesError,
+    refetch: refetchMatches,
+  } = useQuery({
     queryKey: queryKeys.matches(selected?.id),
     queryFn: () => repository.getMatches(selected!.id),
     enabled: Boolean(selected),
@@ -297,6 +305,20 @@ export function MatchesScreen() {
       setRoomError(err.message)
     },
   })
+
+  if (tournamentsError || matchesError) {
+    return (
+      <div data-admin-screen="matches">
+        <ErrorState
+          message="Matches could not be loaded."
+          onRetry={() => {
+            if (tournamentsError) void refetchTournaments()
+            if (matchesError) void refetchMatches()
+          }}
+        />
+      </div>
+    )
+  }
 
   const copyRoomLink = async (link?: string) => {
     if (!link) return

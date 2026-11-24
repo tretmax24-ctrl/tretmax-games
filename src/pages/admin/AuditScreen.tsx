@@ -8,11 +8,11 @@ import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { AdminDistribution, AdminPanel, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
-import { Button, EmptyState } from '@/components/ui/primitives'
+import { Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import type { AuditFilter } from '@/types'
 
 export function AuditScreen() {
-  const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
+  const { data: audit, isError, refetch } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
   const [actorFilter, setActorFilter] = useState('all')
   const [actionFilter, setActionFilter] = useState('all')
   const [from, setFrom] = useState('')
@@ -46,6 +46,14 @@ export function AuditScreen() {
     },
     onError: (err: Error) => setExportStatus(err.message),
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="audit">
+        <ErrorState message="Activity log could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   const analytics = deriveAdminAnalytics({ audit })
   const actors = [...new Set((audit ?? []).map((item) => item.actor))].sort()

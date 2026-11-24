@@ -14,7 +14,7 @@ import {
   ControlNote,
   MetricText,
 } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 import type { ReviewStatus } from '@/types'
 
@@ -22,8 +22,16 @@ const statusTabs = ['pending', 'approved', 'rejected', 'all'] as const
 
 export function ResultsScreen() {
   const invalidate = useAdminInvalidate()
-  const { data: submissions } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
-  const { data: metrics } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
+  const {
+    data: submissions,
+    isError: submissionsError,
+    refetch: refetchSubmissions,
+  } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
+  const {
+    data: metrics,
+    isError: metricsError,
+    refetch: refetchMetrics,
+  } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
   const [filter, setFilter] = useState<ReviewStatus | 'all'>('pending')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +47,20 @@ export function ResultsScreen() {
     },
     onError: (err: Error) => setError(err.message),
   })
+
+  if (submissionsError || metricsError) {
+    return (
+      <div data-admin-screen="results">
+        <ErrorState
+          message="Result submissions could not be loaded."
+          onRetry={() => {
+            if (submissionsError) void refetchSubmissions()
+            if (metricsError) void refetchMetrics()
+          }}
+        />
+      </div>
+    )
+  }
 
   const analytics = deriveAdminAnalytics({ submissions, metrics })
   const statusMix = (['pending', 'approved', 'rejected'] as const).map((status) => ({

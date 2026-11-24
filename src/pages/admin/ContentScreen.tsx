@@ -4,14 +4,22 @@ import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
-import { Badge, EmptyState } from '@/components/ui/primitives'
+import { Badge, EmptyState, ErrorState } from '@/components/ui/primitives'
 
 /** Read-only view of published announcements; authoring is a later slice. */
 export function ContentScreen() {
-  const { data: notifications } = useQuery({
+  const { data: notifications, isError, refetch } = useQuery({
     queryKey: queryKeys.notifications,
     queryFn: repository.getNotifications,
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="content">
+        <ErrorState message="Announcements could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6" data-admin-screen="content">

@@ -6,7 +6,7 @@ import { hasPermission, primaryRole, roleMeta, type StaffAssignment, type StaffR
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
@@ -16,7 +16,7 @@ const staffRoles: StaffRole[] = ['tournament_manager', 'match_referee', 'finance
 export function StaffScreen() {
   const invalidate = useAdminInvalidate()
   const access = useAccess()
-  const { data: assignments } = useQuery({
+  const { data: assignments, isError, refetch } = useQuery({
     queryKey: queryKeys.staffAssignments,
     queryFn: () => repository.getStaffAssignments(),
   })
@@ -83,6 +83,14 @@ export function StaffScreen() {
     },
     onError: (err: Error) => setError(err.message),
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="staff">
+        <ErrorState message="Staff assignments could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6" data-admin-screen="staff">

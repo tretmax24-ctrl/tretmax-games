@@ -6,7 +6,7 @@ import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
 type QueueFilter = 'all' | 'pending' | 'decided'
@@ -15,7 +15,7 @@ type QueueFilter = 'all' | 'pending' | 'decided'
 export function ApprovalsScreen() {
   const invalidate = useAdminInvalidate()
   const access = useAccess()
-  const { data: requests } = useQuery({
+  const { data: requests, isError, refetch } = useQuery({
     queryKey: queryKeys.approvals(),
     queryFn: () => repository.getApprovalRequests(),
   })
@@ -52,6 +52,14 @@ export function ApprovalsScreen() {
       setError(err.message)
     },
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="approvals">
+        <ErrorState message="Approval requests could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   const visible = (requests ?? []).filter((request) =>
     queueFilter === 'all' || (queueFilter === 'pending' ? request.status === 'pending' : request.status !== 'pending'),

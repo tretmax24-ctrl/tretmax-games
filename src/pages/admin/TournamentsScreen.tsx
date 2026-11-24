@@ -10,7 +10,7 @@ import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
 import { AdminPanel, ActionMessage, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
-import { Badge, Button } from '@/components/ui/primitives'
+import { Badge, Button, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 import type { CompetitionScope, GameId, Tournament, TournamentFormat, TournamentStatus } from '@/types'
 
@@ -94,7 +94,7 @@ const tournamentStatuses: TournamentStatus[] = ['registering', 'check-in', 'upco
 export function TournamentsScreen() {
   const invalidate = useAdminInvalidate()
   const access = useAccess()
-  const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
+  const { data: tournaments, isError, refetch } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
   const { data: snapshots } = useQuery({
     queryKey: queryKeys.standingSnapshots(),
     queryFn: () => repository.getStandingSnapshots(),
@@ -224,6 +224,14 @@ export function TournamentsScreen() {
     },
     onError: (err: Error) => setGovernanceStatus(err.message),
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="tournaments">
+        <ErrorState message="Tournaments could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   const set = <K extends keyof TournamentDraft>(key: K, value: TournamentDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }))

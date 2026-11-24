@@ -4,15 +4,22 @@ import { repository } from '@/data'
 import { getAllDemoWallets } from '@/lib/demoPayments'
 import { queryKeys } from '@/lib/query'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
-import { Badge } from '@/components/ui/primitives'
+import { Badge, ErrorState } from '@/components/ui/primitives'
 import { formatDateTime, formatNumber } from '@/lib/utils'
 
 /** Read-only configuration view. Actual money movement stays disabled. */
 export function FinanceScreen() {
-  const { data: tournaments } = useQuery({
+  const { data: tournaments, isError, refetch } = useQuery({
     queryKey: queryKeys.tournaments({}),
     queryFn: () => repository.getTournaments(),
   })
+  if (isError) {
+    return (
+      <div data-admin-screen="finance">
+        <ErrorState message="Finance data could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
   const totalPrizePool = (tournaments ?? []).reduce((sum, item) => sum + item.prizePool, 0)
   const paidEvents = (tournaments ?? []).filter((item) => item.entryType === 'paid')
   const demoWallets = getAllDemoWallets()

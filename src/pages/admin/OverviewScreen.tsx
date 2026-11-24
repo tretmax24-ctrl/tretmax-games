@@ -10,6 +10,7 @@ import {
   StatusMix,
 } from '@/components/admin/AnalyticsPanels'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
+import { ErrorState } from '@/components/ui/primitives'
 import { repository } from '@/data'
 import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
 import { modeNote } from '@/lib/modeCopy'
@@ -39,6 +40,18 @@ export function OverviewScreen() {
     disputes: disputes.data,
     audit: audit.data,
   })
+
+  const failedQueries = [metrics, trend, audit, submissions, disputes, tournaments].filter((query) => query.isError)
+  if (failedQueries.length > 0) {
+    return (
+      <div data-admin-screen="overview">
+        <ErrorState
+          message="Overview analytics could not be loaded."
+          onRetry={() => failedQueries.forEach((query) => void query.refetch())}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
