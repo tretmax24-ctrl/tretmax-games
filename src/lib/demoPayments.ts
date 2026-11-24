@@ -97,10 +97,7 @@ function normalizeWallet(wallet: StoredWallet, playerId: string): DemoWallet {
       createdAt: transaction.createdAt,
       label: transaction.label,
       settlement: transaction.settlement === 'on_spot' ? 'on_spot' : 'prepaid',
-      playerId:
-        typeof transaction.playerId === 'string' && transaction.playerId.length > 0
-          ? transaction.playerId
-          : playerId,
+      playerId,
     })),
   }
 }
@@ -198,9 +195,11 @@ export function getAllDemoWallets(): DemoWallet[] {
   }
 
   try {
-    const legacyRaw = localStorage.getItem(DEMO_WALLET_STORAGE_KEY)
-    const legacy = parseWallet(legacyRaw, DEFAULT_PLAYER)
-    if (legacy) wallets.push(legacy)
+    if (!keys.includes(demoWalletKey(DEFAULT_PLAYER))) {
+      const legacyRaw = localStorage.getItem(DEMO_WALLET_STORAGE_KEY)
+      const legacy = parseWallet(legacyRaw, DEFAULT_PLAYER)
+      if (legacy) wallets.push(legacy)
+    }
   } catch {
     return memoryWallets()
   }
@@ -230,7 +229,11 @@ export async function simulateTransaction(
     throw new Error('Amount must be a positive integer number of UGX.')
   }
 
-  const settlement: DemoTransactionSettlement = input.settlement === 'on_spot' ? 'on_spot' : 'prepaid'
+  if (input.settlement !== undefined && input.settlement !== 'prepaid' && input.settlement !== 'on_spot') {
+    throw new Error('Unsupported settlement type.')
+  }
+
+  const settlement: DemoTransactionSettlement = input.settlement ?? 'prepaid'
   if (settlement === 'on_spot' && input.type !== 'entry_fee') {
     throw new Error('On-spot settlement is only valid for entry fees.')
   }
@@ -265,7 +268,7 @@ export function resetDemoWallet(playerId: string = DEFAULT_PLAYER): void {
   memoryFallback.delete(playerId)
   try {
     localStorage.removeItem(demoWalletKey(playerId))
-    localStorage.removeItem(DEMO_WALLET_STORAGE_KEY)
+    if (playerId === DEFAULT_PLAYER) localStorage.removeItem(DEMO_WALLET_STORAGE_KEY)
   } catch {
     // The in-memory fallback for this player is already cleared.
   }

@@ -30,6 +30,12 @@ function legacyWallet() {
   }
 }
 
+function walletPairs(wallets: Array<{ playerId: string; balance: number }>) {
+  return wallets
+    .map((wallet) => [wallet.playerId, wallet.balance] as const)
+    .sort(([left], [right]) => left.localeCompare(right))
+}
+
 function throwingStorage() {
   return {
     get length() {
@@ -197,6 +203,30 @@ describe('demo payment ledger', () => {
     expect(localStorage.getItem(demoWalletKey(DEFAULT_PLAYER))).toBeNull()
   })
 
+  it('resetting a non-default player leaves an unmigrated legacy wallet intact', () => {
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+
+    resetDemoWallet('p_a')
+
+    expect(localStorage.getItem(DEMO_WALLET_STORAGE_KEY)).not.toBeNull()
+    expect(getDemoWallet().balance).toBe(500)
+  })
+
+  it('rejects an unknown settlement value without mutating the ledger', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 100, label: 'Small credit' })
+    const before = getDemoWallet()
+    const invalidInput = {
+      type: 'deposit',
+      amount: 10,
+      label: 'Bad settlement',
+      settlement: 'later',
+    } as unknown as Parameters<typeof simulateTransaction>[0]
+
+    await expect(simulateTransaction(invalidInput)).rejects.toThrow('Unsupported settlement type.')
+
+    expect(getDemoWallet()).toEqual(before)
+  })
+
   it('never calls fetch while reading or simulating the demo ledger', async () => {
     const fetchSpy = vi.fn(() => {
       throw new Error('network calls are not allowed in the demo ledger')
@@ -235,7 +265,7 @@ describe('player-scoped demo wallets', () => {
     const wallets = getAllDemoWallets()
 
     expect(wallets).toHaveLength(2)
-    expect(wallets.map((wallet) => [wallet.playerId, wallet.balance])).toEqual([
+    expect(walletPairs(wallets)).toEqual([
       ['p_a', 500],
       ['p_b', 200],
     ])
@@ -250,7 +280,7 @@ describe('player-scoped demo wallets', () => {
 
     expect(getDemoWallet('p_a').balance).toBe(300)
     expect(getDemoWallet('p_b').balance).toBe(100)
-    expect(getAllDemoWallets().map((wallet) => [wallet.playerId, wallet.balance])).toEqual([
+    expect(walletPairs(getAllDemoWallets())).toEqual([
       ['p_a', 300],
       ['p_b', 100],
     ])
@@ -264,6 +294,15 @@ describe('player-scoped demo wallets', () => {
 
     expect(getDemoWallet('p_a')).toEqual(emptyWallet('p_a'))
     expect(getDemoWallet('p_b').balance).toBe(100)
+  })
+
+  it('forces a tampered stored row to the scoped wallet owner', () => {
+    localStorage.setItem(
+      demoWalletKey('p_a'),
+      JSON.stringify({ balance: 100, transactions: [{ ...legacyWallet().transactions[0], playerId: 'p_b' }] }),
+    )
+
+    expect(getDemoWallet('p_a').transactions[0].playerId).toBe('p_a')
   })
 })
 
@@ -314,7 +353,10 @@ describe('on-spot demo settlement', () => {
 
 describe('legacy demo wallet migration', () => {
   it('migrates a legacy wallet once into the default player with normalized rows', () => {
-    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+    localStorage.setItem(
+      DEMO_WALLET_STORAGE_KEY,
+      JSON.stringify({ ...legacyWallet(), transactions: [{ ...legacyWallet().transactions[0], playerId: 'p_old' }] }),
+    )
 
     const wallet = getDemoWallet()
 
@@ -352,6 +394,18 @@ describe('legacy demo wallet migration', () => {
     expect(wallets).toHaveLength(1)
     expect(wallets[0]).toMatchObject({ playerId: DEFAULT_PLAYER, balance: 500 })
     expect(wallets[0].transactions[0]).toMatchObject({ settlement: 'prepaid', playerId: DEFAULT_PLAYER })
+  })
+
+  it('does not double-count a legacy wallet alongside a scoped p_you wallet', () => {
+    localStorage.setItem(
+      demoWalletKey(DEFAULT_PLAYER),
+      JSON.stringify({ ...legacyWallet(), balance: 100, transactions: [] }),
+    )
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+
+    const wallets = getAllDemoWallets()
+
+    expect(walletPairs(wallets)).toEqual([[DEFAULT_PLAYER, 100]])
   })
 
   it('recovers from a malformed legacy wallet without migrating it', () => {
