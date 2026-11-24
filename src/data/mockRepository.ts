@@ -622,7 +622,7 @@ export const mockRepository: Repository = {
       throw new Error('That handle is already taken.')
     }
     if (patch.socialLinks !== undefined) validateSocialLinks(patch.socialLinks)
-    if (patch.avatarUrl !== undefined && !isProfilePictureSource(patch.avatarUrl)) {
+    if (patch.avatarUrl !== undefined && patch.avatarUrl !== '' && !isProfilePictureSource(patch.avatarUrl)) {
       throw new Error('Choose a valid profile picture.')
     }
     state.playerPatches[id] = { ...(state.playerPatches[id] ?? {}), ...patch }

@@ -81,6 +81,15 @@ describe('account settings data rules', () => {
     expect(updated.avatarUrl).toBe(avatarUrl)
     expect((await mockRepository.getPlayer('p_you'))?.avatarUrl).toBe(avatarUrl)
   })
+
+  it('clears the profile picture through updatePlayer with an empty avatarUrl', async () => {
+    await mockRepository.updatePlayer('p_you', { avatarUrl: 'data:image/png;base64,AAAA' })
+
+    const updated = await mockRepository.updatePlayer('p_you', { avatarUrl: '' })
+
+    expect(updated.avatarUrl).toBe('')
+    expect((await mockRepository.getPlayer('p_you'))?.avatarUrl).toBe('')
+  })
 })
 
 describe('Supabase credential actions', () => {
