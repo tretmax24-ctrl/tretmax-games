@@ -9,7 +9,7 @@ Nothing here is faked with dead buttons or fabricated "real" data. The local wor
 - Room/lobby assignment, join windows, copyable join links, receipt codes and reminder preferences work; join visibility ignores caller `isAdmin` hints (`0010`/`0011`).
 - Tournament editing with version checks, entry records, waitlist promotion, bulk check-in, CSV export, scheduling warnings and published immutable standings snapshots work (`0012`/`0013`).
 - Governance ships audit CSV/JSON export, owner approvals and gated tournament deletion, scoped staff expiry with a revoke RPC, and referee conflict-of-interest checks (`0014`/`0015`).
-- Account settings, text-reference verification requests, own-data export, typed-delete soft delete/anonymise and onboarding progress ship in both modes (`0016`/`0017`).
+- Account settings, text-reference verification requests, own-data export, typed-delete soft delete/anonymise and onboarding progress ship in both modes (`0016`/`0017`). Check-in now enforces an active registration server-side and pending invitations are unique per team/invitee in Supabase mode (`0018`/`0019`).
 - The help centre at `/help`, the signed-in `/wallet` demo route and the finance demo ledger are wired and covered by tests and Playwright.
 - Supabase sign-in reports a missing `profiles.player_id` with an explicit error instead of bouncing back to sign-in; stale auth callbacks cannot overwrite a newer sign-in or sign-out, and sign-out clears the query cache. Authorized users can reach `/admin/overview` from the header, account menu and player dashboard. Local sign-out resets the session role to `player` (owner recovery is a manual localStorage step for local testing only); Supabase roles are server-assigned.
 
@@ -38,7 +38,7 @@ These are deliberate non-goals of this branch, not hidden dead controls:
 6. **Evidence file upload** and binding ruling systems.
 7. **Team chat, push and email notification channels.** Support is a `mailto:` link; there is no in-app ticket system.
 8. **Alternate bracket formats** (only single-elimination is generated).
-9. **Supabase-mode E2E and real-project RLS smoke checks.** Playwright runs against the local workspace only. Migration SQL is verified by structural assertions and injected-client unit tests, not by applying it to a live Postgres/Supabase project. This includes the `0007` scoped helpers and the award/expiry/approval paths through `0017`.
+9. **Supabase-mode E2E and real-project RLS smoke checks.** Playwright runs against the local workspace only. Migration SQL is verified by structural assertions and injected-client unit tests, not by applying it to a live Postgres/Supabase project. This includes the `0007` scoped helpers and the award/expiry/approval paths through `0019`.
 10. **Full manual WCAG audit.** Automated axe-core checks at 390/768/1440 px and committed visual baselines are in place, but they do not replace a manual audit.
 11. **Republishing a new standings version, announcements publishing, impersonation, and multi-admin concurrency controls.** One immutable snapshot per tournament is intentional.
 
@@ -64,6 +64,10 @@ These are deliberate non-goals of this branch, not hidden dead controls:
 | T5-4 | Non-eligible viewers can get `not-eligible` or `not-assigned` depending on derived access facts | ACCEPTED: both paths return empty `roomId`/`joinLink` and are safe; caller-supplied `isAdmin` hints are ignored. No private room field is exposed. |
 | 6b-3 | `/admin/finance` is deliberately excluded from the generic "no demo framing" test loop | ACCEPTED: that screen has explicit read-only and demo-surface assertions instead; the exclusion is intentional and covered by component and E2E tests. |
 | T10-6 | Pre-existing `AdminPage` >500 kB build warning and Vitest jsdom environment-creation performance hint | ACCEPTED: both are advisory only; `npm run build`, `npm test` and full Playwright pass. Do not silence them as part of the docs accuracy work. |
+| R-1 | Check-in FK still targets legacy registrations | DEFERRED: `tournament_check_ins` still foreign-keys to `tournament_registrations` from `0001`. Although `0018` accepts records-table registrations in the guard, records-only registrations cannot check in until FK convergence/RPC work lands. Here. |
+| R-2 | `0019` pending-invitation uniqueness is stricter than the `0008` trigger | ACCEPTED with operator step: `0008` rejects only duplicates whose `expires_at > now()`, while the `0019` partial unique index covers all pending rows. Existing duplicates must be cleaned before applying; the index never deletes data silently. Here. |
+| R-3 | Mode-aware Supabase SDK loading is deferred | DEFERRED: the Supabase client is still eager at module load, so local builds retain the ~230 kB `supabase-vendor` chunk. Lazy-loading it needs an asynchronous repository seam; see [deployment.md](deployment.md). |
+| R-4 | Team registration and self-service cancellation are deferred | DEFERRED to data-layer work; no shipped control claims them. Here. |
 
 ## Phase status
 

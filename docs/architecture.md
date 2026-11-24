@@ -37,7 +37,7 @@ Screens call `Repository` methods through TanStack Query and never import a conc
 4. Cross-player notifications are delivered by trusted `SECURITY DEFINER` triggers in migrations `0008`/`0009`. The browser can only insert own-row notifications; RLS-blocked recipient inserts from the client are skipped by design and must not be treated as delivered.
 5. Derived values come from rows (`game_summaries`, `leaderboard_entries`, aggregate queries for `AdminMetrics`); no fixture count is authoritative.
 
-## Supabase schema (migrations `0001`–`0017`)
+## Supabase schema (migrations `0001`–`0019`)
 
 - **Catalogue (`0001`):** `games`, `achievements`, `players`, `player_stats`, `player_game_ids`, `player_achievements`, `teams`, `team_members`. `player_stats.win_rate` is generated. Whole-`bigint` UGX entry-fee/prize-pool columns are descriptive configuration only; there are no wallet, ledger or payment tables.
 - **Forward fixes (`0002`–`0007`):** pinned `search_path`, audit actor lookup, admin writes, seeded catalogue, signup trigger/player-role creation, and persisted matches, staff assignments, team memberships with scoped RLS helpers and match lifecycle validation.
@@ -51,6 +51,8 @@ Screens call `Repository` methods through TanStack Query and never import a conc
 - **Role expiry / referee guard (`0015`):** `staff_assignments.expires_at`, a partial expiry index, expiry predicates scoped to recreated `private.is_tournament_manager()` / `private.is_match_referee()` helpers and all dependent policies, the granted `public.revoke_expired_staff_assignments()` RPC (which actually deletes expired rows and audits them), and a referee conflict guard.
 - **Account privacy / verification (`0016`):** privacy/social columns, case-insensitive handle uniqueness, `verification_requests` with one-pending constraint, review guards, audit/notification triggers and narrow `player_game_ids` write policies. Proof is a text reference only; no document upload column exists.
 - **Data rights / onboarding (`0017`):** guarded `deleted_at` columns on `players`/`profiles`, `onboarding_progress` with own-row RLS/grants and a dedicated definer audit writer, deleted-row read filtering, and an anonymise trigger that clears handle/bio/social links, deletes game IDs and blanks notification text. The Auth user row is deliberately retained (soft delete; no privileged Auth admin credential exists). No `avatar_url` column or own-profile UPDATE grant is added.
+- **Check-in registration guard (`0018`):** `private.enforce_check_in()` now requires an active registration for the tournament from either legacy `tournament_registrations` rows or `tournament_registration_records` (`registered`/`waitlisted`); the existing `trg_enforce_check_in` trigger is preserved in place and no data is modified.
+- **Pending invitation uniqueness (`0019`):** partial unique index `idx_team_invitations_pending_team_invitee` on `(team_id, invitee_id) where status = 'pending'`; stricter than the `0008` trigger because it also covers expired pending rows. Operators must clean existing duplicates before applying, and the index never deletes data silently.
 - **Views:** `game_summaries` and `leaderboard_entries`, both `security_invoker = true` so underlying RLS applies.
 
 ## Operations, governance and account flows
@@ -78,7 +80,7 @@ Tiers: Rising → Gold → Diamond → Master → Grandmaster → Legend. This i
 
 ## Security posture
 
-- Every table in `public` has RLS enabled. Policies use `TO <role>` clauses and `(select auth.uid())` / `(select current_player_id())` predicates; UPDATE policies include `WITH CHECK`. Migrations are applied in frozen filename order: `0002`–`0017` are idempotent forward fixes, while `0001` is a one-time baseline (`create table public.games`) and is not safely re-runnable.
+- Every table in `public` has RLS enabled. Policies use `TO <role>` clauses and `(select auth.uid())` / `(select current_player_id())` predicates; UPDATE policies include `WITH CHECK`. Migrations are applied in frozen filename order: `0002`–`0019` are idempotent forward fixes, while `0001` is a one-time baseline (`create table public.games`) and is not safely re-runnable.
 - Public read is limited to catalogue/content and published standings snapshots. User-scoped rows (notifications, preferences, verification, onboarding) and admin rows (submissions, disputes, audit, approvals) are never publicly readable.
 - `SECURITY DEFINER` helpers live in `private` or are narrowly granted public RPCs, all with pinned `search_path`; internal helpers are revoked from `public`, `anon` and `authenticated`. No service-role key or privileged credential is present in client code or any `VITE_*` variable.
 - Roles live in `user_roles`; ownership lives in `profiles`. `auth.jwt()`/`user_metadata` are never used for authorization.

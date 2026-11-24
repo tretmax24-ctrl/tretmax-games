@@ -58,13 +58,15 @@ Migrations live in `supabase/migrations/` and are applied in order:
 | `0015_role_expiry_referee_guard.sql` | Staff expiry, recreated scoped role helpers/policies, revoke RPC and referee conflict guard |
 | `0016_account_privacy_verification.sql` | Privacy columns, handle uniqueness, verification requests and review guards |
 | `0017_data_rights_onboarding.sql` | Soft delete/anonymise, onboarding progress and dedicated audit writer |
+| `0018_check_in_registration_guard.sql` | Active-registration guard for check-in; accepts legacy `tournament_registrations` and `tournament_registration_records` rows |
+| `0019_pending_invitation_unique.sql` | Partial unique index on pending invitations; operator must clean existing duplicates before applying, and no data is deleted silently |
 
-Apply all **seventeen** migrations (`0001`–`0017`) in filename order to a fresh project. `0001` is a one-time baseline (`create table public.games`) and is not safely re-runnable; `0002`–`0017` are idempotent forward fixes. Migration numbers are frozen: do not renumber, reuse or edit historical migrations in place. Environments that already applied a pre-fix revision of `0014` must re-apply/repair it through the normal migration workflow so the retrofit default, ordered `revoke insert`, column-limited grant and requester SELECT policy converge. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
+Apply all **nineteen** migrations (`0001`–`0019`) in filename order to a fresh project. `0001` is a one-time baseline (`create table public.games`) and is not safely re-runnable; `0002`–`0019` are idempotent forward fixes. Migration numbers are frozen: do not renumber, reuse or edit historical migrations in place. Environments that already applied a pre-fix revision of `0014` must re-apply/repair it through the normal migration workflow so the retrofit default, ordered `revoke insert`, column-limited grant and requester SELECT policy converge. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
 
 ### Local reminders and expired staff roles
 
 - Reminders fire only from the signed-in browser tab's 60-second timer. There is no `pg_cron`, Edge Function or external cron configured; closing the tab stops delivery.
-- Staff-role expiry is enforced by scoped manager/referee helpers. Removing expired rows is an explicit operator action through the granted `public.revoke_expired_staff_assignments()` RPC (or the Staff module UI, which calls it). No automatic scheduler invokes it.
+- Staff-role expiry is enforced by scoped manager/referee helpers. In Supabase mode, staff-assignment reads call `public.revoke_expired_staff_assignments()` best-effort; if that RPC fails, client-side expiry filtering remains authoritative. Removing expired rows is still available as an explicit operator action through the granted RPC (or the Staff module UI, which calls it). No scheduler is configured.
 
 ## Local workspace reset
 
