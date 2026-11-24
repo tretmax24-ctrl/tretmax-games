@@ -106,6 +106,89 @@ test.describe('Shell polish, accessibility and shareable filters', () => {
   })
 })
 
+test.describe('Demo payment surfaces', () => {
+  const player = { playerId: 'p_you', email: 'you@tretmax.local', role: 'player', handle: 'KampalaKid' }
+
+  const wallet = (balance: number) => ({
+    balance,
+    transactions: balance > 0
+      ? [{
+          id: 'demo_tx_seed',
+          type: 'deposit',
+          amount: balance,
+          status: 'completed',
+          createdAt: '2026-11-24T08:00:00.000Z',
+          label: 'Demo deposit',
+        }]
+      : [],
+  })
+
+  const seed = async (page: import('@playwright/test').Page, session: typeof player, balance: number) => {
+    await page.addInitScript(
+      ({ nextSession, nextWallet }) => {
+        localStorage.setItem('tretmax:auth:v1', JSON.stringify(nextSession))
+        localStorage.setItem('tretmax:payments-demo:v1', JSON.stringify(nextWallet))
+      },
+      { nextSession: session, nextWallet: wallet(balance) },
+    )
+  }
+
+  test('serves the wallet route from the account menu with demo provider placeholders', async ({ page }) => {
+    await seed(page, player, 0)
+
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Open account menu' }).click()
+    await page.getByRole('menuitem', { name: 'Wallet (demo)' }).click()
+
+    await expect(page).toHaveURL(/\/wallet$/)
+    await expect(page.getByRole('heading', { name: 'Wallet (demo)' })).toBeVisible()
+    await expect(page.getByText('Demo only — no money moves. No payment provider is connected.')).toBeVisible()
+    await expect(page.getByText('MTN Mobile Money — coming soon')).toBeVisible()
+    await expect(page.getByText('Airtel Money — coming soon')).toBeVisible()
+    await expect(page.getByText('Real payments are disabled in this build.')).toBeVisible()
+  })
+
+  test('records a demo entry fee before registering an eligible paid entrant', async ({ page }) => {
+    await seed(page, player, 8000)
+
+    await page.goto('/tournaments/t_inferno')
+    const pay = page.getByRole('button', { name: 'Pay entry fee (demo)' })
+    await expect(pay).toBeVisible()
+    await pay.click()
+
+    await expect(page.getByText('Entry fee recorded (demo). Registration confirmed.')).toBeVisible()
+    await expect(page.getByText('You are registered')).toBeVisible()
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tretmax:payments-demo:v1') ?? '{}'))
+    expect(stored.balance).toBe(0)
+    expect(stored.transactions.some((entry: { type: string; amount: number }) => entry.type === 'entry_fee' && entry.amount === 8000)).toBe(true)
+  })
+
+  test('blocks registration with an inline error when the demo balance is too low', async ({ page }) => {
+    await seed(page, player, 0)
+
+    await page.goto('/tournaments/t_inferno')
+    await page.getByRole('button', { name: 'Pay entry fee (demo)' }).click()
+
+    await expect(page.getByRole('alert')).toHaveText('Insufficient demo balance.')
+    await expect(page.getByText('You are registered')).toHaveCount(0)
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tretmax:payments-demo:v1') ?? '{}'))
+    expect(stored.balance).toBe(0)
+    expect(stored.transactions).toHaveLength(0)
+  })
+
+  test('shows the demo ledger in finance without implying live money', async ({ page }) => {
+    await seed(page, { ...player, role: 'admin', email: 'operator@tretmax.local', handle: 'Operator' }, 1000)
+
+    await page.goto('/admin/finance')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+
+    await expect(page.getByRole('heading', { name: 'Demo ledger' })).toBeVisible()
+    await expect(page.getByText('Demo — no money moves', { exact: false })).toBeVisible()
+    await expect(page.getByText('UGX 1,000', { exact: true })).toBeVisible()
+    await expect(page.getByText('Demo deposit')).toBeVisible()
+  })
+})
+
 test.describe('Crystal Ops command center', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {

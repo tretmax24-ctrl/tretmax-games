@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminPage } from '@/pages/admin/AdminPage'
+import { getDemoWallet, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
 import { useAuth } from '@/store/useAuth'
 
 // Recharts' ResponsiveContainer needs this browser API, which jsdom lacks.
@@ -34,6 +35,7 @@ const demoFraming = /\b(demo|sample|preview|mock)\b|read-only demo/i
 
 beforeEach(() => {
   localStorage.clear()
+  resetDemoWallet()
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>
       ({
@@ -52,6 +54,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
+  resetDemoWallet()
 })
 
 describe('admin operations screens', () => {
@@ -131,6 +134,22 @@ describe('admin operations screens', () => {
     expect(await screen.findByText('Read-only in this release')).toBeInTheDocument()
   })
 
+  it('shows the current demo wallet and recent transactions without implying live money', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 1000, label: 'Demo deposit' })
+    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' })
+    expect(getDemoWallet().balance).toBe(1250)
+
+    renderAdmin('/admin/finance')
+
+    expect(await screen.findByRole('heading', { name: 'Demo ledger' })).toBeInTheDocument()
+    const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
+    expect(screenRoot).toHaveTextContent('Demo — no money moves')
+    expect(screenRoot).toHaveTextContent('UGX 1,250')
+    expect(screenRoot).toHaveTextContent('Demo deposit')
+    expect(screenRoot).toHaveTextContent('Demo prize')
+    expect(screen.queryByText('There are no wallets, transactions or payouts in this release.')).not.toBeInTheDocument()
+  })
+
   it('keeps content read-only copy explicit', async () => {
     renderAdmin('/admin/content')
     expect(await screen.findByText('Read-only in this release')).toBeInTheDocument()
@@ -141,7 +160,6 @@ describe('admin operations screens', () => {
     { path: '/admin/tournaments', ready: () => screen.findByLabelText('Change status for Volt Kraken Clash') },
     { path: '/admin/players', ready: () => screen.findByText('@KampalaKid') },
     { path: '/admin/matches', ready: () => screen.findByText('Match operations') },
-    { path: '/admin/finance', ready: () => screen.findByText('Configured prize pool') },
     { path: '/admin/content', ready: () => screen.findByText('Announcements') },
     { path: '/admin/staff', ready: () => screen.findByText('Current access') },
     { path: '/admin/settings', ready: () => screen.findByText('Data source') },

@@ -15,6 +15,7 @@ import {
   Settings,
   Swords,
   Trophy,
+  Wallet,
   X,
 } from 'lucide-react'
 import { isSupabaseMode, repository } from '@/data'
@@ -215,6 +216,7 @@ function UserMenu() {
               { to: '/settings', label: 'Account settings', icon: Settings },
               { to: '/teams', label: 'My teams', icon: Swords },
               { to: '/notifications', label: 'Notifications', icon: Bell },
+              { to: '/wallet', label: 'Wallet (demo)', icon: Wallet },
             ].map(({ to, label, icon: Icon }) => (
               <Link
                 key={to}

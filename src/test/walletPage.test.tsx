@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { resetDemoWallet } from '@/lib/demoPayments'
+import { PAYMENTS_ENABLED, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
 import { WalletPage } from '@/pages/WalletPage'
 
 const BANNER = 'Demo only — no money moves. No payment provider is connected.'
@@ -89,5 +89,39 @@ describe('WalletPage demo shell', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Insufficient demo balance.')
     expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 100')
+  })
+
+  it('names planned providers as display-only placeholders', () => {
+    render(<WalletPage />)
+
+    expect(screen.getByText('MTN Mobile Money — coming soon')).toBeInTheDocument()
+    expect(screen.getByText('Airtel Money — coming soon')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /coming soon/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /coming soon/i })).not.toBeInTheDocument()
+  })
+
+  it('states that real payments are disabled when the build flag is off', () => {
+    expect(PAYMENTS_ENABLED).toBe(false)
+
+    render(<WalletPage />)
+
+    expect(screen.getByText('Real payments are disabled in this build.')).toBeInTheDocument()
+  })
+
+  it('shows a prize-credit status when the ledger contains a prize transaction', async () => {
+    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' })
+
+    render(<WalletPage />)
+
+    const status = screen.getByText('Prize credited (demo)')
+    expect(status).toBeInTheDocument()
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 250')
+  })
+
+  it('omits the prize-credit status until a prize is credited', () => {
+    render(<WalletPage />)
+
+    expect(screen.queryByText('Prize credited (demo)')).not.toBeInTheDocument()
   })
 })

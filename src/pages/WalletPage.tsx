@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Badge, Button, EmptyState, Panel } from '@/components/ui/primitives'
-import { getDemoWallet, simulateTransaction, type DemoTransaction } from '@/lib/demoPayments'
+import { getDemoWallet, PAYMENTS_ENABLED, simulateTransaction, type DemoTransaction } from '@/lib/demoPayments'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
 
 type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
@@ -13,6 +13,7 @@ export function WalletPage() {
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  const hasPrizeCredit = wallet.transactions.some((transaction) => transaction.type === 'prize')
 
   async function runSimulation(kind: SimulationKind) {
     const raw = amount.trim()
@@ -62,6 +63,11 @@ export function WalletPage() {
               {wallet.balance === 0 ? 'UGX 0' : formatCurrency(wallet.balance)}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-muted">Display-only UGX in this local demo wallet.</p>
+            {hasPrizeCredit && (
+              <p data-demo-prize-status aria-live="polite" className="mt-3 text-xs font-semibold text-success">
+                Prize credited (demo)
+              </p>
+            )}
           </Panel>
 
           <Panel className="p-5">
@@ -100,6 +106,15 @@ export function WalletPage() {
             <p role="status" aria-live="polite" className="mt-3 min-h-5 text-xs text-muted">
               {status}
             </p>
+          </Panel>
+
+          <Panel className="p-5">
+            <h2 className="font-display text-lg font-semibold text-text">Planned providers</h2>
+            <p className="mt-3 text-sm text-muted">MTN Mobile Money — coming soon</p>
+            <p className="mt-2 text-sm text-muted">Airtel Money — coming soon</p>
+            {!PAYMENTS_ENABLED && (
+              <p className="mt-3 text-xs leading-relaxed text-muted">Real payments are disabled in this build.</p>
+            )}
           </Panel>
         </div>
 

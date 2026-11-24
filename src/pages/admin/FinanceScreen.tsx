@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { LockKeyhole, Wallet } from 'lucide-react'
 import { repository } from '@/data'
+import { getDemoWallet } from '@/lib/demoPayments'
 import { queryKeys } from '@/lib/query'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge } from '@/components/ui/primitives'
-import { formatNumber } from '@/lib/utils'
+import { formatDateTime, formatNumber } from '@/lib/utils'
 
 /** Read-only configuration view. Actual money movement stays disabled. */
 export function FinanceScreen() {
@@ -14,14 +15,15 @@ export function FinanceScreen() {
   })
   const totalPrizePool = (tournaments ?? []).reduce((sum, item) => sum + item.prizePool, 0)
   const paidEvents = (tournaments ?? []).filter((item) => item.entryType === 'paid')
+  const demoWallet = getDemoWallet()
 
   return (
     <div className="space-y-6" data-admin-screen="finance">
       <div className="flex items-start gap-3 rounded-xl border border-ember/25 bg-ember/[0.06] px-4 py-3 text-xs leading-relaxed text-white/60">
         <LockKeyhole aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ember" />
         <p>
-          <span className="font-semibold text-white">Money movement disabled.</span> This screen only reports
-          configured entry fees and prize pools. There are no wallets, transactions or payouts in this release.
+          <span className="font-semibold text-white">Demo — no money moves.</span> This screen reports configured
+          entry fees and prize pools alongside a local demo ledger. No provider is connected and no real balance exists.
         </p>
       </div>
       <ControlNote>
@@ -70,6 +72,35 @@ export function FinanceScreen() {
             </tbody>
           </table>
         </div>
+      </AdminPanel>
+
+      <AdminPanel
+        title="Demo ledger"
+        subtitle="Local, display-only transactions. No provider, payout or real balance is connected."
+      >
+        <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <p className="text-xs text-white/50">Current demo balance</p>
+          <p className="numeric text-xl font-bold text-white">UGX {formatNumber(demoWallet.balance)}</p>
+        </div>
+        {demoWallet.transactions.length === 0 ? (
+          <p className="text-xs text-white/50">No demo transactions yet.</p>
+        ) : (
+          <ul className="divide-y divide-white/[0.05]" data-demo-ledger>
+            {[...demoWallet.transactions].reverse().slice(0, 6).map((transaction) => (
+              <li key={transaction.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs" data-demo-ledger-entry>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-white">{transaction.label}</p>
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/40">
+                    {transaction.type} · {formatDateTime(transaction.createdAt)}
+                  </p>
+                </div>
+                <p className="numeric tabular-nums text-white/70">
+                  {transaction.type === 'deposit' || transaction.type === 'prize' ? '+' : '−'}UGX {formatNumber(transaction.amount)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </AdminPanel>
     </div>
   )

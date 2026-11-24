@@ -44,6 +44,7 @@ import { BracketFlow } from '@/components/motion/BracketFlow'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { MatchCard } from '@/components/matches/MatchCard'
 import { useAuth } from '@/store/useAuth'
+import { simulateTransaction } from '@/lib/demoPayments'
 import type { BracketMatch, Match, Standing, TournamentStatus } from '@/types'
 
 const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
@@ -224,6 +225,7 @@ export function TournamentDetailPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [linkStatus, setLinkStatus] = useState('')
   const [receiptStatus, setReceiptStatus] = useState('')
+  const [entryFeeStatus, setEntryFeeStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   const { data: tournament, isLoading, isError } = useQuery({
     queryKey: queryKeys.tournament(tournamentId),
@@ -278,6 +280,24 @@ export function TournamentDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
     },
     onError: (error: Error) => setMessage({ type: 'error', text: error.message }),
+  })
+
+  const payEntryFee = useMutation({
+    mutationFn: async () => {
+      await simulateTransaction({
+        type: 'entry_fee',
+        amount: tournament!.entryFee,
+        label: `Entry fee — ${tournament!.title}`,
+      })
+      return repository.registerForTournament(tournamentId, playerId!)
+    },
+    onSuccess: () => {
+      setEntryFeeStatus({ type: 'success', text: 'Entry fee recorded (demo). Registration confirmed.' })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
+    },
+    onError: (error: Error) => setEntryFeeStatus({ type: 'error', text: error.message }),
   })
 
   const checkIn = useMutation({
@@ -613,6 +633,21 @@ export function TournamentDetailPage() {
                 )}
 
                 <div className="mt-6 space-y-3">
+                  {entryFeeStatus && (
+                    <div
+                      data-entry-fee-status
+                      role={entryFeeStatus.type === 'error' ? 'alert' : 'status'}
+                      aria-live="polite"
+                      className={cn(
+                        'border px-4 py-3 text-xs leading-relaxed',
+                        entryFeeStatus.type === 'success'
+                          ? 'border-success/40 bg-success/10 text-success'
+                          : 'border-danger/40 bg-danger/10 text-danger',
+                      )}
+                    >
+                      {entryFeeStatus.text}
+                    </div>
+                  )}
                   {!playerId ? (
                     <Link to="/auth" className="block">
                       <Button className="w-full" size="lg">Sign in to register</Button>
@@ -642,14 +677,25 @@ export function TournamentDetailPage() {
                       )}
                     </>
                   ) : tournament.status === 'registering' && slotsLeft > 0 ? (
-                    <Button
-                      className="w-full"
-                      size="lg"
-                      loading={register.isPending}
-                      onClick={() => register.mutate()}
-                    >
-                      Register now
-                    </Button>
+                    tournament.entryType === 'paid' && tournament.entryFee > 0 ? (
+                      <Button
+                        className="w-full"
+                        size="lg"
+                        loading={payEntryFee.isPending}
+                        onClick={() => payEntryFee.mutate()}
+                      >
+                        Pay entry fee (demo)
+                      </Button>
+                    ) : (
+                      <Button
+                        className="w-full"
+                        size="lg"
+                        loading={register.isPending}
+                        onClick={() => register.mutate()}
+                      >
+                        Register now
+                      </Button>
+                    )
                   ) : (
                     <Button className="w-full" size="lg" disabled>
                       {tournament.status === 'completed' ? 'Event completed' : 'Registration closed'}

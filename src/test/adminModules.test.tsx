@@ -78,7 +78,7 @@ describe('role-aware admin modules', () => {
     renderAdmin('/admin/finance', 'player')
 
     await waitFor(() => expect(document.querySelector('[data-admin-screen="finance"]')).toBeInTheDocument())
-    expect(screen.getByText(/Money movement disabled/)).toBeInTheDocument()
+    expect(screen.getByText(/Demo — no money moves/)).toBeInTheDocument()
     expect(screen.getByText('Paused')).toBeInTheDocument()
   })
 
