@@ -8,9 +8,6 @@ export function demoWalletKey(playerId: string): string {
 
 export type DemoTransactionSettlement = 'prepaid'
 
-/** @deprecated Retained only for the venue caller removed in the next task; rejected at runtime. */
-type RejectedLegacySettlement = 'on_spot'
-
 export interface DemoTransaction {
   id: string
   type: 'deposit' | 'withdrawal' | 'entry_fee' | 'prize'
@@ -215,7 +212,7 @@ export async function simulateTransaction(
     type: DemoTransaction['type']
     amount: number
     label: string
-    settlement?: DemoTransactionSettlement | RejectedLegacySettlement
+    settlement?: DemoTransactionSettlement
   },
   playerId: string = DEFAULT_PLAYER,
 ): Promise<DemoTransaction> {
