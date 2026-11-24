@@ -320,6 +320,7 @@ Commit: `feat: allow demo pay-at-venue registration`
 - Test: `src/test/roleVisibility.test.tsx`
 - Test: `src/test/protectedFlows.test.tsx`
 - Test: `src/test/adminModules.test.tsx` or a new focused test if needed
+- Baseline: `e2e/visual.spec.ts-snapshots/{auth,help,admin-overview}-*-win32.png` (only if the deliberate copy/label changes make them fail; regenerate deliberately, never blanket-update)
 
 **Interfaces:**
 - Consumes: existing `useAccess()`, `hasPermission(access, 'admin.view')`, and `useAuth()`.
