@@ -328,7 +328,12 @@ export function TournamentDetailPage() {
   const checkIn = useMutation({
     mutationFn: () => repository.checkIn(tournamentId, playerId!),
     onSuccess: () => {
-      setMessage({ type: 'success', text: 'Checked in. Your slot is confirmed and your receipt is ready.' })
+      setMessage({
+        type: 'success',
+        text: joinDetails?.roomId
+          ? `Checked in. Room: ${joinDetails.roomId}. Your receipt is ready.`
+          : 'Checked in. Your slot is confirmed and your receipt is ready.',
+      })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       queryClient.invalidateQueries({ queryKey: queryKeys.checkInReceipt(tournamentId) })
@@ -697,9 +702,56 @@ export function TournamentDetailPage() {
                         </Button>
                       )}
                       {checkedIn && (
-                        <div className="flex items-center gap-2 border border-info/40 bg-info/10 px-4 py-3 text-sm font-semibold text-info">
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          Checked in
+                        <div data-checkin-summary className="border border-info/40 bg-info/10 p-4 text-sm text-info">
+                          <div className="flex items-center gap-2 font-semibold">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            Checked in
+                          </div>
+                          <div className="mt-3 space-y-1.5 text-xs">
+                            <p>
+                              <span className="text-muted">Room: </span>
+                              <span className="numeric font-semibold tabular-nums">
+                                {joinDetails?.roomId || 'Not assigned yet'}
+                              </span>
+                            </p>
+                            <p>
+                              <span className="text-muted">Open window: </span>
+                              <span className="numeric tabular-nums">
+                                {joinDetails?.available
+                                  ? `${formatDateTime(joinDetails.opensAt)} – ${formatDateTime(joinDetails.closesAt)}`
+                                  : 'Not available yet'}
+                              </span>
+                            </p>
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-3">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={!joinDetails?.available || !joinDetails.joinLink}
+                              onClick={() => copyText(joinDetails?.joinLink ?? '', setLinkStatus)}
+                            >
+                              Copy join link
+                            </Button>
+                            <p role="status" aria-live="polite" className="text-xs text-muted">{linkStatus}</p>
+                          </div>
+                          {checkInReceipt && (
+                            <div className="mt-3 border-t border-info/30 pt-3">
+                              <p>
+                                <span className="text-muted">Receipt code: </span>
+                                <span className="numeric font-semibold tabular-nums text-text">{checkInReceipt.code}</span>
+                              </p>
+                              <div className="mt-3 flex flex-wrap items-center gap-3">
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => copyText(checkInReceipt.code, setReceiptStatus)}
+                                >
+                                  Copy receipt code
+                                </Button>
+                                <p role="status" aria-live="polite" className="text-xs text-muted">{receiptStatus}</p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </>

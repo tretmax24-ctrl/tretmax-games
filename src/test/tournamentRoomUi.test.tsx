@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -141,6 +141,64 @@ describe('tournament room and receipt UI', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Copy join link' }))
     expect(await screen.findByText('Could not copy link')).toBeInTheDocument()
+  })
+
+  it('shows the room, receipt and working copy buttons in the check-in summary', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    setClipboard(writeText)
+    useAuth.setState({ playerId: 'p_you', email: 'player@tretmax.local', role: 'player', handle: 'Operator' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(available)
+
+    renderDetail()
+
+    const summary = await waitFor(() => {
+      const node = document.querySelector('[data-checkin-summary]')
+      expect(node).toBeInTheDocument()
+      return node as HTMLElement
+    })
+    expect(summary).toHaveTextContent('Checked in')
+    expect(summary).toHaveTextContent('arena-7')
+    expect(summary).toHaveTextContent(receipt.code)
+    expect(within(summary).getByRole('button', { name: 'Copy join link' })).toBeEnabled()
+    expect(within(summary).getByRole('button', { name: 'Copy receipt code' })).toBeEnabled()
+
+    fireEvent.click(within(summary).getByRole('button', { name: 'Copy join link' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(available.joinLink))
+    expect(await within(summary).findByText('Link copied')).toBeInTheDocument()
+
+    fireEvent.click(within(summary).getByRole('button', { name: 'Copy receipt code' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(receipt.code))
+  })
+
+  it('shows placeholders and disables copying in the check-in summary when no room is available', async () => {
+    useAuth.setState({ playerId: 'p_you', email: 'player@tretmax.local', role: 'player', handle: 'Operator' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(hidden)
+    vi.mocked(repository.getCheckInReceipt).mockResolvedValue(null as any)
+
+    renderDetail()
+
+    const summary = await waitFor(() => {
+      const node = document.querySelector('[data-checkin-summary]')
+      expect(node).toBeInTheDocument()
+      return node as HTMLElement
+    })
+    expect(summary).toHaveTextContent('Checked in')
+    expect(summary).toHaveTextContent('Not assigned yet')
+    expect(summary).toHaveTextContent('Not available yet')
+    expect(summary).not.toHaveTextContent('arena-7')
+    expect(summary).not.toHaveTextContent(receipt.code)
+    expect(within(summary).getByRole('button', { name: 'Copy join link' })).toBeDisabled()
+    expect(within(summary).queryByRole('button', { name: 'Copy receipt code' })).not.toBeInTheDocument()
+  })
+
+  it('includes the room id in the check-in success message when it is already available', async () => {
+    useAuth.setState({ playerId: 'p_6', email: 'player@tretmax.local', role: 'player', handle: 'Player' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(available)
+
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Check in now' }))
+    expect(await screen.findByText('Checked in. Room: arena-7. Your receipt is ready.')).toBeInTheDocument()
   })
 })
 
