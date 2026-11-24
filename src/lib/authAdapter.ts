@@ -85,7 +85,7 @@ export async function loadAuthProfile(client: AuthClient, user: AuthUser): Promi
   if (!profile?.player_id) throw new Error(NO_PLAYER_PROFILE_MESSAGE)
 
   return {
-    playerId: profile?.player_id ?? null,
+    playerId: profile.player_id,
     email: user.email ?? profile?.email ?? null,
     role: toRole(roleResult.data?.role),
     handle: profile?.display_name ?? null,

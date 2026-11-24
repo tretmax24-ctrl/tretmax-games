@@ -5,7 +5,7 @@ import { useAuth } from '@/store/useAuth'
 import { Button, EmptyState } from '@/components/ui/primitives'
 
 export function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { playerId, loading, initialized, initialize } = useAuth()
+  const { playerId, loading, initialized, authError, initialize } = useAuth()
   const location = useLocation()
 
   if (isSupabaseMode && loading) {
@@ -21,7 +21,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
       <div className="mx-auto max-w-3xl px-4 py-24">
         <EmptyState
           title="Session check failed"
-          description="We could not reach Supabase to verify your session. Check your connection and try again."
+          description={authError ?? 'We could not reach Supabase to verify your session. Check your connection and try again.'}
           icon={<AlertTriangle className="h-6 w-6" />}
           action={<Button onClick={() => void initialize()}><RefreshCw className="h-4 w-4" /> Retry</Button>}
         />

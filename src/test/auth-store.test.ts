@@ -147,19 +147,47 @@ describe('auth store', () => {
     expect(useAuth.getState()).toMatchObject(freshProfile)
   })
 
-  it('ignores a late null-session listener clear after a newer sign-in', async () => {
+  it('finishes initialization even when INITIAL_SESSION arrives during lookup', async () => {
     setSupabaseEnv(true)
-    authMocks.getUser.mockResolvedValue({
-      data: { user: { id: 'old-user', email: 'old@tretmax.local' } },
-      error: null,
+    authMocks.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    authMocks.onAuthStateChange.mockImplementation((callback) => {
+      callback('INITIAL_SESSION', null)
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
     })
-    authMocks.loadAuthProfile.mockResolvedValue({
-      playerId: 'p_old',
-      email: 'old@tretmax.local',
-      role: 'player',
-      handle: 'Old',
-      staffRole: null,
+    const { useAuth } = await import('@/store/useAuth')
+
+    await useAuth.getState().initialize()
+
+    expect(useAuth.getState().loading).toBe(false)
+    expect(useAuth.getState().initialized).toBe(true)
+  })
+
+  it('commits the sign-in profile when SIGNED_IN arrives before the adapter resolves', async () => {
+    setSupabaseEnv(true)
+    let listener!: (event: string, session: { user: { id: string; email: string } } | null) => void
+    authMocks.onAuthStateChange.mockImplementation((callback) => {
+      listener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
     })
+    // The listener's own lookup stays pending; only signIn's result can
+    // establish the fresh profile before the action resolves.
+    authMocks.loadAuthProfile.mockReturnValue(new Promise(() => {}))
+    authMocks.signInWithPassword.mockImplementation(async () => {
+      listener('SIGNED_IN', { user: { id: 'fresh-user', email: 'fresh@tretmax.local' } })
+      await Promise.resolve()
+      return freshProfile
+    })
+    const { useAuth } = await import('@/store/useAuth')
+    await useAuth.getState().initialize()
+
+    await useAuth.getState().signIn('fresh@tretmax.local', 'password123')
+
+    expect(useAuth.getState()).toMatchObject(freshProfile)
+  })
+
+  it('ignores a stale listener clear once a newer sign-in has started', async () => {
+    setSupabaseEnv(true)
+    authMocks.getUser.mockResolvedValue({ data: { user: null }, error: null })
     let listener!: (event: string, session: { user: { id: string; email?: string | null } } | null) => void
     authMocks.onAuthStateChange.mockImplementation((callback) => {
       listener = callback
@@ -169,17 +197,50 @@ describe('auth store', () => {
     const { useAuth } = await import('@/store/useAuth')
 
     await useAuth.getState().initialize()
-    expect(useAuth.getState().playerId).toBe('p_old')
-
     listener('SIGNED_OUT', null)
-    // Listener results are applied asynchronously, so a sign-in started in the
-    // same turn must still be able to invalidate this stale clear.
-    expect(useAuth.getState().playerId).toBe('p_old')
-
     await useAuth.getState().signIn('fresh@tretmax.local', 'password123')
     await Promise.resolve()
 
     expect(useAuth.getState()).toMatchObject(freshProfile)
+    expect(useAuth.getState().authError).toBeNull()
+  })
+
+  it('exposes the profile restoration error from a failed initial check', async () => {
+    setSupabaseEnv(true)
+    const message = 'This account has no player profile. Ask an administrator to restore it before signing in.'
+    authMocks.getUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email: 'broken@tretmax.local' } },
+      error: null,
+    })
+    authMocks.loadAuthProfile.mockRejectedValue(new Error(message))
+    const { useAuth } = await import('@/store/useAuth')
+
+    await useAuth.getState().initialize()
+
+    expect(useAuth.getState().authError).toBe(message)
+    expect(useAuth.getState().loading).toBe(false)
+    expect(useAuth.getState().initialized).toBe(false)
+  })
+
+  it('exposes the profile restoration error from a failed listener lookup', async () => {
+    setSupabaseEnv(true)
+    const message = 'This account has no player profile. Ask an administrator to restore it before signing in.'
+    authMocks.getUser.mockResolvedValue({ data: { user: null }, error: null })
+    authMocks.loadAuthProfile.mockRejectedValue(new Error(message))
+    let listener!: (event: string, session: { user: { id: string; email: string } } | null) => void
+    authMocks.onAuthStateChange.mockImplementation((callback) => {
+      listener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    const { useAuth } = await import('@/store/useAuth')
+    await useAuth.getState().initialize()
+
+    listener('SIGNED_IN', { user: { id: 'user-1', email: 'broken@tretmax.local' } })
+    await new Promise<void>((resolve) => {
+      queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => queueMicrotask(resolve))))
+    })
+
+    expect(useAuth.getState().authError).toBe(message)
   })
 
   it('resets the role to player after a local sign-out and sign-in', async () => {
@@ -225,5 +286,23 @@ describe('auth store', () => {
     await expect(useAuth.getState().signOut()).rejects.toThrow('network')
 
     expect(clearSpy).toHaveBeenCalledOnce()
+  })
+
+  it('does not clear the cache when a newer sign-in supersedes sign-out', async () => {
+    setSupabaseEnv(true)
+    let resolveRemote!: (value: { error: null }) => void
+    authMocks.signOut.mockReturnValue(new Promise((resolve) => { resolveRemote = resolve }))
+    authMocks.signInWithPassword.mockResolvedValue(freshProfile)
+    const { queryClient } = await import('@/lib/query')
+    const clearSpy = vi.spyOn(queryClient, 'clear')
+    const { useAuth } = await import('@/store/useAuth')
+
+    const signingOut = useAuth.getState().signOut()
+    await useAuth.getState().signIn('fresh@tretmax.local', 'password123')
+    resolveRemote({ error: null })
+    await signingOut
+
+    expect(useAuth.getState()).toMatchObject(freshProfile)
+    expect(clearSpy).not.toHaveBeenCalled()
   })
 })

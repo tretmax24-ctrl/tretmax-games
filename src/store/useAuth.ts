@@ -66,9 +66,13 @@ const toPersisted = (state: PersistedAuth): PersistedAuth => ({
   handle: state.handle,
 })
 
+const authErrorMessage = (caught: unknown): string =>
+  caught instanceof Error ? caught.message : 'Unable to verify this session.'
+
 interface AuthState extends PersistedAuth {
   loading: boolean
   initialized: boolean
+  authError: string | null
   initialize: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string, handle?: string) => Promise<'signed-in' | 'confirm-email'>
@@ -78,16 +82,20 @@ interface AuthState extends PersistedAuth {
 }
 
 let listenerStarted = false
-/** Incremented by every session action so older lookups cannot overwrite newer state. */
-let authEpoch = 0
+/** Explicit store actions; listener events must never invalidate them. */
+let actionEpoch = 0
+/** Auth listener events; a later event or action invalidates an earlier result. */
+let listenerEpoch = 0
 
 export const useAuth = create<AuthState>()((set, get) => ({
   ...(isSupabaseMode ? { ...emptyAuth } : readWorkspaceAuth()),
   loading: isSupabaseMode,
   initialized: !isSupabaseMode,
+  authError: null,
 
   initialize: async () => {
-    const epoch = ++authEpoch
+    const epoch = ++actionEpoch
+    set({ authError: null })
     if (!isSupabaseMode || get().initialized) return
     set({ loading: true })
 
@@ -96,21 +104,23 @@ export const useAuth = create<AuthState>()((set, get) => ({
     if (!listenerStarted) {
       listenerStarted = true
       supabaseAuthClient.auth.onAuthStateChange((_event, session) => {
-        const eventEpoch = ++authEpoch
+        const eventActionEpoch = actionEpoch
+        const eventListenerSeq = ++listenerEpoch
+        const isCurrent = () => eventActionEpoch === actionEpoch && eventListenerSeq === listenerEpoch
         // Apply listener work on the next microtask so a sign-in or sign-out
         // started in the same turn can invalidate this result.
         queueMicrotask(() => {
-          if (eventEpoch !== authEpoch) return
+          if (!isCurrent()) return
           if (!session?.user) {
             set({ ...emptyAuth })
             return
           }
           void loadAuthProfile(supabaseAuthClient, session.user)
             .then((next) => {
-              if (eventEpoch === authEpoch) set({ ...next })
+              if (isCurrent()) set({ ...next })
             })
-            .catch(() => {
-              if (eventEpoch === authEpoch) set({ ...emptyAuth })
+            .catch((caught: unknown) => {
+              if (isCurrent()) set({ ...emptyAuth, authError: authErrorMessage(caught) })
             })
         })
       })
@@ -121,21 +131,22 @@ export const useAuth = create<AuthState>()((set, get) => ({
       if (result.error) throw new Error(result.error.message)
       const user = result.data.user
       const profile: AuthProfile | null = user ? await loadAuthProfile(supabaseAuthClient, user) : null
-      if (epoch !== authEpoch) return
+      if (epoch !== actionEpoch) return
       set({ ...(profile ?? emptyAuth), loading: false, initialized: true })
-    } catch {
+    } catch (caught: unknown) {
       // Leave `initialized` false so the guards can offer a retry instead of
       // stranding a genuinely signed-in user on the sign-in screen forever.
-      if (epoch !== authEpoch) return
-      set({ ...emptyAuth, loading: false })
+      if (epoch !== actionEpoch) return
+      set({ ...emptyAuth, loading: false, authError: authErrorMessage(caught) })
     }
   },
 
   signIn: async (email, password) => {
-    const epoch = ++authEpoch
+    const epoch = ++actionEpoch
+    set({ authError: null })
     if (isSupabaseMode) {
       const profile = await signInWithPassword(supabaseAuthClient, email, password)
-      if (epoch === authEpoch) set({ ...profile })
+      if (epoch === actionEpoch) set({ ...profile })
       return
     }
 
@@ -145,17 +156,18 @@ export const useAuth = create<AuthState>()((set, get) => ({
       role: 'player',
       handle: email.split('@')[0],
     }
-    if (epoch === authEpoch) {
+    if (epoch === actionEpoch) {
       set(next)
       saveWorkspaceAuth(next)
     }
   },
 
   signUp: async (email, password, handle) => {
-    const epoch = ++authEpoch
+    const epoch = ++actionEpoch
+    set({ authError: null })
     if (isSupabaseMode) {
       const result = await signUpWithPassword(supabaseAuthClient, email, password, handle)
-      if (epoch === authEpoch) set({ ...result.profile })
+      if (epoch === actionEpoch) set({ ...result.profile })
       return result.needsConfirmation ? 'confirm-email' : 'signed-in'
     }
 
@@ -165,7 +177,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
       role: 'player',
       handle: handle ?? email.split('@')[0],
     }
-    if (epoch === authEpoch) {
+    if (epoch === actionEpoch) {
       set(next)
       saveWorkspaceAuth(next)
     }
@@ -173,18 +185,19 @@ export const useAuth = create<AuthState>()((set, get) => ({
   },
 
   signOut: async () => {
-    const epoch = ++authEpoch
+    const epoch = ++actionEpoch
+    set({ authError: null })
     try {
       if (isSupabaseMode) await supabaseSignOut(supabaseAuthClient)
     } finally {
       // Always clear local state: a network error must not leave the UI
       // claiming the user is still signed in after their session is gone.
-      if (epoch === authEpoch) {
+      if (epoch === actionEpoch) {
         set({ ...emptyAuth })
         saveWorkspaceAuth(emptyAuth)
+        // A different account must not inherit cached account-scoped queries.
+        queryClient.clear()
       }
-      // A different account must not inherit cached account-scoped queries.
-      queryClient.clear()
     }
   },
 
