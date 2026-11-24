@@ -11,6 +11,11 @@ const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
 const AMOUNT_HINT = 'Whole UGX amounts only.'
 const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
 
+function formatBalance(balance: number): string {
+  // formatCurrency(0) is the free-entry label, not a numeric wallet balance.
+  return balance === 0 ? 'UGX 0' : formatCurrency(balance)
+}
+
 function readWallet(playerId: string): DemoWallet | null {
   try {
     return getDemoWallet(playerId)
@@ -96,7 +101,7 @@ export function WalletPage() {
           <Panel className="p-5">
             <p className="text-xs font-medium text-muted">Balance</p>
             <p aria-label="Demo wallet balance" className="numeric mt-2 font-display text-3xl font-semibold text-text">
-              {formatCurrency(wallet.balance)}
+              {formatBalance(wallet.balance)}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-muted">Display-only UGX in this local demo wallet.</p>
             {hasPrizeCredit && (

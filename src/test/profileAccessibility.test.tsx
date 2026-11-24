@@ -57,6 +57,37 @@ describe('ProfilePage edit dialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
+  it('moves initial focus into the dialog when it opens', async () => {
+    const dialog = await openEditor()
+
+    expect(dialog.contains(document.activeElement)).toBe(true)
+  })
+
+  it('keeps Tab and Shift+Tab within the dialog while it is open', async () => {
+    const dialog = await openEditor()
+    const closeButton = within(dialog).getByRole('button', { name: 'Close edit profile' })
+    const cancelButton = within(dialog).getByRole('button', { name: 'Cancel' })
+
+    cancelButton.focus()
+    fireEvent.keyDown(document, { key: 'Tab' })
+    expect(document.activeElement).toBe(closeButton)
+
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(cancelButton)
+  })
+
+  it('restores focus to the Edit profile trigger when the dialog closes', async () => {
+    render(wrap(<ProfilePage />))
+    const trigger = await screen.findByRole('button', { name: /Edit profile/i })
+    fireEvent.click(trigger)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(document.activeElement).toBe(trigger)
+  })
+
   it('keeps every profile field and the save action inside the dialog', async () => {
     const dialog = await openEditor()
 

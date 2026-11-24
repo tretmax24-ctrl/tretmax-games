@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useState } from 'react'
+import { type ChangeEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Check, Edit3, Gamepad2, ImagePlus, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
@@ -26,6 +26,15 @@ import { AnimatedNumber, PageTransition } from '@/components/motion/Motion'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import type { Player } from '@/types'
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
+
 export function ProfilePage() {
   const { playerId, email, updateHandle } = useAuth()
   const access = useAccess()
@@ -40,14 +49,44 @@ export function ProfilePage() {
   const [picture, setPicture] = useState<string | undefined>(undefined)
   const [pictureBusy, setPictureBusy] = useState(false)
   const [pictureError, setPictureError] = useState('')
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     if (!editing) return
+    const dialog = dialogRef.current
+    if (!dialog) return
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+    ;(focusable()[0] ?? dialog).focus()
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setEditing(false)
+      if (event.key === 'Escape') {
+        setEditing(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+      const elements = focusable()
+      if (elements.length === 0) {
+        event.preventDefault()
+        dialog.focus()
+        return
+      }
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      const active = document.activeElement
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      triggerRef.current?.focus()
+    }
   }, [editing])
 
   const { data: player, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
@@ -135,7 +174,14 @@ export function ProfilePage() {
               </div>
             </div>
           </div>
-          <Button variant="ghost" onClick={openEditor} className="mb-2">
+          <Button
+            variant="ghost"
+            onClick={(event) => {
+              triggerRef.current = event.currentTarget
+              openEditor()
+            }}
+            className="mb-2"
+          >
             <Edit3 className="h-4 w-4" />
             Edit profile
           </Button>
@@ -298,9 +344,11 @@ export function ProfilePage() {
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
             <div className="absolute inset-0 bg-black/80" onClick={() => setEditing(false)} />
             <div
+              ref={dialogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="edit-profile-title"
+              tabIndex={-1}
               className="panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto p-6"
             >
               <div className="mb-6 flex items-center justify-between">
