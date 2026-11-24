@@ -4,6 +4,7 @@ import {
   Clock3,
   GitBranch,
   Megaphone,
+  Scale,
   Target,
   Trophy,
   Users,
@@ -23,6 +24,7 @@ export const notificationIcons: Record<AppNotification['type'], LucideIcon> = {
   result: ChartNoAxesColumn,
   team: Users,
   invitation: UserRoundPlus,
+  dispute: Scale,
   announcement: Megaphone,
 }
 
@@ -35,5 +37,6 @@ export const notificationTones: Record<AppNotification['type'], NotificationTone
   result: 'info',
   team: 'info',
   invitation: 'accent',
+  dispute: 'warning',
   announcement: 'accent',
 }
