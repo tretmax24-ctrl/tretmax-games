@@ -33,6 +33,8 @@ Supabase mode activates only when `VITE_DATA_SOURCE=supabase` **and** both Supab
 
 Point `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` at your own project. Obtain the publishable key from the project owner or the Supabase dashboard; no credentials are committed to this repository. Create accounts through the sign-up screen, then assign roles through the protected server-side path — there is no client role upgrade.
 
+Supabase sign-in requires a `profiles` row whose `player_id` points at the player. If that row or `player_id` is missing, sign-in fails with "This account has no player profile. Ask an administrator to restore it before signing in." rather than silently returning to the sign-in screen. Stale auth callbacks are gated so a newer sign-in or sign-out wins, and sign-out clears the query cache.
+
 ### Applying migrations
 
 Migrations live in `supabase/migrations/` and are applied in order:
@@ -66,16 +68,20 @@ Apply all **seventeen** migrations (`0001`–`0017`) in filename order to a fres
 
 ## Local workspace reset
 
-The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. Profile pictures are part of the player state; Supabase mode additionally uses `tretmax:avatar:v1` for device-local pictures. The demo wallet uses the separate key `tretmax:payments-demo:v1`; onboarding dismissal uses `tretmax:onboarding:v1`. Deleting these keys affects **only this browser's local workspace** — no Supabase project data is changed. These keys are retained for compatibility with existing offline workspaces:
+The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. Profile pictures are part of the player state; Supabase mode additionally uses `tretmax:avatar:v1` for device-local pictures. Each signed-in player's demo wallet uses the scoped key `tretmax:payments-demo:v1:<playerId>`; a legacy `tretmax:payments-demo:v1` wallet is migrated once to `p_you` and the base key removed. Onboarding dismissal uses `tretmax:onboarding:v1`. Deleting these keys affects **only this browser's local workspace** — no Supabase project data is changed. These keys are retained for compatibility with existing offline workspaces; remove the scoped demo key for each player used in this browser:
 
 ```js
 localStorage.removeItem('tretmax:demo-state:v1')
 localStorage.removeItem('tretmax:auth:v1')
 localStorage.removeItem('tretmax:avatar:v1')
-localStorage.removeItem('tretmax:payments-demo:v1')
+localStorage.removeItem('tretmax:payments-demo:v1:p_you')
+// Repeat for other players, e.g. localStorage.removeItem('tretmax:payments-demo:v1:p_a')
+localStorage.removeItem('tretmax:payments-demo:v1') // legacy key, migrated once to p_you
 localStorage.removeItem('tretmax:onboarding:v1')
 location.reload()
 ```
+
+Local sign-in always starts with the `player` role and signing out resets any `admin`/`owner` role to `player`. To restore an owner session for local testing only, set `localStorage['tretmax:auth:v1']` to `{"playerId":"p_you","email":"you@example.com","role":"owner","handle":"Operator"}` and reload. This is a manual browser-storage step, not a product control; Supabase roles are assigned on the server.
 
 **Supabase mode** keeps the session in Supabase Auth storage and all data in Postgres. Credential changes (change email/password, sign out other devices) are available only in Supabase mode from `/settings`; local mode stores no password. Profile pictures are the exception: they are cropped locally and never uploaded, because this release has no Storage bucket or picture column. Sign out to clear the session. Do not delete rows by hand in a shared project. Account deletion from `/settings` is a soft delete/anonymise that retains the Auth user row.
 

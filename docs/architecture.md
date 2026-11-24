@@ -26,7 +26,7 @@ Screens call `Repository` methods through TanStack Query and never import a conc
 2. The repository clones fixtures, overlays `localStorage` mutations (`tretmax:demo-state:v1`, session in `tretmax:auth:v1`), simulates latency and returns typed data.
 3. Mutations write to `localStorage`, then invalidate affected query keys. Notifications are workspace-global in this mode; recipient identity is carried in title/body text (and, for newly created rows, a `playerId` used by own-data export).
 4. Reminder preferences and the 60-second due ticker live in the open tab only (`src/lib/reminders.ts`). No cron/Edge scheduler is configured.
-5. The demo wallet/ledger (`src/lib/demoPayments.ts`) is separate local state under `tretmax:payments-demo:v1`; it never touches repository data or the network.
+5. The demo wallet/ledger (`src/lib/demoPayments.ts`) is separate local state keyed per player as `tretmax:payments-demo:v1:<playerId>`; a legacy `tretmax:payments-demo:v1` wallet is migrated once to `p_you`. Each transaction carries a `settlement` flag: `prepaid` entry fees and withdrawals debit, while `on_spot` entry fees record a non-debiting `Due at venue` row. `getAllDemoWallets()` lets the finance screen combine local wallets. It never touches repository data, the database or the network.
 
 **Supabase mode**
 
@@ -54,9 +54,9 @@ Screens call `Repository` methods through TanStack Query and never import a conc
 
 ## Operations, governance and account flows
 
-- `/admin/*` is guarded by `RequireAdmin`; modules are gated by `hasPermission` + `ModuleRoute`, and owner-only legacy tabs (including `/admin/approvals`) by `OwnerRoute`. The eight `AdminModule` values are unchanged.
-- **Local workspace:** account role and repository staff/team assignments drive permissions; there is no role-override control or one-click escalation.
-- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. Staff assignments are scoped per tournament. Unauthorised users see "Operations access required" with no way to escalate.
+- `/admin/*` is guarded by `RequireAdmin`; modules are gated by `hasPermission` + `ModuleRoute`, and owner-only legacy tabs (including `/admin/approvals`) by `OwnerRoute`. The eight `AdminModule` values are unchanged. The `Admin dashboard` link appears in the header, account menu and player dashboard only when `admin.view` is derived from the current access facts.
+- **Local workspace:** account role and repository staff/team assignments drive permissions; there is no role-override control or one-click escalation. Signing out resets the session role to `player`; restoring an owner session is a manual `tretmax:auth:v1` localStorage edit for local testing only.
+- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. A `profiles` row with a `player_id` is required; a missing profile rejects sign-in with an explicit actionable error instead of bouncing back to sign-in. Stale auth callbacks are gated so a newer sign-in or sign-out wins, and sign-out clears the query cache. Staff assignments are scoped per tournament. Unauthorised users see "Operations access required" with no way to escalate; roles are server-assigned.
 - Audit export (`getAuditExport`, `src/lib/auditExport.ts`) shares `toCsv` with registration/standings/own-data exports; deletion and governance events are appended from `OLD`/definer triggers. There is no impersonation path.
 - Owner tournament deletion requires an approved request; the trust boundary is the database trigger, not the client.
 - Staff expiry is enforced in scoped helpers; removal is explicit via the granted RPC because no scheduler is configured.
@@ -83,4 +83,4 @@ Tiers: Rising → Gold → Diamond → Master → Grandmaster → Legend. This i
 - Roles live in `user_roles`; ownership lives in `profiles`. `auth.jwt()`/`user_metadata` are never used for authorization.
 - Owner role is assignable only through a protected server-side path, never through client state.
 - Mapping tests (`src/test/supabase-repository.test.ts`), seam tests (`src/test/data-seam.test.ts`), migration assertions (`src/test/migration-sql.test.ts`) and `src/test/demoSurfaceRemoval.test.ts` guard the repository boundary and absence of client bypasses.
-- Payments remain demo: `PAYMENTS_ENABLED = false` is hard-coded, `src/lib/demoPayments.ts` is `localStorage`-only, and no provider SDK, network call, payment table or secret exists.
+- Payments remain demo: `PAYMENTS_ENABLED = false` is hard-coded, `src/lib/demoPayments.ts` stores player-scoped wallets in `localStorage` only, and no provider SDK, network call, payout, payment table or secret exists.

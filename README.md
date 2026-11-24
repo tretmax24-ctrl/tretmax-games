@@ -23,11 +23,11 @@ The app runs in one of two explicitly selected modes. **Local workspace** (defau
 - Governance: filtered audit CSV/JSON export, owner-gated approvals and tournament deletion, scoped staff expiry with an explicit revoke RPC, and referee conflict-of-interest checks
 - Account settings at `/settings`: profile privacy, text-reference verification requests, own-data JSON/CSV export, typed-delete soft delete/anonymise, and a dashboard onboarding checklist
 - Global/per-game leaderboards with transparent rank-point math
-- Role-based operations access from account role plus repository staff/team assignments; the eight `AdminModule` values are unchanged and owner-only approvals/legacy tabs sit behind `OwnerRoute`
+- Role-based operations access from account role plus repository staff/team assignments; the eight `AdminModule` values are unchanged and owner-only approvals/legacy tabs sit behind `OwnerRoute`. When the derived `admin.view` permission is granted, the `Admin dashboard` link appears in the header, account menu and player dashboard
 - Profile pictures cropped in the browser; stored in the local workspace, or on this device in Supabase mode
 - Operations console: overview, tournaments, players, matches, finance, content, staff, settings, plus result/dispute/audit/approval tools and a local/server-backed audit trail
 - Supabase mode: tables, Row Level Security, auth-linked roles, scoped `SECURITY DEFINER` helpers, server-enforced tournament rules, and counters derived from stored rows
-- **Demo-only payments surfaces:** a signed-in `/wallet` route with deposit/withdrawal simulation, display-only provider placeholders, prize-credit status, a demo entry-fee debit before registration on paid events, and a read-only finance demo ledger. All of these are local/mock state, not money movement.
+- **Demo-only payments surfaces:** a signed-in `/wallet` route scoped to the signed-in player with deposit/withdrawal simulation (withdrawal is a local debit with no payout), display-only provider placeholders, prize-credit status, two demo settlement paths on paid events, and a read-only finance demo ledger that combines all local wallets and shows neutral `Due at venue` rows. All of these are local/mock state, not money movement.
 - Purposeful, one-shot motion that honours `prefers-reduced-motion`
 
 ## Stack
@@ -45,7 +45,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. In the local workspace, sign in with any valid email and a password of at least 6 characters. Operations access comes from the account role (`admin`/`owner`) or from repository staff assignments; there is no one-click bypass in the product UI.
+Open http://localhost:5173. In the local workspace, sign in with any valid email and a password of at least 6 characters. Operations access comes from the account role (`admin`/`owner`) or from repository staff assignments; there is no one-click bypass in the product UI. Local sign-out resets the session role to `player`; restoring an owner session for local testing is a manual `localStorage['tretmax:auth:v1']` edit described in [docs/setup.md](docs/setup.md), not a product control. Supabase roles are assigned on the server.
 
 ```bash
 npm run build      # typecheck + production build
@@ -71,6 +71,8 @@ VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key>
 
 If `VITE_DATA_SOURCE=supabase` is set but either value is missing, startup fails with a configuration screen; the app never silently uses the local workspace. Only the **publishable** key is used in the browser. Never put a service-role key, payment secret or any privileged credential in a `VITE_` variable.
 
+Supabase sign-in requires a `profiles` row with a `player_id` for the Auth user. If the profile row or its `player_id` is missing, sign-in fails with "This account has no player profile. Ask an administrator to restore it before signing in." instead of silently bouncing back to the sign-in screen. Stale auth callbacks are gated so a newer sign-in or sign-out wins, and signing out clears the query cache so another account cannot see cached data.
+
 See [docs/setup.md](docs/setup.md) for migrations and environment details.
 
 ## Product boundaries
@@ -78,8 +80,8 @@ See [docs/setup.md](docs/setup.md) for migrations and environment details.
 - Counts, statuses and metrics shown in the UI are computed from repository records or explicit local workspace state.
 - The bundled competition catalogue is the seed content for the offline workspace; Supabase mode reads the project's rows.
 - Finance and content modules are read-only/configuration views; publishing and money movement are deferred.
-- The `/wallet` route, the `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` placeholders, deposit/withdrawal simulation, the demo entry-fee debit, prize-credit status and the finance `Demo ledger` are **demo/mock only**. They are persisted in browser `localStorage` under `tretmax:payments-demo:v1`; `PAYMENTS_ENABLED` is hard-coded `false` with no environment switch or shipped UI able to turn it on. The wallet banner reads "Demo only — no money moves. No payment provider is connected."
-- No payment provider, SDK, API call, secret, webhook, payout, refund, money table or privileged finance action exists. Tournament entry fees and prize pools remain descriptive configuration; the "pay" control only debits the local demo ledger before registration.
+- The `/wallet` route, the `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` placeholders, deposit/withdrawal simulation, prize-credit status and the finance `Demo ledger` are **demo/mock only**. Each signed-in player's demo wallet is stored in browser `localStorage` under `tretmax:payments-demo:v1:<playerId>`; a legacy `tretmax:payments-demo:v1` wallet is migrated once to `p_you`. `PAYMENTS_ENABLED` is hard-coded `false` with no environment switch or shipped UI able to turn it on. The wallet banner reads "Demo only — no money moves. No payment provider is connected."
+- No payment provider, SDK, API call, secret, webhook, payout, refund, money table or privileged finance action exists. Tournament entry fees and prize pools remain descriptive configuration. On paid events, `Pay entry fee (demo)` debits the signed-in player's demo balance before registration, while `Register and pay at venue (demo)` registers first and records a non-debiting `Due at venue` row. Neither path charges real money; withdrawal simulation is only a local debit with no payout.
 - Supabase Storage avatar upload, privacy/terms pages, automated anti-cheat beyond referee conflict checks, evidence file upload, chat/push/email, alternate bracket formats and a server-side reminder scheduler remain deferred. See [docs/known-unfinished.md](docs/known-unfinished.md).
 
 See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list of deferred work.

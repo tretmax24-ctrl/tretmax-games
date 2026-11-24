@@ -24,16 +24,16 @@ adapter plugs in, and the gates that must be cleared before any money code is wr
 |---|---|---|
 | Entry fees / prize pools | Descriptive configuration only; never charged by a provider | `src/data/fixtures/tournaments.ts`, `src/types/index.ts` |
 | Currency formatting | Read-only `formatCurrency` helper, default `UGX` (the wallet renders zero as `UGX 0` itself) | `src/lib/utils.ts`, `src/pages/WalletPage.tsx` |
-| Paid-event disclosure | “Entry fees are recorded against the event. No charges are made in this workspace.” The paid-event control is `Pay entry fee (demo)` and debits only the local demo ledger before registration | `src/pages/TournamentsPage.tsx`, `src/lib/demoPayments.ts` |
+| Paid-event disclosure | “Entry fees are recorded against the event. No charges are made in this workspace.” Paid events offer `Pay entry fee (demo)`, which debits the signed-in player's demo balance before registration, and `Register and pay at venue (demo)`, which registers first and records a non-debiting `Due at venue` row. Neither path moves money; the panel links to `/wallet` | `src/pages/TournamentsPage.tsx`, `src/lib/demoPayments.ts` |
 | Admin disclosure | “Fees and prize pools are descriptive only.” | `src/pages/admin/TournamentsScreen.tsx`, `src/pages/admin/OverviewScreen.tsx` |
-| Demo wallet route | Signed-in `/wallet` with local deposit/withdrawal simulation, display-only `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` text, a hard-coded `PAYMENTS_ENABLED = false` note and a prize-credit status derived from local ledger history. Banner: “Demo only — no money moves. No payment provider is connected.” | `src/pages/WalletPage.tsx`, `src/lib/demoPayments.ts`, `src/test/walletPage.test.tsx`, `src/test/walletRoute.test.tsx` |
-| Demo finance ledger | Read-only `Demo ledger` on `/admin/finance`: local balance plus six recent mock transactions; no provider, payout or real balance | `src/pages/admin/FinanceScreen.tsx`, `src/test/adminOperationsScreens.test.tsx` |
+| Demo wallet route | Signed-in `/wallet` for the signed-in player's browser-local wallet (`tretmax:payments-demo:v1:<playerId>`; legacy `tretmax:payments-demo:v1` migrates once to `p_you`) with deposit/withdrawal simulation — withdrawal is a local debit with no payout — display-only `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` text, a hard-coded `PAYMENTS_ENABLED = false` note and a prize-credit status derived from local ledger history. Banner: “Demo only — no money moves. No payment provider is connected.” | `src/pages/WalletPage.tsx`, `src/lib/demoPayments.ts`, `src/test/walletPage.test.tsx`, `src/test/walletRoute.test.tsx` |
+| Demo finance ledger | Read-only `Demo ledger` on `/admin/finance`: combined balance across all local demo wallets and the six newest mock transactions, including neutral `Due at venue` rows; no provider, payout or real balance | `src/pages/admin/FinanceScreen.tsx`, `src/test/adminOperationsScreens.test.tsx` |
 | Read-only disclosure | “Read-only in this release” on content; the shell names the active data source without a sample-data banner | `src/pages/admin/ContentScreen.tsx`, `src/components/layout/AppShell.tsx` |
 | Environment contract | Only the Supabase publishable key is read; no payment credential is accepted and no env flag can enable payments | `README.md`, `src/lib/supabase.ts`, `src/test/env-contract.test.ts` |
-| Data contract | `Repository` has no money/provider method. The demo ledger is `localStorage` state, not a Supabase table. No payment tables, money columns or provider SDK exist in local or Supabase mode | `src/data/repository.ts`, `src/lib/demoPayments.ts`, `supabase/` |
+| Data contract | `Repository` has no money/provider method. The demo ledger is per-player `localStorage` state, not a Supabase table. No payment tables, money columns or provider SDK exist in local or Supabase mode | `src/data/repository.ts`, `src/lib/demoPayments.ts`, `supabase/` |
 
-The wallet, demo entry-fee simulation, prize-credit status and finance demo ledger are a **demo
-shell only**. There is no payment intent, real ledger, payout, refund, provider connection or
+The wallet, demo entry-fee settlement paths, prize-credit status and finance demo ledger are a
+**demo shell only**. There is no payment intent, real ledger, payout, refund, provider connection or
 transaction table in this repository. The type-only `payout-config` approval action is a placeholder
 with no UI. Do not add real money machinery until the release gate below is signed off.
 
@@ -68,8 +68,8 @@ with no UI. Do not add real money machinery until the release gate below is sign
 - Do not introduce a runtime dependency for a payment SDK.
 - Do not add money columns to `tournaments` or any existing table (existing whole-`bigint` UGX fee/pool fields are descriptive config).
 - Do not change the local-workspace default or make any screen require a payment provider.
-- Do not present **live** donation, tip, top-up, withdrawal or payout UI. The existing wallet simulation is explicitly labelled demo and persists only in browser storage.
-- Do not replace the descriptive entry-fee/prize-pool copy with live balances. The `Demo ledger` and `Prize credited (demo)` status are mock reflections of that local ledger, not real balances or transfers.
+- Do not present **live** donation, tip, top-up, withdrawal or payout UI. The existing wallet simulation is explicitly labelled demo, persists only in per-player browser storage, and its withdrawal action performs no payout.
+- Do not replace the descriptive entry-fee/prize-pool copy with live balances. The `Demo ledger`, `Prize credited (demo)` status and neutral `Due at venue` rows are mock reflections of that local ledger, not real balances, receivables or transfers.
 - Do not add a provider connection, webhook, secret, payout/refund flow or privileged Auth/Finance action to the demo shell.
 
 ## Sign-off
