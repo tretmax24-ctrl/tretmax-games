@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Badge, Button, EmptyState, Panel } from '@/components/ui/primitives'
-import { getDemoWallet, PAYMENTS_ENABLED, simulateTransaction, type DemoTransaction } from '@/lib/demoPayments'
+import { Badge, Button, EmptyState, ErrorState, Panel } from '@/components/ui/primitives'
+import { getDemoWallet, PAYMENTS_ENABLED, simulateTransaction, type DemoTransaction, type DemoWallet } from '@/lib/demoPayments'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
 
@@ -9,17 +9,25 @@ type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
 const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
 const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
 
+function readWallet(playerId: string): DemoWallet | null {
+  try {
+    return getDemoWallet(playerId)
+  } catch {
+    return null
+  }
+}
+
 export function WalletPage() {
   const { playerId, handle } = useAuth()
   const walletPlayerId = playerId ?? 'p_you'
-  const [wallet, setWallet] = useState(() => getDemoWallet(walletPlayerId))
+  const [wallet, setWallet] = useState<DemoWallet | null>(() => readWallet(walletPlayerId))
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  const hasPrizeCredit = wallet.transactions.some((transaction) => transaction.type === 'prize')
+  const hasPrizeCredit = wallet?.transactions.some((transaction) => transaction.type === 'prize') ?? false
 
   useEffect(() => {
-    setWallet(getDemoWallet(walletPlayerId))
+    setWallet(readWallet(walletPlayerId))
     setError('')
     setStatus('')
   }, [walletPlayerId])
@@ -49,6 +57,14 @@ export function WalletPage() {
       setError(caught instanceof Error ? caught.message : 'Simulation could not be completed.')
       setStatus('')
     }
+  }
+
+  if (wallet === null) {
+    return (
+      <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <ErrorState message="Demo wallet could not be loaded." onRetry={() => setWallet(readWallet(walletPlayerId))} />
+      </section>
+    )
   }
 
   return (

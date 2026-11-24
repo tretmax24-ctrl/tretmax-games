@@ -11,6 +11,7 @@ import {
   Button,
   CardSkeleton,
   EmptyState,
+  ErrorState,
   Panel,
   StatusChip,
 } from '@/components/ui/primitives'
@@ -24,7 +25,7 @@ import {
 export function LeaderboardsPage() {
   const [gameId, setGameId] = useState('')
   const [view, setView] = useState<'players' | 'teams'>('players')
-  const { data: entries, isLoading } = useQuery({
+  const { data: entries, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.leaderboards(gameId || undefined),
     queryFn: () => repository.getLeaderboards(gameId || undefined),
   })
@@ -36,6 +37,14 @@ export function LeaderboardsPage() {
   const teamRows = buildTeamLeaderboard((teams ?? []).filter((team) => !gameId || team.gameId === gameId))
   const selectedGame = games?.find((game) => game.id === gameId)
   const competitionLabel = selectedGame ? `${selectedGame.shortName} standings` : 'Platform standings'
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <ErrorState message="Leaderboards could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <PageTransition>

@@ -17,6 +17,7 @@ import {
   CardSkeleton,
   DataRow,
   EmptyState,
+  ErrorState,
   Panel,
   StatusChip,
 } from '@/components/ui/primitives'
@@ -31,7 +32,7 @@ import {
 import type { CompetitionScope, Game } from '@/types'
 
 export function GamesPage() {
-  const { data: games, isLoading } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
+  const { data: games, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.games, queryFn: repository.getGames })
   const { data: tournaments } = useQuery({
     queryKey: queryKeys.tournaments({}),
     queryFn: () => repository.getTournaments(),
@@ -59,6 +60,14 @@ export function GamesPage() {
       else params.set('scope', value)
       return params
     })
+  }
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <ErrorState message="Games could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
   }
 
   return (

@@ -24,6 +24,7 @@ import {
   CardSkeleton,
   DataRow,
   EmptyState,
+  ErrorState,
   Panel,
   ProgressBar,
   StatusChip,
@@ -35,12 +36,20 @@ export function DashboardPage() {
   const { playerId, handle } = useAuth()
   const access = useAccess()
   const canViewAdmin = Boolean(playerId) && hasPermission(access, 'admin.view')
-  const { data: player } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
+  const { data: player, isError, refetch } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
   const { data: tournaments = [] } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
   const { data: teams = [] } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
   const { data: activity = [] } = useQuery({ queryKey: queryKeys.activity, queryFn: repository.getActivity })
   const { data: submissions = [] } = useQuery({ queryKey: queryKeys.submissions, queryFn: repository.getResultSubmissions })
   const { data: notifications = [] } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <ErrorState message="Dashboard data could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   if (!player) {
     return <div className="mx-auto max-w-7xl px-4 py-16"><CardSkeleton /></div>
