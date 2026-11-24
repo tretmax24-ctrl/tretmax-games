@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const css = readFileSync(path.join(repoRoot, 'src/index.css'), 'utf8')
+const tokensCss = readFileSync(path.join(repoRoot, 'src/styles/design-tokens.css'), 'utf8')
 const tailwindConfig = readFileSync(path.join(repoRoot, 'tailwind.config.js'), 'utf8')
 
 describe('competition-control design system', () => {
@@ -22,7 +23,7 @@ describe('competition-control design system', () => {
       '--danger',
       '--info',
     ]) {
-      expect(css, `CSS should define ${token}`).toContain(`${token}:`)
+      expect(tokensCss, `token sheet should define ${token}`).toContain(`${token}:`)
     }
   })
 

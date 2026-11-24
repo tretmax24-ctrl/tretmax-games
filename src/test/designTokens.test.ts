@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -104,14 +105,58 @@ describe('global design tokens', () => {
     }
   })
 
-  it('imports the token sheet first, before any global rule', () => {
+  it('imports the token sheet before every @tailwind directive', () => {
     const importStatement = "@import './styles/design-tokens.css';"
-    expect(indexCss).toContain(importStatement)
-    expect(indexCss.indexOf(importStatement)).toBeLessThan(indexCss.indexOf('body {'))
-    expect(indexCss.indexOf(importStatement)).toBeLessThan(indexCss.indexOf('::selection'))
-    expect(indexCss.indexOf('@tailwind utilities;')).toBeLessThan(
-      indexCss.indexOf(importStatement),
-    )
+    const importAt = indexCss.indexOf(importStatement)
+    expect(importAt, `index.css must contain ${importStatement}`).toBeGreaterThanOrEqual(0)
+    for (const directive of [
+      '@tailwind base;',
+      '@tailwind components;',
+      '@tailwind utilities;',
+    ]) {
+      const directiveAt = indexCss.indexOf(directive)
+      expect(directiveAt, `index.css must contain ${directive}`).toBeGreaterThanOrEqual(0)
+      expect(importAt, `${importStatement} must come before ${directive}`).toBeLessThan(
+        directiveAt,
+      )
+    }
+  })
+
+  it('ships the canonical tokens in the Vite-emitted CSS', () => {
+    // Run the real Vite build out-of-process: importing Vite inside jsdom breaks
+    // esbuild, and `write: false` keeps the build from touching dist/.
+    const probe = [
+      "import { build } from 'vite'",
+      'const result = await build({',
+      '  root: process.cwd(),',
+      '  configFile: false,',
+      "  logLevel: 'silent',",
+      '  build: {',
+      '    write: false,',
+      '    cssCodeSplit: true,',
+      '    cssMinify: false,',
+      '    lib: { entry: \'src/index.css\', formats: [\'es\'], fileName: \'tokens-probe\' },',
+      '  },',
+      '})',
+      'const outputs = Array.isArray(result) ? result : [result]',
+      "const css = outputs.flatMap(o => o.output)",
+      "  .filter(c => c.type === 'asset' && c.fileName.endsWith('.css'))",
+      "  .map(c => String(c.source)).join('\\n')",
+      'process.stdout.write(JSON.stringify({ css }))',
+    ].join('\n')
+    const stdout = execFileSync(process.execPath, ['--input-type=module', '-e', probe], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      timeout: 12_000,
+    })
+    const emittedCss = (JSON.parse(stdout) as { css: string }).css
+
+    expect(emittedCss, 'Vite should emit a CSS asset').not.toBe('')
+    // Vite drops an @import placed after other statements, so this assertion
+    // fails until the token sheet is imported ahead of the @tailwind directives.
+    expect(emittedCss).toContain('--canvas: #0E1014')
+    expect(emittedCss).toContain('--accent: #1A7F5F')
+    expect(emittedCss).toContain('--text: #F2F4F8')
   })
 
   it('drives body, selection, focus and scrollbars from the new tokens', () => {
