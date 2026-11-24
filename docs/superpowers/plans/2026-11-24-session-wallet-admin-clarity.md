@@ -386,6 +386,7 @@ Commit: `fix: make admin dashboard access understandable`
 - Modify: `README.md`
 - Modify: `docs/setup.md`
 - Modify: `docs/architecture.md`
+- Modify: `docs/deployment.md`
 - Modify: `docs/money-integration-handoff.md`
 - Modify: `docs/known-unfinished.md`
 - Modify: `.superpowers/sdd/tretmax-session-wallet-admin-clarity/progress.md` (ledger only)
