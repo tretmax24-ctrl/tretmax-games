@@ -5,6 +5,7 @@ import { queryClient } from '@/lib/query'
 import {
   loadAuthProfile,
   signInWithPassword,
+  signInWithGoogle as supabaseSignInWithGoogle,
   signOut as supabaseSignOut,
   signUpWithPassword,
   supabaseAuthClient,
@@ -75,6 +76,7 @@ interface AuthState extends PersistedAuth {
   authError: string | null
   initialize: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
+  signInWithGoogle: () => Promise<void>
   signUp: (email: string, password: string, handle?: string) => Promise<'signed-in' | 'confirm-email'>
   signOut: () => Promise<void>
   updateHandle: (handle: string) => void
@@ -160,6 +162,17 @@ export const useAuth = create<AuthState>()((set, get) => ({
       set(next)
       saveWorkspaceAuth(next)
     }
+  },
+
+  signInWithGoogle: async () => {
+    const epoch = ++actionEpoch
+    set({ authError: null })
+    if (!isSupabaseMode) {
+      set({ authError: 'Google sign-in requires Supabase mode.' })
+      return
+    }
+    await supabaseSignInWithGoogle(supabaseAuthClient, `${window.location.origin}/dashboard`)
+    if (epoch !== actionEpoch) return
   },
 
   signUp: async (email, password, handle) => {

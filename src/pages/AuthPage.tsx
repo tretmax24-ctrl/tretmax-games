@@ -22,6 +22,7 @@ export function AuthPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const signIn = useAuth((state) => state.signIn)
+  const signInWithGoogle = useAuth((state) => state.signInWithGoogle)
   const signUp = useAuth((state) => state.signUp)
   const destination = safeDestination((location.state as { from?: string } | null)?.from)
 
@@ -46,6 +47,16 @@ export function AuthPage() {
       navigate(destination)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to sign in. Please try again.')
+    }
+  }
+
+  const startGoogleSignIn = async () => {
+    setError('')
+    setNotice('')
+    try {
+      await signInWithGoogle()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to sign in with Google. Please try again.')
     }
   }
 
@@ -142,6 +153,25 @@ export function AuthPage() {
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>
+
+          <div className="mt-5">
+            <Button
+              type="button"
+              data-auth-method="google"
+              className="w-full bg-accent text-text"
+              disabled={!isSupabaseMode}
+              aria-describedby={isSupabaseMode ? undefined : 'google-signin-help'}
+              onClick={() => { void startGoogleSignIn() }}
+            >
+              Sign in with Google
+            </Button>
+            {!isSupabaseMode && (
+              <p id="google-signin-help" className="mt-2 text-[11px] leading-relaxed text-muted">
+                Google sign-in requires Supabase mode.{' '}
+                <Link to="/help" className="text-accent hover:underline">Learn more</Link>
+              </p>
+            )}
+          </div>
 
           <div className="mt-6 border border-line bg-raised p-4">
             <p className="text-xs font-semibold text-text">

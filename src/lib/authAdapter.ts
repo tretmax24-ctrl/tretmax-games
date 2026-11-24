@@ -104,6 +104,23 @@ export async function signInWithPassword(
   return loadAuthProfile(client, result.data.user)
 }
 
+interface OAuthAuthClient extends AuthClient {
+  auth: AuthClient['auth'] & {
+    signInWithOAuth(input: {
+      provider: 'google'
+      options: { redirectTo: string }
+    }): PromiseLike<{ error: QueryError | null }>
+  }
+}
+
+export async function signInWithGoogle(client: AuthClient, redirectTo: string): Promise<void> {
+  const result = await (client as OAuthAuthClient).auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo },
+  })
+  throwIfError(result.error)
+}
+
 export async function signUpWithPassword(
   client: AuthClient,
   email: string,
