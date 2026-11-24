@@ -36,6 +36,10 @@ const hidden: JoinDetails = {
   available: false,
   unavailableReason: 'not-eligible',
 }
+const roomIdMissing: JoinDetails = {
+  ...available,
+  roomId: '',
+}
 const receipt: CheckInReceipt = {
   id: 'rcpt_1',
   tournamentId: tournament.id,
@@ -132,6 +136,39 @@ describe('tournament room and receipt UI', () => {
     expect(screen.getByText('Your receipt will appear after check-in.')).toBeInTheDocument()
   })
 
+  it('replaces empty room and window rows with a clear unpublished state', async () => {
+    useAuth.setState({ playerId: 'p_outside', email: 'outside@tretmax.local', role: 'player', handle: 'Outside' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(hidden)
+    vi.mocked(repository.getCheckInReceipt).mockResolvedValue(null as any)
+
+    renderDetail()
+
+    const roomPanel = await waitFor(() => {
+      const node = document.querySelector('[data-room-details]')
+      expect(node).toBeInTheDocument()
+      return node as HTMLElement
+    })
+    expect(within(roomPanel).getByText('Room details not published yet')).toBeInTheDocument()
+    expect(roomPanel.querySelectorAll('.data-row')).toHaveLength(0)
+    expect(within(roomPanel).queryByText('Not available yet')).not.toBeInTheDocument()
+  })
+
+  it('treats an empty room id as unpublished even when details are marked available', async () => {
+    useAuth.setState({ playerId: PLAYER, email: 'player@tretmax.local', role: 'player', handle: 'Player' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(roomIdMissing)
+    vi.mocked(repository.getCheckInReceipt).mockResolvedValue(receipt)
+
+    renderDetail()
+
+    const roomPanel = await waitFor(() => {
+      const node = document.querySelector('[data-room-details]')
+      expect(node).toBeInTheDocument()
+      return node as HTMLElement
+    })
+    expect(within(roomPanel).getByText('Room details not published yet')).toBeInTheDocument()
+    expect(roomPanel.querySelectorAll('.data-row')).toHaveLength(0)
+  })
+
   it('shows a failure status when clipboard access is unavailable', async () => {
     useAuth.setState({ playerId: PLAYER, email: 'player@tretmax.local', role: 'player', handle: 'Player' })
     vi.mocked(repository.getJoinDetails).mockResolvedValue(available)
@@ -164,6 +201,32 @@ describe('tournament room and receipt UI', () => {
 
     fireEvent.click(within(summary).getByRole('button', { name: 'Copy join link' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(available.joinLink))
+    expect(await within(summary).findByText('Link copied')).toBeInTheDocument()
+
+    fireEvent.click(within(summary).getByRole('button', { name: 'Copy receipt code' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(receipt.code))
+  })
+
+  it('keeps check-in summary copy feedback visible without duplicate live regions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    setClipboard(writeText)
+    useAuth.setState({ playerId: 'p_you', email: 'player@tretmax.local', role: 'player', handle: 'Operator' })
+    vi.mocked(repository.getJoinDetails).mockResolvedValue(available)
+
+    renderDetail()
+
+    const summary = await waitFor(() => {
+      const node = document.querySelector('[data-checkin-summary]')
+      expect(node).toBeInTheDocument()
+      return node as HTMLElement
+    })
+    expect(summary.querySelector('[role="status"]')).toBeNull()
+    expect(summary.querySelector('[aria-live]')).toBeNull()
+
+    const roomPanel = document.querySelector('[data-room-details]') as HTMLElement
+    expect(within(roomPanel).getByRole('status')).toBeInTheDocument()
+
+    fireEvent.click(within(summary).getByRole('button', { name: 'Copy join link' }))
     expect(await within(summary).findByText('Link copied')).toBeInTheDocument()
 
     fireEvent.click(within(summary).getByRole('button', { name: 'Copy receipt code' }))

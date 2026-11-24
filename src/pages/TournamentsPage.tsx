@@ -354,6 +354,7 @@ export function TournamentDetailPage() {
   const game = gameById[tournament.gameId]
   const registered = playerId ? tournament.registeredPlayerIds.includes(playerId) : false
   const checkedIn = playerId ? tournament.checkedInPlayerIds.includes(playerId) : false
+  const publishedRoom = joinDetails?.available && joinDetails.roomId ? joinDetails : null
   const slotsLeft = tournament.maxParticipants - tournament.currentParticipants
   const walletBalance = playerId ? getDemoWallet(playerId).balance : 0
   const entryShortfall = Math.max(tournament.entryFee - walletBalance, 0)
@@ -456,15 +457,17 @@ export function TournamentDetailPage() {
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                   Password is held by the organiser — use the official channel
                 </p>
-                <div className="mt-4">
-                  <DataRow label="Room" value={joinDetails?.roomId ?? ''} />
-                  <DataRow
-                    label="Open window"
-                    value={joinDetails?.available
-                      ? `${formatDateTime(joinDetails.opensAt)} – ${formatDateTime(joinDetails.closesAt)}`
-                      : 'Not available yet'}
-                  />
-                </div>
+                {publishedRoom ? (
+                  <div className="mt-4">
+                    <DataRow label="Room" value={publishedRoom.roomId} />
+                    <DataRow
+                      label="Open window"
+                      value={`${formatDateTime(publishedRoom.opensAt)} – ${formatDateTime(publishedRoom.closesAt)}`}
+                    />
+                  </div>
+                ) : (
+                  <p className="mt-4 text-sm text-muted">Room details not published yet</p>
+                )}
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <Button
                     size="sm"
@@ -732,7 +735,7 @@ export function TournamentDetailPage() {
                             >
                               Copy join link
                             </Button>
-                            <p role="status" aria-live="polite" className="text-xs text-muted">{linkStatus}</p>
+                            <p className="text-xs text-muted">{linkStatus}</p>
                           </div>
                           {checkInReceipt && (
                             <div className="mt-3 border-t border-info/30 pt-3">
@@ -748,7 +751,7 @@ export function TournamentDetailPage() {
                                 >
                                   Copy receipt code
                                 </Button>
-                                <p role="status" aria-live="polite" className="text-xs text-muted">{receiptStatus}</p>
+                                <p className="text-xs text-muted">{receiptStatus}</p>
                               </div>
                             </div>
                           )}
