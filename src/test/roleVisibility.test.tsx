@@ -130,6 +130,28 @@ describe('role visibility', () => {
     expect(screen.queryByRole('button', { name: 'Open account menu' })).toBeNull()
   })
 
+  it('does not fetch notifications for a signed-out visitor', async () => {
+    const getNotifications = vi.spyOn(repository, 'getNotifications').mockResolvedValue([])
+    const client = newClient()
+    useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
+
+    render(wrap(<AppShell><div /></AppShell>, client))
+
+    await waitFor(() => expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeInTheDocument())
+    expect(getNotifications).not.toHaveBeenCalled()
+    const notificationsQuery = client.getQueryCache().find({ queryKey: queryKeys.notifications })
+    expect(notificationsQuery?.state.fetchStatus).toBe('idle')
+    expect(notificationsQuery?.state.data).toBeUndefined()
+  })
+
+  it('still fetches notifications for a signed-in player', async () => {
+    const getNotifications = vi.spyOn(repository, 'getNotifications').mockResolvedValue([])
+
+    render(wrap(<AppShell><div /></AppShell>))
+
+    await waitFor(() => expect(getNotifications).toHaveBeenCalled())
+  })
+
   it('shows role, access level and permissions derived from repository memberships', async () => {
     useAuth.setState({ playerId: 'p_you', role: 'player' })
     render(wrap(<ProfilePage />))

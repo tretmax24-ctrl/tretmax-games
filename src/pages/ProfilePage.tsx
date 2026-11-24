@@ -52,7 +52,7 @@ export function ProfilePage() {
     onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.player(playerId!) })
       queryClient.invalidateQueries({ queryKey: queryKeys.players })
-      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboards('') })
+      queryClient.invalidateQueries({ queryKey: queryKeys.leaderboardsRoot })
       if (updated.handle) updateHandle(updated.handle)
       setEditing(false)
       setPicture(undefined)

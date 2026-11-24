@@ -48,4 +48,19 @@ export const queryKeys = {
   verificationRequests: (status?: VerificationStatus) => ['verification-requests', status ?? 'all'] as const,
   ownData: (format?: 'json' | 'csv') => ['own-data', format ?? 'json'] as const,
   onboarding: (playerId?: string) => ['onboarding', playerId ?? 'me'] as const,
+
+  // Root keys are invalidation targets only: they prefix-match every scoped
+  // entry of a family, unlike a builder called with an empty filter.
+  tournamentsRoot: ['tournaments'] as const,
+  leaderboardsRoot: ['leaderboards'] as const,
+  matchesRoot: ['matches'] as const,
+  roomsRoot: ['rooms'] as const,
+  standingSnapshotsRoot: ['standing-snapshots'] as const,
+  schedulingConflictsRoot: ['scheduling-conflicts'] as const,
+  approvalsRoot: ['admin', 'approvals'] as const,
+  auditExportRoot: ['admin', 'audit-export'] as const,
+  joinDetailsRoot: ['join-details'] as const,
+  verificationRequestsRoot: ['verification-requests'] as const,
+  refereeConflictsRoot: ['referee-conflicts'] as const,
+  ownDataRoot: ['own-data'] as const,
 }

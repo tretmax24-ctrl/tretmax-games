@@ -279,7 +279,7 @@ export function TournamentDetailPage() {
       setMessage({ type: 'success', text: 'Registration confirmed. Check your notifications for next steps.' })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
-      queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsRoot })
     },
     onError: (error: Error) => setMessage({ type: 'error', text: error.message }),
   })
@@ -303,7 +303,7 @@ export function TournamentDetailPage() {
       refreshWallet((version) => version + 1)
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
-      queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsRoot })
     },
     onError: (error: Error) => setEntryFeeStatus({ type: 'error', text: error.message }),
   })

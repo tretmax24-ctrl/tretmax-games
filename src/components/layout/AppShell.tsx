@@ -63,7 +63,13 @@ function Logo() {
 function NotificationBell() {
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
-  const { data } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
+  const { playerId } = useAuth()
+  const { data } = useQuery({
+    queryKey: queryKeys.notifications,
+    queryFn: repository.getNotifications,
+    enabled: Boolean(playerId),
+    staleTime: 45_000,
+  })
   const unread = data?.filter((item) => !item.read).length ?? 0
   useEscape(open, () => setOpen(false))
 
