@@ -137,7 +137,9 @@ export function ResultsScreen() {
             <EmptyState title="Nothing here" description="No result submissions match this filter." icon={<FileCheck2 className="h-6 w-6" />} />
           ) : (
             <div className="space-y-4">
-              {visible.map((item) => (
+              {visible.map((item) => {
+                const noteReady = Boolean(notes[item.id]?.trim())
+                return (
                 <article key={item.id} className="glass-gradient p-5" data-admin-result-card>
                   <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
                     <div className="min-w-0 space-y-4">
@@ -173,13 +175,21 @@ export function ResultsScreen() {
                           <textarea
                             className="field min-h-[92px] resize-y text-xs"
                             placeholder="Review note (required) — what did you check?"
+                            aria-invalid={!noteReady}
+                            aria-describedby={noteReady ? undefined : `review-note-required-${item.id}`}
                             value={notes[item.id] ?? ''}
                             onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))}
                           />
+                          {!noteReady && (
+                            <p id={`review-note-required-${item.id}`} role="alert" className="mt-1.5 text-[11px] text-ember">
+                              A review note is required.
+                            </p>
+                          )}
                         </div>
                         <div className="flex gap-2">
                           <Button
                             size="sm"
+                            disabled={!noteReady}
                             loading={reviewMutation.isPending}
                             onClick={() => {
                               setMessage(null)
@@ -191,6 +201,7 @@ export function ResultsScreen() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            disabled={!noteReady}
                             loading={reviewMutation.isPending}
                             onClick={() => {
                               setMessage(null)
@@ -208,7 +219,8 @@ export function ResultsScreen() {
                     )}
                   </div>
                 </article>
-              ))}
+                )
+              })}
             </div>
           )}
         </AdminPanel>

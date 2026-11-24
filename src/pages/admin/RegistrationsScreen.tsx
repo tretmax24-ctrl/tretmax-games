@@ -30,6 +30,7 @@ export function RegistrationsScreen() {
   const [overrideCapacity, setOverrideCapacity] = useState(false)
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [checkedIds, setCheckedIds] = useState<string[]>([])
+  const [confirmBulk, setConfirmBulk] = useState(false)
 
   const selected = tournaments?.find((item) => item.id === selectedId) ?? tournaments?.[0]
   const playerMap = Object.fromEntries((players ?? []).map((player) => [player.id, player]))
@@ -80,6 +81,7 @@ export function RegistrationsScreen() {
     onSuccess: () => {
       act('Selected players checked in.')
       setCheckedIds([])
+      setConfirmBulk(false)
     },
     onError: fail,
   })
@@ -204,18 +206,48 @@ export function RegistrationsScreen() {
         </div>
 
         <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-3">
-          <Button
-            size="sm"
-            variant="outline-volt"
-            loading={bulkMutation.isPending}
-            onClick={() => {
-              if (!checkedIds.length) return fail(new Error('Select at least one player'))
-              setMessage(null)
-              bulkMutation.mutate(checkedIds)
-            }}
-          >
-            Check in selected
-          </Button>
+          {confirmBulk ? (
+            <div role="group" aria-label="Confirm bulk check-in" className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] text-white/70">
+                Check in {checkedIds.length} selected player{checkedIds.length === 1 ? '' : 's'}?
+              </span>
+              <Button
+                size="sm"
+                variant="outline-volt"
+                aria-label="Confirm check-in for selected players"
+                loading={bulkMutation.isPending}
+                onClick={() => {
+                  setMessage(null)
+                  setConfirmBulk(false)
+                  bulkMutation.mutate(checkedIds)
+                }}
+              >
+                Confirm
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Cancel check-in confirmation"
+                disabled={bulkMutation.isPending}
+                onClick={() => setConfirmBulk(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <Button
+              size="sm"
+              variant="outline-volt"
+              loading={bulkMutation.isPending}
+              onClick={() => {
+                if (!checkedIds.length) return fail(new Error('Select at least one player'))
+                setMessage(null)
+                setConfirmBulk(true)
+              }}
+            >
+              Check in selected
+            </Button>
+          )}
           <span className="text-[11px] text-white/40">{checkedIds.length} selected</span>
         </div>
 

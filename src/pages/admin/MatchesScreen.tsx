@@ -332,8 +332,13 @@ export function MatchesScreen() {
     }
   }
 
+  const roomWindowInvalid = Boolean(opensAt && closesAt) && (
+    !Number.isFinite(Date.parse(opensAt)) ||
+    !Number.isFinite(Date.parse(closesAt)) ||
+    Date.parse(closesAt) <= Date.parse(opensAt)
+  )
   const roomFormReady = Boolean(selected && roomId.trim() && opensAt && closesAt &&
-    (roomScope === 'tournament' || roomMatchId))
+    (roomScope === 'tournament' || roomMatchId) && !roomWindowInvalid)
 
   const visibleMatches = (matches ?? []).filter((match) => filter === 'all' || match.status === filter)
 
@@ -471,7 +476,7 @@ export function MatchesScreen() {
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={!selected || selectedMatchIds.length === 0 || !opensAt || !closesAt}
+                disabled={!selected || selectedMatchIds.length === 0 || !opensAt || !closesAt || roomWindowInvalid}
                 loading={bulkRoomMutation.isPending}
                 onClick={() => bulkRoomMutation.mutate()}
               >
@@ -481,7 +486,9 @@ export function MatchesScreen() {
           </div>
 
           <p role="status" aria-live="polite" className="mt-4 text-xs text-[color:var(--status-live)]">{roomMessage}</p>
-          <p role="alert" className="mt-1 text-xs text-ember">{roomError}</p>
+          <p role="alert" className="mt-1 text-xs text-ember">
+            {roomError || (roomWindowInvalid ? 'Room closes must be after it opens.' : '')}
+          </p>
 
           {(roomAssignments ?? []).length > 0 && (
             <div className="mt-4 space-y-2">
