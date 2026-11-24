@@ -37,15 +37,18 @@
 - Modify: `src/lib/authAdapter.ts`
 - Modify: `src/store/useAuth.ts`
 - Modify: `src/lib/query.ts` (only if a safe query-client accessor is needed; prefer importing the existing `queryClient`)
+- Modify: `src/app/RequireAuth.tsx` (surface `authError` from session restoration)
 - Test: `src/test/auth-adapter.test.ts`
 - Test: `src/test/auth-store.test.ts`
+- Test: `src/test/requireAuthError.test.tsx`
 
 **Interfaces:**
 - Consumes: existing `loadAuthProfile(client, user)`, `signInWithPassword(client, email, password)`, `useAuth` store shape.
 - Produces:
   - `loadAuthProfile` rejects with `This account has no player profile. Ask an administrator to restore it before signing in.` when `profileResult.data?.player_id` is null.
   - `signOut()` clears `queryClient` in a `finally` block.
-  - A module-scoped auth epoch invalidates stale `initialize()` and listener results after sign-in, sign-up, or sign-out.
+  - A module-scoped `actionEpoch` invalidates stale explicit session actions; a separate `listenerEpoch` coalesces listener callbacks without invalidating the action that caused them.
+  - `authError: string | null` surfaces profile-restoration failures from `initialize()` and listener session restoration.
 
 - [ ] **Step 1: Write failing adapter tests**
 
@@ -73,8 +76,13 @@ Expected: PASS.
 In `src/test/auth-store.test.ts`, add:
 - A Supabase-mode test where a slow `getUser()` resolves after a local/new sign-in and must not clear the new session. Use a deferred promise and the existing mocked adapter.
 - A listener callback test where a null-session event arrives before a fresh sign-in and its late `set({...emptyAuth})` must not clear the fresh profile.
+- A test where `onAuthStateChange()` invokes its callback with `INITIAL_SESSION` during `initialize()`, proving bootstrap still reaches `loading: false`.
+- A test where `signInWithPassword()` invokes the registered listener with `SIGNED_IN` before resolving, proving the store has `playerId` when `signIn()` resolves.
+- A test that `initialize()` records the exact profile-restoration message in `authError` when `loadAuthProfile` rejects.
 - A local `signOut → signIn` round-trip test asserting `role: 'player'` and the rewritten `tretmax:auth:v1`.
 - A test that `queryClient.clear()` is called by `signOut()`; spy on the imported client without changing production cache semantics.
+
+In `src/test/requireAuthError.test.tsx`, render `RequireAuth` in Supabase mode with `authError` set and assert the exact message is visible.
 
 - [ ] **Step 6: Run the store tests and verify RED**
 
@@ -84,12 +92,15 @@ Expected: new tests fail because no epoch guard/cache clear exists.
 - [ ] **Step 7: Implement the store hardening**
 
 In `src/store/useAuth.ts`:
-- Add a module-scoped numeric `authEpoch`.
-- Increment it at the start of `initialize`, each auth listener callback, `signIn`, `signUp`, and `signOut`.
-- Capture the epoch before awaits in `initialize` and listener callbacks; apply `set(...)` only when the captured epoch is still current.
-- Increment at the start of local sign-in/sign-up too, so late Supabase work cannot overwrite local sessions after a mode change in tests.
-- In `signOut`'s `finally`, call `queryClient.clear()` after the local `set` and before rethrowing remote errors.
+- Add module-scoped `actionEpoch` and `listenerEpoch` counters.
+- Increment `actionEpoch` at the start of `initialize`, `signIn`, `signUp`, and `signOut` only.
+- In each auth listener callback, capture `eventActionEpoch = actionEpoch` and `eventListenerSeq = ++listenerEpoch`; apply listener `set(...)` only when both values are still current.
+- Compare only `actionEpoch` after awaits in explicit actions; listener events must never invalidate the action that caused them.
+- Add `authError: string | null` to the store, clear it at action starts, and set it from caught profile/session errors in `initialize` and listener callbacks.
+- In `signOut`'s `finally`, gate local clearing and `queryClient.clear()` on the captured action epoch, then rethrow remote errors as before.
 - Do not change the default local role from `player`.
+
+In `src/app/RequireAuth.tsx`, use `authError` as the session-failed description when present, keeping the Retry button and existing ARIA/role contracts.
 
 - [ ] **Step 8: Run the store tests and verify GREEN**
 
