@@ -233,6 +233,9 @@ export interface Tournament {
   checkedInPlayerIds: string[]
   bracket: BracketMatch[]
   standings: Standing[]
+  /** Optimistic-lock version, checked by the repository on every admin edit. */
+  version: number
+  updatedAt: string
 }
 
 export interface LeaderboardEntry {
@@ -426,4 +429,49 @@ export interface CreateTournamentInput {
   startDate: string
   endDate: string
   checkInRequired: boolean
+  rules?: string[]
+  eligibility?: string[]
+}
+
+/** An edit must carry the version the operator saw; `featured` is editable too. */
+export type UpdateTournamentInput = Partial<CreateTournamentInput> & {
+  expectedVersion: number
+  rules?: string[]
+  eligibility?: string[]
+  featured?: boolean
+  capacityReductionReason?: string
+}
+
+export type RegistrationStatus = 'registered' | 'waitlisted' | 'withdrawn' | 'removed'
+
+export interface RegistrationRecord {
+  id: string
+  tournamentId: string
+  playerId: string
+  status: RegistrationStatus
+  reason?: string
+  createdAt: string
+  updatedAt: string
+  promotedAt?: string
+}
+
+export interface SchedulingConflict {
+  id: string
+  kind: 'tournament' | 'match'
+  aRef: string
+  bRef: string
+  label: string
+  startsAt: string
+  endsAt: string
+}
+
+/** Immutable published result table; snapshots are never edited in place. */
+export interface StandingSnapshot {
+  id: string
+  tournamentId: string
+  title: string
+  publishedAt: string
+  publishedBy: string
+  standings: Standing[]
+  immutable: true
 }

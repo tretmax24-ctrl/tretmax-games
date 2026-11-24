@@ -47,6 +47,8 @@ function tournament(
     checkedInPlayerIds: options.checkedIn ?? [],
     bracket: [],
     standings: [],
+    version: 1,
+    updatedAt: '2026-11-30T00:00:00Z',
   }
 }
 

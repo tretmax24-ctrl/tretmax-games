@@ -37,4 +37,8 @@ export const queryKeys = {
   checkInReceipt: (tournamentId: string) => ['check-in-receipt', tournamentId] as const,
   reminderPreferences: (playerId: string) => ['reminder-preferences', playerId] as const,
   dueReminders: ['due-reminders'] as const,
+  registrations: (tournamentId: string) => ['registrations', tournamentId] as const,
+  standingSnapshots: (tournamentId?: string) => ['standing-snapshots', tournamentId ?? 'all'] as const,
+  standingSnapshot: (id: string) => ['standing-snapshot', id] as const,
+  schedulingConflicts: (input?: object) => ['scheduling-conflicts', input ?? {}] as const,
 }

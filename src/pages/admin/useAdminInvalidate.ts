@@ -8,5 +8,9 @@ export function useAdminInvalidate() {
     queryClient.invalidateQueries({ queryKey: ['tournaments'] })
     queryClient.invalidateQueries({ queryKey: ['notifications'] })
     queryClient.invalidateQueries({ queryKey: ['matches'] })
+    queryClient.invalidateQueries({ queryKey: ['registrations'] })
+    queryClient.invalidateQueries({ queryKey: ['standing-snapshots'] })
+    queryClient.invalidateQueries({ queryKey: ['standing-snapshot'] })
+    queryClient.invalidateQueries({ queryKey: ['scheduling-conflicts'] })
   }
 }

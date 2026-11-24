@@ -13,6 +13,7 @@ import {
 } from './fixtures/admin'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
+import { findParticipantConflicts, findTournamentConflicts, toCsv } from '@/lib/scheduling'
 import { sleep, uid } from '@/lib/utils'
 import type {
   AdminMetrics,
@@ -26,9 +27,12 @@ import type {
   MatchParticipant,
   MatchStatus,
   Player,
+  RegistrationRecord,
   ReminderPreference,
   ReminderType,
   ResultSubmission,
+  Standing,
+  StandingSnapshot,
   RoomAssignment,
   ScheduledReminder,
   StaffAssignment,
@@ -39,6 +43,7 @@ import type {
   TeamStats,
   Tournament,
   TournamentStatus,
+  UpdateTournamentInput,
 } from '@/types'
 
 const STORAGE_KEY = 'tretmax:demo-state:v1'
@@ -97,6 +102,10 @@ interface PersistedState {
   /* Local workspace operations state */
   adminTournaments: Tournament[]
   tournamentStatusPatches: Record<string, TournamentStatus>
+  tournamentPatches: Record<string, Partial<Tournament>>
+  registrationRecords: RegistrationRecord[]
+  matchSchedules: Record<string, string>
+  standingSnapshots: StandingSnapshot[]
   submissions: ResultSubmission[]
   disputes: Dispute[]
   audit: AuditEntry[]
@@ -127,6 +136,10 @@ const defaultState = (): PersistedState => ({
   teamInvitations: [clone(seededInvitation)],
   adminTournaments: [],
   tournamentStatusPatches: {},
+  tournamentPatches: {},
+  registrationRecords: [],
+  matchSchedules: {},
+  standingSnapshots: [],
   submissions: seedSubmissions.map((item) => ({ ...item })),
   disputes: seedDisputes.map((item) => ({ ...item })),
   audit: seedAudit.map((item) => ({ ...item })),
@@ -170,6 +183,7 @@ function hydrateTournaments(state: PersistedState): Tournament[] {
       const registeredCount = state.registrations[tournament.id]?.length ?? tournament.registeredPlayerIds.length
       return {
         ...tournament,
+        ...(state.tournamentPatches[tournament.id] ?? {}),
         registeredPlayerIds: state.registrations[tournament.id] ?? tournament.registeredPlayerIds,
         checkedInPlayerIds: state.checkIns[tournament.id] ?? tournament.checkedInPlayerIds,
         currentParticipants: tournament.currentParticipants + (registeredCount - tournament.registeredPlayerIds.length),
@@ -293,6 +307,41 @@ function issueReceipt(state: PersistedState, tournamentId: string, playerId: str
   return receipt
 }
 
+const ACTIVE_REGISTRATION_STATUSES: RegistrationRecord['status'][] = ['registered', 'waitlisted']
+
+/** Legacy workspaces have no status rows; their existing entries are authoritative registrations. */
+function registrationRecords(state: PersistedState, tournament: Tournament): RegistrationRecord[] {
+  const stored = state.registrationRecords.filter((row) => row.tournamentId === tournament.id)
+  if (stored.length) {
+    return [...stored].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+  }
+  return tournament.registeredPlayerIds.map((playerId) => ({
+    id: `rr_${tournament.id}_${playerId}`,
+    tournamentId: tournament.id,
+    playerId,
+    status: 'registered' as const,
+    createdAt: tournament.updatedAt,
+    updatedAt: tournament.updatedAt,
+  }))
+}
+
+/** Registration records are authoritative; mirror them into the legacy arrays the UI already reads. */
+function saveRegistrationRecords(state: PersistedState, tournamentId: string, records: RegistrationRecord[]) {
+  state.registrationRecords = [
+    ...state.registrationRecords.filter((row) => row.tournamentId !== tournamentId),
+    ...records,
+  ]
+  const registered = records
+    .filter((row) => row.status === 'registered')
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .map((row) => row.playerId)
+  state.registrations[tournamentId] = registered
+  state.checkIns[tournamentId] = (state.checkIns[tournamentId] ?? []).filter((id) => registered.includes(id))
+}
+
+const playerLabel = (state: PersistedState, playerId: string) =>
+  hydratePlayers(state).find((item) => item.id === playerId)?.handle ?? playerId
+
 const reminderKey = (row: Pick<ScheduledReminder, 'type' | 'tournamentId' | 'matchId' | 'playerId' | 'dueAt'>) =>
   `${row.type}|${row.tournamentId}|${row.matchId ?? ''}|${row.playerId}|${row.dueAt}`
 
@@ -300,6 +349,14 @@ function requireOrganiser() {
   const role = currentActorRole()
   if (role !== 'admin' && role !== 'owner') {
     throw new Error('Only an organiser can manage room details')
+  }
+}
+
+/** Event operations use the same trusted session role as room management. */
+function requireTournamentManager(action: string) {
+  const role = currentActorRole()
+  if (role !== 'admin' && role !== 'owner') {
+    throw new Error(`Only an organiser can ${action}`)
   }
 }
 
@@ -853,8 +910,9 @@ export const mockRepository: Repository = {
       checkedInPlayerIds: [],
       bracket: [],
       standings: [],
-      createdAt: now,
-    } as Tournament
+      version: 1,
+      updatedAt: now,
+    }
     state.adminTournaments.unshift(tournament)
     pushAudit(state, {
       action: 'Tournament created',
@@ -865,6 +923,54 @@ export const mockRepository: Repository = {
     saveState(state)
     await this.scheduleReminders(tournament.id)
     return clone(tournament)
+  },
+
+  async updateTournamentAsAdmin(id, input: UpdateTournamentInput) {
+    await sleep(LATENCY)
+    requireTournamentManager('edit tournaments')
+    const state = loadState()
+    const before = hydrateTournaments(state).find((item) => item.id === id)
+    if (!before) throw new Error('Tournament not found')
+    if (input.expectedVersion !== before.version) {
+      throw new Error('Tournament changed while you were editing. Reload and try again.')
+    }
+    const title = input.title?.trim() ?? before.title
+    if (title.length < 4) throw new Error('Give the tournament a title of at least 4 characters.')
+    const startDate = input.startDate ?? before.startDate
+    const endDate = input.endDate ?? before.endDate
+    if (Date.parse(endDate) <= Date.parse(startDate)) {
+      throw new Error('End date must be after the start date.')
+    }
+    const capacity = input.maxParticipants ?? before.maxParticipants
+    if (!Number.isFinite(capacity) || capacity < 2) throw new Error('Capacity must be at least 2')
+    const reason = input.capacityReductionReason?.trim() ?? ''
+    const reduced = capacity < before.registeredPlayerIds.length
+    if (reduced && !reason) throw new Error('A capacity reduction reason is required.')
+
+    const patch: Partial<Tournament> = { version: before.version + 1, updatedAt: new Date().toISOString() }
+    for (const key of [
+      'title', 'description', 'gameId', 'format', 'scope', 'entryType', 'entryFee', 'prizePool',
+      'maxParticipants', 'region', 'registrationDeadline', 'startDate', 'endDate', 'checkInRequired',
+      'rules', 'eligibility', 'featured',
+    ] as const) {
+      if (input[key] !== undefined) (patch as Record<string, unknown>)[key] = input[key]
+    }
+    if (input.title !== undefined) patch.title = title
+    state.tournamentPatches[id] = { ...(state.tournamentPatches[id] ?? {}), ...patch }
+    const capacityNote = capacity < before.maxParticipants
+      ? ` · capacity ${before.maxParticipants} → ${capacity} · capacity reduction reason: ${reason || 'not provided'}`
+      : ''
+    pushAudit(state, {
+      action: 'Tournament updated',
+      target: title,
+      detail: `${before.title} → ${title} · version ${before.version} → ${patch.version}${capacityNote}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    for (const playerId of before.registeredPlayerIds) {
+      notify(playerId, 'tournament', 'Tournament details updated', `Details for ${title} changed. Review the event page.`)
+    }
+    return hydrateTournaments(loadState()).find((item) => item.id === id)!
   },
 
   async updateTournamentStatus(id, status) {
@@ -916,6 +1022,264 @@ export const mockRepository: Repository = {
     )
     await this.scheduleReminders(tournamentId)
     return hydrateTournaments(state).find((item) => item.id === tournamentId)!
+  },
+
+  /* ---------------- Entry management (local workspace) ---------------- */
+
+  async getRegistrations(tournamentId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    return clone(registrationRecords(state, tournament))
+  },
+
+  async adminAddRegistration(tournamentId, playerId, options) {
+    await sleep(LATENCY)
+    requireTournamentManager('manage registrations')
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    requirePlayer(state, playerId)
+    const records = registrationRecords(state, tournament)
+    if (records.some((row) => row.playerId === playerId && ACTIVE_REGISTRATION_STATUSES.includes(row.status))) {
+      throw new Error('That player is already registered or waitlisted')
+    }
+    const registeredCount = records.filter((row) => row.status === 'registered').length
+    const atCapacity = registeredCount >= tournament.maxParticipants
+    const override = Boolean(options?.overrideCapacity && atCapacity)
+    if (override) {
+      state.tournamentPatches[tournamentId] = {
+        ...(state.tournamentPatches[tournamentId] ?? {}),
+        maxParticipants: registeredCount + 1,
+      }
+    }
+    const now = new Date().toISOString()
+    records.push({
+      id: uid('rr'),
+      tournamentId,
+      playerId,
+      status: atCapacity && !override ? 'waitlisted' : 'registered',
+      createdAt: now,
+      updatedAt: now,
+    })
+    saveRegistrationRecords(state, tournamentId, records)
+    const label = playerLabel(state, playerId)
+    const status = records[records.length - 1].status
+    pushAudit(state, {
+      action: 'Registration added',
+      target: tournament.title,
+      detail: `${label} ${status}${override ? ' · capacity override' : ''}`,
+      tone: status === 'waitlisted' ? 'violet' : 'aqua',
+    })
+    saveState(state)
+    notify(playerId, 'registration', 'Registration updated by organiser', `${label}, you are ${status} for ${tournament.title}.`)
+    return hydrateTournaments(loadState()).find((item) => item.id === tournamentId)!
+  },
+
+  async adminRemoveRegistration(tournamentId, playerId, reason) {
+    await sleep(LATENCY)
+    requireTournamentManager('manage registrations')
+    if (!reason?.trim()) throw new Error('A removal reason is required.')
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    const records = registrationRecords(state, tournament)
+    const record = records.find((row) => row.playerId === playerId && ACTIVE_REGISTRATION_STATUSES.includes(row.status))
+    if (!record) throw new Error('That player is not actively registered for this tournament')
+    const label = playerLabel(state, playerId)
+    const now = new Date().toISOString()
+    record.status = 'removed'
+    record.reason = reason.trim()
+    record.updatedAt = now
+
+    // Fill the vacated seat from the oldest waitlisted entry, first come first served.
+    let promoted: RegistrationRecord | undefined
+    const registeredCount = records.filter((row) => row.status === 'registered').length
+    if (registeredCount < tournament.maxParticipants) {
+      promoted = records
+        .filter((row) => row.status === 'waitlisted')
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0]
+      if (promoted) {
+        promoted.status = 'registered'
+        promoted.promotedAt = now
+        promoted.updatedAt = now
+      }
+    }
+    saveRegistrationRecords(state, tournamentId, records)
+    pushAudit(state, {
+      action: 'Registration removed',
+      target: tournament.title,
+      detail: `${label} removed · ${reason.trim()}${promoted ? ` · promoted ${playerLabel(state, promoted.playerId)}` : ''}`,
+      tone: 'ember',
+    })
+    saveState(state)
+    notify(playerId, 'registration', 'Registration removed', `${label}, your spot at ${tournament.title} was removed. Reason: ${reason.trim()}`)
+    if (promoted) {
+      notify(
+        promoted.playerId,
+        'registration',
+        'Waitlist promotion',
+        `${playerLabel(state, promoted.playerId)} (${promoted.playerId}), you were promoted from the waitlist for ${tournament.title}.`,
+      )
+    }
+    return hydrateTournaments(loadState()).find((item) => item.id === tournamentId)!
+  },
+
+  async bulkCheckIn(tournamentId, playerIds) {
+    await sleep(LATENCY)
+    requireTournamentManager('check in players')
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    const records = registrationRecords(state, tournament)
+    const checkedIn = state.checkIns[tournamentId] ?? [...tournament.checkedInPlayerIds]
+    const unique = [...new Set(playerIds)]
+    let changed = false
+    for (const playerId of unique) {
+      if (!records.some((row) => row.playerId === playerId && row.status === 'registered')) {
+        throw new Error(`${playerLabel(state, playerId)} is not registered for this tournament`)
+      }
+      if (!checkedIn.includes(playerId)) {
+        checkedIn.push(playerId)
+        changed = true
+      }
+      issueReceipt(state, tournamentId, playerId)
+    }
+    state.checkIns[tournamentId] = checkedIn
+    if (changed) {
+      pushAudit(state, {
+        action: 'Bulk check-in',
+        target: tournament.title,
+        detail: `${unique.length} ${unique.length === 1 ? 'player' : 'players'} checked in`,
+        tone: 'aqua',
+      })
+    }
+    saveState(state)
+    return hydrateTournaments(loadState()).find((item) => item.id === tournamentId)!
+  },
+
+  async exportRegistrationsCsv(tournamentId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    const checkedIn = state.checkIns[tournamentId] ?? []
+    const rows = registrationRecords(state, tournament).map((row) => ({
+      playerId: row.playerId,
+      handle: playerLabel(state, row.playerId),
+      status: row.status,
+      registeredAt: row.createdAt,
+      checkedIn: checkedIn.includes(row.playerId) ? 'yes' : 'no',
+      reason: row.reason ?? '',
+    }))
+    return toCsv(rows)
+  },
+
+  async findSchedulingConflicts(input) {
+    await sleep(LATENCY / 2)
+    return findTournamentConflicts(hydrateTournaments(loadState()), input)
+  },
+
+  async findMatchConflicts(input) {
+    await sleep(LATENCY / 2)
+    return findParticipantConflicts(loadState().matches, input)
+  },
+
+  async scheduleMatch(matchId, scheduledAt) {
+    await sleep(LATENCY)
+    requireTournamentManager('schedule matches')
+    if (!Number.isFinite(Date.parse(scheduledAt))) throw new Error('Enter a valid schedule date')
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    match.scheduledAt = scheduledAt
+    state.matchSchedules[matchId] = scheduledAt
+    match.updatedAt = new Date().toISOString()
+    pushAudit(state, {
+      action: 'Match scheduled',
+      target: match.tournamentTitle,
+      detail: `${match.a?.label ?? 'TBD'} vs ${match.b?.label ?? 'TBD'} · ${scheduledAt}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    return clone(match)
+  },
+
+  async publishStandings(tournamentId, publishedBy) {
+    await sleep(LATENCY)
+    requireTournamentManager('publish standings')
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    if (state.standingSnapshots.some((row) => row.tournamentId === tournamentId)) {
+      throw new Error('Standings already published for this tournament')
+    }
+    let rows = clone(tournament.standings) as Standing[]
+    if (!rows.length) {
+      // No stored table: derive a simple table from completed matches so a
+      // finished event can still publish a meaningful snapshot.
+      const tally = new Map<string, { label: string; wins: number; losses: number }>()
+      for (const match of state.matches.filter((item) =>
+        item.tournamentId === tournamentId && item.status === 'completed')) {
+        for (const side of [match.a, match.b]) {
+          if (!side) continue
+          const entry = tally.get(side.id) ?? { label: side.label, wins: 0, losses: 0 }
+          entry[match.winnerId === side.id ? 'wins' : 'losses'] += 1
+          tally.set(side.id, entry)
+        }
+      }
+      rows = [...tally.entries()]
+        .map(([participantId, entry]) => ({ participantId, ...entry, points: entry.wins * 3 }))
+        .sort((a, b) => b.wins - a.wins || b.points - a.points)
+        .map((entry, index) => ({ ...entry, rank: index + 1 })) as Standing[]
+    }
+    const snapshot: StandingSnapshot = {
+      id: uid('snap'),
+      tournamentId,
+      title: tournament.title,
+      publishedAt: new Date().toISOString(),
+      publishedBy,
+      standings: rows,
+      immutable: true,
+    }
+    state.standingSnapshots.unshift(snapshot)
+    pushAudit(state, {
+      action: 'Standings published',
+      target: tournament.title,
+      detail: `snapshot ${snapshot.id} · ${snapshot.standings.length} rows · by ${publishedBy}`,
+      tone: 'volt',
+    })
+    saveState(state)
+    return clone(snapshot)
+  },
+
+  async getStandingSnapshot(id) {
+    await sleep(LATENCY / 2)
+    const snapshot = loadState().standingSnapshots.find((row) => row.id === id)
+    return snapshot ? clone(snapshot) : undefined
+  },
+
+  async getStandingSnapshots(tournamentId) {
+    await sleep(LATENCY / 2)
+    return clone(loadState().standingSnapshots)
+      .filter((row) => !tournamentId || row.tournamentId === tournamentId)
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  },
+
+  async exportStandingsCsv(snapshotId) {
+    await sleep(LATENCY / 2)
+    const snapshot = loadState().standingSnapshots.find((row) => row.id === snapshotId)
+    if (!snapshot) throw new Error('Snapshot not found')
+    const rows = snapshot.standings.map((row) => ({
+      rank: row.rank,
+      participantId: row.participantId,
+      label: row.label,
+      points: row.points,
+      wins: row.wins,
+      losses: row.losses,
+      prize: row.prize ?? '',
+    }))
+    return toCsv(rows)
   },
 
   /* ---------------- Matchups and contextual roles ---------------- */

@@ -332,4 +332,6 @@ export const tournaments: Tournament[] = seeds.map((seed) => ({
     ? bracket(seed.bracketLabels, [seed.startDate, '2026-09-13T10:00:00Z', '2026-09-14T10:00:00Z'])
     : [],
   standings: seed.standings ?? [],
+  version: 1,
+  updatedAt: seed.startDate,
 }))

@@ -6,9 +6,12 @@ import {
   mapGame,
   mapJoinDetails,
   mapPlayer,
+  mapRegistrationRecord,
   mapReminderPreference,
   mapRoomAssignment,
+  mapSchedulingConflict,
   mapScheduledReminder,
+  mapStandingSnapshot,
   mapTournament,
   type RepositoryClient,
 } from '@/data/supabaseRepository'
@@ -766,5 +769,113 @@ describe('Supabase repository mapping', () => {
     const sent = await repository.markReminderSent('rem_early')
     expect(sent.status).toBe('sent')
     expect(rpcLog).toEqual([{ name: 'mark_scheduled_reminder_sent', args: { p_id: 'rem_early' } }])
+  })
+
+  it('maps event-operation rows including immutable snapshot prize text', () => {
+    expect(mapRegistrationRecord({
+      id: 'rr_1', tournament_id: 't_kraken', player_id: 'p_you', status: 'waitlisted',
+      reason: 'Event full', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-21T10:00:00Z',
+      promoted_at: null,
+    })).toMatchObject({
+      id: 'rr_1', tournamentId: 't_kraken', playerId: 'p_you', status: 'waitlisted',
+      reason: 'Event full', createdAt: '2026-11-20T10:00:00Z',
+    })
+    expect(mapSchedulingConflict({
+      id: 'm_2', kind: 'match', a_ref: 'm_1', b_ref: 'm_2', label: 'Ace vs Nova',
+      starts_at: '2026-11-23T10:30:00Z', ends_at: '2026-11-23T12:00:00Z',
+    })).toMatchObject({ id: 'm_2', kind: 'match', label: 'Ace vs Nova' })
+
+    const snapshot = mapStandingSnapshot(
+      {
+        id: 'snap_1', tournament_id: 't_kraken', title: 'Kraken',
+        published_at: '2026-11-24T10:00:00Z', published_by: 'Operations Admin',
+      },
+      [
+        {
+          rank: 1, participant_id: 'p_you', label: 'KampalaKid', points: 12,
+          wins: 4, losses: 0, prize: 'UGX 500,000',
+        },
+      ],
+    )
+    expect(snapshot).toMatchObject({
+      id: 'snap_1', title: 'Kraken', publishedBy: 'Operations Admin', immutable: true,
+    })
+    expect(snapshot.standings[0].prize).toBe('UGX 500,000')
+  })
+
+  it('sends the optimistic-lock version and capacity reason through the publishable client', async () => {
+    const log: Operation[] = []
+    const tables: Tables = {
+      tournaments: [{
+        id: 't_kraken', game_id: 'codm', title: 'Kraken', description: 'Desc',
+        format: 'single-elimination', scope: 'solo', entry_type: 'free', entry_fee: 0,
+        prize_pool: 100, currency: 'UGX', region: 'Uganda', max_participants: 8,
+        registration_deadline: '2026-12-01T00:00:00Z', start_date: '2026-12-02T00:00:00Z',
+        end_date: '2026-12-03T00:00:00Z', status: 'registering', check_in_required: true,
+        featured: false, rules: [], eligibility: [], gradient: 'gradient', cover_pattern: 'grid',
+        version: 3, updated_at: '2026-11-01T00:00:00Z',
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, { log }))
+
+    const updated = await repository.updateTournamentAsAdmin('t_kraken', {
+      expectedVersion: 3,
+      title: 'Kraken Finals',
+      maxParticipants: 4,
+      capacityReductionReason: 'Fewer slots',
+    })
+
+    const write = log.find((entry) => entry.table === 'tournaments' && entry.op === 'update')
+    expect(write?.values).toMatchObject({
+      version: 3,
+      title: 'Kraken Finals',
+      max_participants: 4,
+      capacity_reduction_reason: 'Fewer slots',
+    })
+    expect(updated.version).toBe(3)
+  })
+
+  it('reads registration status from the authoritative 0012 table', async () => {
+    const tables: Tables = {
+      tournament_registration_records: [
+        {
+          id: 'rr_1', tournament_id: 't_kraken', player_id: 'p_you', status: 'registered',
+          created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z',
+        },
+        {
+          id: 'rr_2', tournament_id: 't_kraken', player_id: 'p_8', status: 'waitlisted',
+          created_at: '2026-11-21T10:00:00Z', updated_at: '2026-11-21T10:00:00Z',
+        },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const records = await repository.getRegistrations('t_kraken')
+
+    expect(records.map((row) => row.status)).toEqual(['registered', 'waitlisted'])
+    expect(records[1]).toMatchObject({ id: 'rr_2', playerId: 'p_8' })
+  })
+
+  it('surfaces publication RPC errors verbatim', async () => {
+    const rpcLog: RpcCall[] = []
+    const message = 'Standings already published for this tournament'
+    const tables: Tables = {
+      standings: [{ tournament_id: 't_kraken', rank: 1, participant_id: 'p_you', label: 'KampalaKid', points: 1 }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpcLog,
+      rpc: () => ({ data: null, error: { message } }),
+    }))
+
+    await expect(repository.publishStandings('t_kraken', 'Operations Admin'))
+      .rejects.toThrow(message)
+
+    expect(rpcLog).toEqual([{
+      name: 'publish_standings_snapshot',
+      args: {
+        p_tournament_id: 't_kraken',
+        p_standings: [{ rank: 1, participantId: 'p_you', label: 'KampalaKid', points: 1, wins: 0, losses: 0 }],
+      },
+    }])
   })
 })

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Plus, X } from 'lucide-react'
 import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
@@ -10,7 +11,7 @@ import { formatDateTime } from '@/lib/utils'
 import { AdminPanel, ActionMessage, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
 import { Badge, Button } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
-import type { CompetitionScope, GameId, TournamentFormat, TournamentStatus } from '@/types'
+import type { CompetitionScope, GameId, Tournament, TournamentFormat, TournamentStatus } from '@/types'
 
 interface TournamentDraft {
   title: string
@@ -27,9 +28,19 @@ interface TournamentDraft {
   startDate: string
   endDate: string
   checkInRequired: boolean
+  rulesText: string
+  eligibilityText: string
+  featured: boolean
+  expectedVersion: number
+  capacityReductionReason: string
 }
 
-const localInput = (offsetDays: number) => new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 16)
+const localInput = (iso: string) => {
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return ''
+  // `datetime-local` expects local wall time; shift off the UTC offset.
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
 
 const emptyDraft = (): TournamentDraft => ({
   title: '',
@@ -42,23 +53,79 @@ const emptyDraft = (): TournamentDraft => ({
   prizePool: '',
   maxParticipants: '32',
   region: 'Uganda',
-  registrationDeadline: localInput(5),
-  startDate: localInput(8),
-  endDate: localInput(10),
+  registrationDeadline: localInput(new Date(Date.now() + 5 * 86_400_000).toISOString()),
+  startDate: localInput(new Date(Date.now() + 8 * 86_400_000).toISOString()),
+  endDate: localInput(new Date(Date.now() + 10 * 86_400_000).toISOString()),
   checkInRequired: true,
+  rulesText: '',
+  eligibilityText: '',
+  featured: false,
+  expectedVersion: 1,
+  capacityReductionReason: '',
 })
+
+const draftFromTournament = (tournament: Tournament): TournamentDraft => ({
+  title: tournament.title,
+  description: tournament.description,
+  gameId: tournament.gameId,
+  format: tournament.format,
+  scope: tournament.scope,
+  entryType: tournament.entryType,
+  entryFee: String(tournament.entryFee),
+  prizePool: String(tournament.prizePool),
+  maxParticipants: String(tournament.maxParticipants),
+  region: tournament.region,
+  registrationDeadline: localInput(tournament.registrationDeadline),
+  startDate: localInput(tournament.startDate),
+  endDate: localInput(tournament.endDate),
+  checkInRequired: tournament.checkInRequired,
+  rulesText: tournament.rules.join('\n'),
+  eligibilityText: tournament.eligibility.join('\n'),
+  featured: tournament.featured,
+  expectedVersion: tournament.version,
+  capacityReductionReason: '',
+})
+
+const lines = (value: string) => value.split('\n').map((item) => item.trim()).filter(Boolean)
 
 const tournamentStatuses: TournamentStatus[] = ['registering', 'check-in', 'upcoming', 'live', 'completed']
 
 export function TournamentsScreen() {
   const invalidate = useAdminInvalidate()
   const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
+  const { data: snapshots } = useQuery({
+    queryKey: queryKeys.standingSnapshots(),
+    queryFn: () => repository.getStandingSnapshots(),
+  })
   const [showForm, setShowForm] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<TournamentDraft>(emptyDraft)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all')
   const [gameFilter, setGameFilter] = useState<GameId | 'all'>('all')
+
+  const editTarget = editingId ? tournaments?.find((item) => item.id === editingId) : undefined
+  const conflictInput = editingId
+    ? {
+        gameId: draft.gameId,
+        region: draft.region,
+        startsAt: new Date(draft.startDate).toISOString(),
+        endsAt: new Date(draft.endDate).toISOString(),
+        excludeTournamentId: editingId,
+      }
+    : undefined
+  const { data: conflicts } = useQuery({
+    queryKey: queryKeys.schedulingConflicts(conflictInput),
+    queryFn: () => repository.findSchedulingConflicts(conflictInput!),
+    enabled: Boolean(showForm && conflictInput),
+  })
+
+  const resetForm = () => {
+    setDraft(emptyDraft())
+    setEditingId(null)
+    setShowForm(false)
+  }
 
   const createMutation = useMutation({
     mutationFn: (input: TournamentDraft) =>
@@ -77,13 +144,46 @@ export function TournamentsScreen() {
         startDate: new Date(input.startDate).toISOString(),
         endDate: new Date(input.endDate).toISOString(),
         checkInRequired: input.checkInRequired,
+        rules: lines(input.rulesText),
+        eligibility: lines(input.eligibilityText),
       }),
     onSuccess: (created) => {
       invalidate()
-      setDraft(emptyDraft())
-      setShowForm(false)
+      resetForm()
       setError(null)
       setMessage(`${created.title} ${modeNote('created locally.', 'created in Supabase.')}`)
+    },
+    onError: (err: Error) => setError(err.message),
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: (input: TournamentDraft) =>
+      repository.updateTournamentAsAdmin(editingId!, {
+        expectedVersion: input.expectedVersion,
+        title: input.title,
+        description: input.description,
+        gameId: input.gameId,
+        format: input.format,
+        scope: input.scope,
+        entryType: input.entryType,
+        entryFee: Number(input.entryFee) || 0,
+        prizePool: Number(input.prizePool) || 0,
+        maxParticipants: Number(input.maxParticipants) || 32,
+        region: input.region,
+        registrationDeadline: new Date(input.registrationDeadline).toISOString(),
+        startDate: new Date(input.startDate).toISOString(),
+        endDate: new Date(input.endDate).toISOString(),
+        checkInRequired: input.checkInRequired,
+        rules: lines(input.rulesText),
+        eligibility: lines(input.eligibilityText),
+        featured: input.featured,
+        capacityReductionReason: input.capacityReductionReason,
+      }),
+    onSuccess: (updated) => {
+      invalidate()
+      resetForm()
+      setError(null)
+      setMessage(`${updated.title} saved at version ${updated.version}.`)
     },
     onError: (err: Error) => setError(err.message),
   })
@@ -98,8 +198,50 @@ export function TournamentsScreen() {
     onError: (err: Error) => setError(err.message),
   })
 
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => repository.publishStandings(id, 'Operations Admin'),
+    onSuccess: (snapshot) => {
+      invalidate()
+      setError(null)
+      setMessage(`${snapshot.title} standings published at ${snapshot.id}.`)
+    },
+    onError: (err: Error) => setError(err.message),
+  })
+
   const set = <K extends keyof TournamentDraft>(key: K, value: TournamentDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }))
+
+  const openEdit = (tournament: Tournament) => {
+    setMessage(null)
+    setError(null)
+    setEditingId(tournament.id)
+    setDraft(draftFromTournament(tournament))
+    setShowForm(true)
+  }
+
+  const reloadEvent = async () => {
+    if (!editingId) return
+    const fresh = await repository.getTournament(editingId)
+    if (fresh) setDraft(draftFromTournament(fresh))
+    setError(null)
+  }
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault()
+    setMessage(null)
+    setError(null)
+    if (draft.title.trim().length < 4) return setError('Give the tournament a title of at least 4 characters.')
+    if (new Date(draft.endDate) <= new Date(draft.startDate)) return setError('End date must be after the start date.')
+    if (editingId && editTarget) {
+      const capacity = Number(draft.maxParticipants) || 32
+      if (capacity < editTarget.registeredPlayerIds.length && !draft.capacityReductionReason.trim()) {
+        return setError('A capacity reduction reason is required.')
+      }
+      updateMutation.mutate(draft)
+      return
+    }
+    createMutation.mutate(draft)
+  }
 
   const health = deriveAdminAnalytics({ tournaments })
   const healthStats = [
@@ -118,6 +260,9 @@ export function TournamentsScreen() {
       (statusFilter === 'all' || event.status === statusFilter) &&
       (gameFilter === 'all' || event.gameId === gameFilter),
   )
+  const publishedByTournament = new Map((snapshots ?? []).map((snapshot) => [snapshot.tournamentId, snapshot]))
+  const isStale = error?.startsWith('Tournament changed while you were editing')
+  const isPending = createMutation.isPending || updateMutation.isPending
 
   return (
     <div className="space-y-6" data-admin-screen="tournaments">
@@ -135,7 +280,10 @@ export function TournamentsScreen() {
             {tournaments?.length ?? 0} events in {modeNote('the local catalogue', 'the Supabase catalogue')}
           </p>
         </div>
-        <Button size="sm" onClick={() => setShowForm((value) => !value)}>
+        <Button size="sm" onClick={() => {
+          if (showForm) resetForm()
+          else { setError(null); setMessage(null); setEditingId(null); setDraft(emptyDraft()); setShowForm(true) }
+        }}>
           {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           {showForm ? 'Close form' : 'Create tournament'}
         </Button>
@@ -152,26 +300,38 @@ export function TournamentsScreen() {
         </div>
       </AdminPanel>
 
-      <ActionMessage message={message} error={error} />
+      <ActionMessage message={message} error={isStale ? null : error} />
 
       {showForm && (
-        <form
-          className="glass-gradient p-6"
-          onSubmit={(event) => {
-            event.preventDefault()
-            setMessage(null)
-            if (draft.title.trim().length < 4) return setError('Give the tournament a title of at least 4 characters.')
-            if (new Date(draft.endDate) <= new Date(draft.startDate)) return setError('End date must be after the start date.')
-            createMutation.mutate(draft)
-          }}
-        >
+        <form className="glass-gradient p-6" onSubmit={submit}>
           <div className="mb-5 flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-volt/15 text-volt"><Plus className="h-4 w-4" /></span>
             <div>
-              <h3 className="font-display text-base font-bold text-white">New tournament</h3>
-              <p className="text-xs text-muted">{modeNote('Adds an event to the local workspace.', 'Adds an event to the Supabase tournament catalogue.')}</p>
+              <h3 className="font-display text-base font-bold text-white">{editingId ? 'Edit tournament' : 'New tournament'}</h3>
+              <p className="text-xs text-muted">
+                {editingId
+                  ? modeNote('Saves the edited event in this local workspace.', 'Saves the edited event in Supabase.')
+                  : modeNote('Adds an event to the local workspace.', 'Adds an event to the Supabase tournament catalogue.')}
+              </p>
             </div>
           </div>
+
+          {Boolean(conflicts?.length) && (
+            <p role="status" className="mb-4 rounded-xl border border-ember/30 bg-ember/10 px-4 py-3 text-xs text-ember">
+              Scheduling conflict: overlaps {conflicts![0].label}. You can still save.
+            </p>
+          )}
+          {isStale && (
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-ember/30 bg-ember/10 px-4 py-3">
+              <p role="alert" className="text-xs text-ember">
+                Tournament changed while you were editing. Reload and try again.
+              </p>
+              <Button type="button" size="sm" variant="outline-volt" onClick={() => void reloadEvent()}>
+                Reload event
+              </Button>
+            </div>
+          )}
+
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <label className="block md:col-span-2">
               <span className="mb-1.5 block text-xs font-medium text-white/60">Title</span>
@@ -213,7 +373,7 @@ export function TournamentsScreen() {
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-white/60">Max participants</span>
-              <input className="field" type="number" min="2" value={draft.maxParticipants} onChange={(event) => set('maxParticipants', event.target.value)} required />
+              <input className="field" type="number" min="1" value={draft.maxParticipants} onChange={(event) => set('maxParticipants', event.target.value)} required />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-white/60">Region</span>
@@ -235,14 +395,41 @@ export function TournamentsScreen() {
               <span className="mb-1.5 block text-xs font-medium text-white/60">Ends</span>
               <input className="field" type="datetime-local" value={draft.endDate} onChange={(event) => set('endDate', event.target.value)} required />
             </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-white/60">Rules (one per line)</span>
+              <textarea className="field min-h-[80px] resize-y" value={draft.rulesText} onChange={(event) => set('rulesText', event.target.value)} />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-white/60">Eligibility (one per line)</span>
+              <textarea className="field min-h-[80px] resize-y" value={draft.eligibilityText} onChange={(event) => set('eligibilityText', event.target.value)} />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-medium text-white/60">Expected version</span>
+              <input className="field numeric" readOnly aria-readonly="true" value={draft.expectedVersion} />
+            </label>
+            {editingId && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-white/60">Capacity reduction reason</span>
+                <input
+                  className="field"
+                  value={draft.capacityReductionReason}
+                  onChange={(event) => set('capacityReductionReason', event.target.value)}
+                  placeholder="Required when lowering capacity"
+                />
+              </label>
+            )}
             <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
               <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.checkInRequired} onChange={(event) => set('checkInRequired', event.target.checked)} />
               Require check-in before match day
             </label>
+            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
+              <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.featured} onChange={(event) => set('featured', event.target.checked)} />
+              Featured
+            </label>
           </div>
           <div className="mt-6 flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>Cancel</Button>
-            <Button type="submit" size="sm" loading={createMutation.isPending}>Create event</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={resetForm}>Cancel</Button>
+            <Button type="submit" size="sm" loading={isPending}>{editingId ? 'Save changes' : 'Create event'}</Button>
           </div>
         </form>
       )}
@@ -279,6 +466,7 @@ export function TournamentsScreen() {
                 <th className="px-4 py-3.5 font-semibold">Status</th>
                 <th className="px-4 py-3.5 font-semibold">Entries</th>
                 <th className="px-4 py-3.5 font-semibold">Starts</th>
+                <th className="px-4 py-3.5 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -312,6 +500,34 @@ export function TournamentsScreen() {
                       </div>
                     </td>
                     <td className="px-4 py-4 text-white/50">{formatDateTime(event.startDate)}</td>
+                    <td className="px-4 py-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" variant="outline-volt" aria-label={`Edit ${event.title}`} onClick={() => openEdit(event)}>
+                          Edit
+                        </Button>
+                        {publishedByTournament.has(event.id) ? (
+                          <Link
+                            to={`/standings/${publishedByTournament.get(event.id)!.id}`}
+                            className="text-xs text-volt hover:underline"
+                          >
+                            View standings
+                          </Link>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Publish standings for ${event.title}`}
+                            loading={publishMutation.isPending && publishMutation.variables === event.id}
+                            onClick={() => {
+                              setMessage(null)
+                              publishMutation.mutate(event.id)
+                            }}
+                          >
+                            Publish standings
+                          </Button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 )
               })}

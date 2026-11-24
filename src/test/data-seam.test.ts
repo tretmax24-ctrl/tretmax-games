@@ -68,4 +68,42 @@ describe('repository seam', () => {
     expect(supabase).toContain("client.rpc<Row[] | null>('schedule_tournament_reminders'")
     expect(supabase).toContain("client.rpc<Row | null>('mark_scheduled_reminder_sent'")
   })
+
+  it('defines the event-operations seam in both repositories', () => {
+    const contract = readFileSync(path.join(srcRoot, 'data/repository.ts'), 'utf8')
+    const mock = readFileSync(path.join(srcRoot, 'data/mockRepository.ts'), 'utf8')
+    const supabase = readFileSync(path.join(srcRoot, 'data/supabaseRepository.ts'), 'utf8')
+    const methods = [
+      'updateTournamentAsAdmin',
+      'getRegistrations',
+      'adminAddRegistration',
+      'adminRemoveRegistration',
+      'bulkCheckIn',
+      'exportRegistrationsCsv',
+      'findSchedulingConflicts',
+      'findMatchConflicts',
+      'scheduleMatch',
+      'publishStandings',
+      'getStandingSnapshot',
+      'getStandingSnapshots',
+      'exportStandingsCsv',
+    ]
+
+    for (const method of methods) {
+      expect(contract, `${method} must be on Repository`).toContain(`${method}(`)
+      expect(mock, `${method} must be implemented locally`).toContain(`async ${method}(`)
+      expect(supabase, `${method} must be implemented remotely`).toContain(`async ${method}(`)
+    }
+
+    for (const mapper of ['mapRegistrationRecord', 'mapSchedulingConflict', 'mapStandingSnapshot']) {
+      expect(supabase, `${mapper} must be exported`).toContain(`export const ${mapper}`)
+    }
+
+    expect(supabase).toContain("client.rpc<string>('publish_standings_snapshot'")
+    expect(supabase).not.toContain('service_role')
+    expect(supabase).not.toContain('auth.admin')
+    const client = readFileSync(path.join(srcRoot, 'lib/supabase.ts'), 'utf8')
+    expect(client).toContain('VITE_SUPABASE_PUBLISHABLE_KEY')
+    expect(client).not.toMatch(/SERVICE_ROLE|serviceRole/i)
+  })
 })

@@ -209,6 +209,160 @@ test.describe('Profile pictures', () => {
   })
 })
 
+test.describe('Event operations', () => {
+  const adminSession = { playerId: 'p_you', email: 'operator@tretmax.local', role: 'admin', handle: 'Operator' }
+
+  test('edits an event with a version guard and non-blocking conflict warning', async ({ page }) => {
+    test.slow()
+    await page.addInitScript((session) => {
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        tournamentPatches: {
+          t_kraken: { startDate: '2026-09-13T10:00:00Z', endDate: '2026-09-15T10:00:00Z' },
+        },
+      }))
+    }, adminSession)
+
+    await page.goto('/admin/tournaments')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('button', { name: 'Edit Volt Kraken Clash' }).click()
+    await expect(page.getByRole('heading', { name: 'Edit tournament' })).toBeVisible()
+
+    await expect(page.getByLabel('Expected version')).toHaveValue('1')
+    await expect(page.getByText('Rules (one per line)')).toBeVisible()
+    await expect(page.getByText('Eligibility (one per line)')).toBeVisible()
+    await expect(page.getByText('Featured')).toBeVisible()
+    await expect(page.getByText('Capacity reduction reason')).toBeVisible()
+    await expect(page.getByText('Scheduling conflict: overlaps Season 2 Championship. You can still save.')).toBeVisible()
+
+    await page.getByLabel('Title').fill('Volt Kraken Finals')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByText('Volt Kraken Finals saved at version 2.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit Volt Kraken Finals' })).toBeVisible()
+  })
+
+  test('manages registrations, waitlist, bulk check-in and CSV export', async ({ page }) => {
+    test.slow()
+    await page.addInitScript((session) => {
+      const at = '2026-11-20T10:00:00Z'
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        tournamentPatches: { t_kraken: { maxParticipants: 2 } },
+        registrationRecords: [
+          { id: 'rr_1', tournamentId: 't_kraken', playerId: 'p_you', status: 'registered', createdAt: at, updatedAt: at },
+          { id: 'rr_2', tournamentId: 't_kraken', playerId: 'p_6', status: 'registered', createdAt: at, updatedAt: at },
+          { id: 'rr_3', tournamentId: 't_kraken', playerId: 'p_8', status: 'waitlisted', createdAt: at, updatedAt: at },
+        ],
+      }))
+    }, adminSession)
+
+    await page.goto('/admin/registrations')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByLabel('Add player')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add registration' })).toBeVisible()
+    await expect(page.getByLabel('Override capacity')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Waitlist' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Promote p_8' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Check in selected' })).toBeVisible()
+
+    await page.getByLabel('Add player').selectOption('p_9')
+    await page.getByRole('button', { name: 'Add registration' }).click()
+    await expect(page.getByRole('button', { name: 'Promote p_9' })).toBeVisible()
+
+    await page.locator('#removal-p_6').fill('No show')
+    await page.getByRole('button', { name: 'Remove p_6' }).click()
+    await expect(page.getByText('Registration removed and waitlist updated.', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Promote p_8' })).toHaveCount(0)
+    await expect(page.getByLabel('Select p_8 for check-in')).toBeVisible()
+
+    await page.getByLabel('Select p_you for check-in').check()
+    await page.getByRole('button', { name: 'Check in selected' }).click()
+    await expect(page.getByText('Selected players checked in.', { exact: true }).first()).toBeVisible()
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export CSV' }).click()
+    expect((await downloadPromise).suggestedFilename()).toBe('registrations-t_kraken.csv')
+  })
+
+  test('warns about schedule overlaps without blocking the save', async ({ page }) => {
+    test.slow()
+    await page.addInitScript((session) => {
+      const match = {
+        tournamentId: 't_kraken', tournamentTitle: 'Volt Kraken Clash', gameId: 'codm',
+        round: 1, position: 0, matchType: 'solo', status: 'scheduled',
+        a: { id: 'p_you', label: 'KampalaKid', seed: 1, isTeam: false },
+        b: { id: 'p_6', label: 'Nova', seed: 2, isTeam: false },
+      }
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        matches: [
+          { ...match, id: 'm_e2e_1', scheduledAt: '2026-11-23T10:00:00Z' },
+          { ...match, id: 'm_e2e_2', scheduledAt: '2026-11-23T10:30:00Z' },
+        ],
+      }))
+    }, adminSession)
+
+    await page.goto('/admin/matches')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+    const schedule = page.getByLabel('Scheduled at for m_e2e_1')
+    await expect(schedule).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save schedule for m_e2e_1' })).toBeVisible()
+
+    await schedule.fill('2026-11-23T10:15')
+    await expect(page.getByText('Scheduling conflict: KampalaKid vs Nova overlaps this time.')).toBeVisible()
+    await page.getByRole('button', { name: 'Save schedule for m_e2e_1' }).click()
+    await expect(page.getByText('Schedule saved. Conflicts remain advisory.')).toBeVisible()
+  })
+
+  test('publishes standings, then opens the immutable snapshot as a visitor', async ({ page }) => {
+    test.slow()
+    await page.addInitScript((session) => {
+      if (localStorage.getItem('tretmax:e2e:seeded')) return
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        tournamentPatches: {
+          t_kraken: {
+            standings: [{
+              rank: 1, participantId: 'p_you', label: 'KampalaKid',
+              points: 12, wins: 4, losses: 0, prize: 'UGX 500,000',
+            }],
+          },
+        },
+      }))
+      localStorage.setItem('tretmax:e2e:seeded', '1')
+    }, adminSession)
+
+    await page.goto('/admin/tournaments')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('button', { name: 'Publish standings for Volt Kraken Clash' }).click()
+    const publishedLink = page.getByRole('link', { name: 'View standings' })
+    await expect(publishedLink).toBeVisible()
+    const snapshotHref = await publishedLink.getAttribute('href')
+    expect(snapshotHref).toMatch(/^\/standings\/snap_/)
+
+    await page.evaluate(() => localStorage.removeItem('tretmax:auth:v1'))
+    await page.goto(snapshotHref!)
+    await expect(page.getByRole('heading', { name: 'Published standings' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Volt Kraken Clash · Published', { exact: false })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'Prize' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Export standings CSV' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /edit/i })).toHaveCount(0)
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations.map((violation) => `${violation.id}: ${violation.nodes.length} node(s)`)).toEqual([])
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export standings CSV' }).click()
+    expect((await downloadPromise).suggestedFilename()).toBe(`standings-${snapshotHref!.split('/').pop()}.csv`)
+
+    await page.goto('/tournaments/t_kraken')
+    await expect(page.getByRole('heading', { name: 'Published standings' }).first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByRole('link', { name: 'View published table' })).toHaveAttribute('href', snapshotHref!)
+
+    await page.goto('/standings/snap_missing')
+    await expect(page.getByText('Standings not found')).toBeVisible({ timeout: 15_000 })
+  })
+})
+
 test.describe('Help centre', () => {
   test('loads publicly, filters answers, accepts keyboard focus and passes axe', async ({ page }) => {
     test.setTimeout(60_000)

@@ -244,6 +244,21 @@ export function TournamentDetailPage() {
     queryFn: () => repository.getCheckInReceipt(tournamentId, playerId!),
     enabled: Boolean(playerId),
   })
+  const { data: snapshots } = useQuery({
+    queryKey: queryKeys.standingSnapshots(tournamentId),
+    queryFn: () => repository.getStandingSnapshots(tournamentId),
+  })
+  const publishedSnapshot = snapshots?.[0]
+
+  const downloadStandings = async (snapshotId: string) => {
+    const csv = await repository.exportStandingsCsv(snapshotId)
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `standings-${snapshotId}.csv`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
 
   const copyText = async (value: string, onDone: (text: string) => void) => {
     try {
@@ -442,6 +457,21 @@ export function TournamentDetailPage() {
                   <StandingsTable standings={tournament.standings.slice(0, 3)} />
                 </Panel>
               )}
+              <Panel className="p-6">
+                <h2 className="font-display text-base font-semibold text-text">Published standings</h2>
+                {publishedSnapshot ? (
+                  <div className="mt-4 flex flex-wrap items-center gap-4">
+                    <Link to={`/standings/${publishedSnapshot.id}`} className="text-sm text-accent hover:underline">
+                      View published table
+                    </Link>
+                    <Button size="sm" variant="secondary" onClick={() => void downloadStandings(publishedSnapshot.id)}>
+                      Export standings CSV
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-muted">Standings will be published after the event finishes.</p>
+                )}
+              </Panel>
             </div>
 
             <div role="tabpanel" id="tabpanel-stages" aria-labelledby="tab-stages" hidden={tab !== 'stages'}>
@@ -663,9 +693,9 @@ function ParticipantChip({ id, players }: { id: string; players?: Array<{ id: st
   )
 }
 
-function StandingsTable({ standings, showPrize }: { standings: Standing[]; showPrize?: boolean }) {
+export function StandingsTable({ standings, showPrize }: { standings: Standing[]; showPrize?: boolean }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto" role="region" aria-label="Standings table" tabIndex={0}>
       <table className="w-full min-w-[420px] text-left text-sm">
         <thead>
           <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
@@ -711,7 +741,7 @@ function BracketView({
   rounds: number[]
 }) {
   if (!matches.length) {
-    return <EmptyState title="Bracket not generated" description="The bracket will appear once registration closes and the draw is made." />
+    return <EmptyState title="Bracket not generated" description="Sample bracket — real bracket generates after registration closes." />
   }
 
   const stageName = (round: number) => {

@@ -25,6 +25,77 @@ const statusFilters: Array<{ value: 'all' | MatchStatus; label: string }> = [
 ]
 
 const staffRefereeId = 'p_referee'
+const MATCH_SLOT_MS = 90 * 60 * 1000
+
+const toLocalInput = (iso: string) => {
+  const date = new Date(iso)
+  if (!Number.isFinite(date.getTime())) return ''
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+const toIsoOrUndefined = (value: string) => {
+  const parsed = new Date(value)
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : undefined
+}
+
+interface MatchScheduleControlProps {
+  match: Match
+  value: string
+  saving: boolean
+  onChange: (value: string) => void
+  onSave: () => void
+}
+
+/** Non-blocking participant conflict hint kept beside the schedule control. */
+function MatchScheduleControl({ match, value, saving, onChange, onSave }: MatchScheduleControlProps) {
+  const startsAt = toIsoOrUndefined(value)
+  const input = startsAt
+    ? {
+        participantIds: [match.a?.id, match.b?.id].filter((id): id is string => Boolean(id)),
+        startsAt,
+        endsAt: new Date(Date.parse(startsAt) + MATCH_SLOT_MS).toISOString(),
+        excludeMatchId: match.id,
+      }
+    : undefined
+  const { data: conflicts } = useQuery({
+    queryKey: queryKeys.schedulingConflicts(input),
+    queryFn: () => repository.findMatchConflicts(input!),
+    enabled: Boolean(input),
+  })
+  const conflict = conflicts?.[0]
+
+  return (
+    <div className="flex w-full flex-wrap items-end gap-2">
+      <div>
+        <label htmlFor={`schedule-${match.id}`} className="block text-[10px] uppercase tracking-wider text-white/40">
+          Scheduled at
+        </label>
+        <input
+          id={`schedule-${match.id}`}
+          aria-label={`Scheduled at for ${match.id}`}
+          className="field mt-1"
+          type="datetime-local"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </div>
+      <Button
+        size="sm"
+        variant="outline-volt"
+        aria-label={`Save schedule for ${match.id}`}
+        loading={saving}
+        onClick={onSave}
+      >
+        Save schedule
+      </Button>
+      {conflict && (
+        <p role="status" className="w-full text-[11px] text-ember">
+          Scheduling conflict: {conflict.label} overlaps this time.
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** Referee-controlled result verification for single-elimination matchups. */
 export function MatchesScreen() {
@@ -65,6 +136,7 @@ export function MatchesScreen() {
   const [selectedMatchIds, setSelectedMatchIds] = useState<string[]>([])
   const [roomMessage, setRoomMessage] = useState('')
   const [roomError, setRoomError] = useState('')
+  const [scheduleDraft, setScheduleDraft] = useState<Record<string, string>>({})
 
   const { data: roomAssignments } = useQuery({
     queryKey: queryKeys.rooms({ tournamentId: selected?.id }),
@@ -117,6 +189,14 @@ export function MatchesScreen() {
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: MatchStatus }) => repository.setMatchStatus(id, status),
     onSuccess: (_match, variables) => onSuccess(`Match marked ${variables.status}.`), onError,
+  })
+  const scheduleMutation = useMutation({
+    mutationFn: ({ id, scheduledAt }: { id: string; scheduledAt: string }) => repository.scheduleMatch(id, scheduledAt),
+    onSuccess: (updated) => {
+      setScheduleDraft((current) => ({ ...current, [updated.id]: toLocalInput(updated.scheduledAt) }))
+      onSuccess('Schedule saved. Conflicts remain advisory.')
+    },
+    onError,
   })
   const toIso = (value: string) => {
     const parsed = new Date(value)
@@ -367,6 +447,24 @@ export function MatchesScreen() {
                       <Button size="sm" aria-label={`Start match ${match.id}`} loading={startMutation.isPending} onClick={() => startMutation.mutate(match.id)}>Start match</Button>
                     )}
                   </>
+                )}
+
+                {canManage && (
+                  <MatchScheduleControl
+                    match={match}
+                    value={scheduleDraft[match.id] ?? toLocalInput(match.scheduledAt)}
+                    saving={scheduleMutation.isPending}
+                    onChange={(value) => setScheduleDraft((current) => ({ ...current, [match.id]: value }))}
+                    onSave={() => {
+                      const scheduledAt = toIsoOrUndefined(scheduleDraft[match.id] ?? toLocalInput(match.scheduledAt))
+                      if (!scheduledAt) {
+                        setError('Enter a valid schedule date')
+                        return
+                      }
+                      setMessage(null)
+                      scheduleMutation.mutate({ id: match.id, scheduledAt })
+                    }}
+                  />
                 )}
 
                 {canManage && canTransition(match, { type: 'submit-result' }) && (

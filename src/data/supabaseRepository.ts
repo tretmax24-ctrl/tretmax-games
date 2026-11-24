@@ -2,6 +2,7 @@ import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
 import { getLocalAvatar, setLocalAvatar } from '@/lib/localAvatar'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
+import { findParticipantConflicts, findTournamentConflicts, toCsv } from '@/lib/scheduling'
 import { uid } from '@/lib/utils'
 import type {
   ActivityItem,
@@ -23,13 +24,16 @@ import type {
   MatchStatus,
   Player,
   PlayerStats,
+  RegistrationRecord,
   ReminderPreference,
   ReminderType,
   ResultSubmission,
   RoomAssignment,
+  SchedulingConflict,
   ScheduledReminder,
   StaffAssignment,
   Standing,
+  StandingSnapshot,
   SubmitMatchResultInput,
   Team,
   TeamInvitation,
@@ -38,6 +42,7 @@ import type {
   Tournament,
   TournamentFilters,
   TournamentStatus,
+  UpdateTournamentInput,
 } from '@/types'
 
 type Row = Record<string, any>
@@ -368,17 +373,19 @@ export const mapScheduledReminder = (row: Row): ScheduledReminder => ({
   createdAt: row.created_at,
 })
 
-export const mapStanding = (row: Row): Standing => ({
-  rank: number(row.rank),
-  participantId: row.participant_id,
-  label: row.label,
-  points: number(row.points),
-  wins: number(row.wins),
-  losses: number(row.losses),
-  ...(formatPrize(row.prize_amount, row.prize_currency)
-    ? { prize: formatPrize(row.prize_amount, row.prize_currency) }
-    : {}),
-})
+export const mapStanding = (row: Row): Standing => {
+  const formattedPrize = formatPrize(row.prize_amount, row.prize_currency)
+  const prize = typeof row.prize === 'string' && row.prize.trim() ? row.prize : formattedPrize
+  return {
+    rank: number(row.rank),
+    participantId: row.participant_id,
+    label: row.label,
+    points: number(row.points),
+    wins: number(row.wins),
+    losses: number(row.losses),
+    ...(prize ? { prize } : {}),
+  }
+}
 
 interface PlayerContext {
   stats: Map<string, Row>
@@ -511,8 +518,43 @@ export const mapTournament = (row: Row, context: TournamentContext): Tournament 
     checkedInPlayerIds: checkIns.map((item) => item.player_id),
     bracket: brackets.map(mapBracketMatch),
     standings: standings.map(mapStanding),
+    version: number(row.version) || 1,
+    updatedAt: String(row.updated_at ?? row.start_date ?? new Date(0).toISOString()),
   }
 }
+
+/** Registration status lives in the new 0012 table, never the legacy composite-PK table. */
+export const mapRegistrationRecord = (row: Row): RegistrationRecord => ({
+  id: row.id,
+  tournamentId: row.tournament_id,
+  playerId: row.player_id,
+  status: row.status,
+  ...(row.reason ? { reason: row.reason } : {}),
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  ...(row.promoted_at ? { promotedAt: row.promoted_at } : {}),
+})
+
+export const mapSchedulingConflict = (row: Row): SchedulingConflict => ({
+  id: row.id,
+  kind: row.kind === 'match' ? 'match' : 'tournament',
+  aRef: row.a_ref,
+  bRef: row.b_ref,
+  label: row.label,
+  startsAt: row.starts_at,
+  endsAt: row.ends_at,
+})
+
+/** Snapshot rows are published by construction; clients never mutate them. */
+export const mapStandingSnapshot = (row: Row, rows: Row[] = []): StandingSnapshot => ({
+  id: row.id,
+  tournamentId: row.tournament_id,
+  title: row.title,
+  publishedAt: row.published_at,
+  publishedBy: row.published_by,
+  standings: sortedBy(rows, (a, b) => number(a.rank) - number(b.rank)).map(mapStanding),
+  immutable: true,
+})
 
 export function createSupabaseRepository(client: RepositoryClient): Repository {
   const loadPlayerContext = async (): Promise<PlayerContext> => {
@@ -535,15 +577,28 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
   }
 
   const loadTournamentContext = async (): Promise<TournamentContext> => {
-    const [registrations, checkIns, brackets, standings] = await Promise.all([
+    const [registrations, records, checkIns, brackets, standings] = await Promise.all([
       client.from('tournament_registrations').select('*'),
+      client.from('tournament_registration_records').select('*'),
       client.from('tournament_check_ins').select('*'),
       client.from('bracket_matches').select('*'),
       client.from('standings').select('*'),
     ])
+    const legacyRows = requireRows(registrations)
+    const statusRows = requireRows(records)
+    const waitlisted = new Set(statusRows
+      .filter((row) => row.status === 'waitlisted')
+      .map((row) => String(row.player_id)))
+    const registered = statusRows.filter((row) => row.status === 'registered')
+    const merged = legacyRows.filter((row) => !waitlisted.has(String(row.player_id)))
+    for (const row of registered) {
+      if (!merged.some((item) => String(item.player_id) === String(row.player_id))) {
+        merged.push({ player_id: row.player_id, registered_at: row.created_at, tournament_id: row.tournament_id })
+      }
+    }
 
     return {
-      registrations: group(requireRows(registrations), (row) => row.tournament_id),
+      registrations: group(merged, (row) => row.tournament_id),
       checkIns: group(requireRows(checkIns), (row) => row.tournament_id),
       brackets: group(requireRows(brackets), (row) => row.tournament_id),
       standings: group(requireRows(standings), (row) => row.tournament_id),
@@ -1275,6 +1330,241 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     async updateTournamentStatus(id: string, status: TournamentStatus) {
       requireMutation(await client.from('tournaments').update({ status }).eq('id', id))
       return hydratedTournament(id)
+    },
+
+    /**
+     * The 0012 trigger compares the client's `version` to the stored version:
+     * equal means no intervening edit, and the trigger increments it. Any
+     * mismatch raises the exact stale-edit error, which `requireMutation`
+     * surfaces verbatim. No RLS bypass or service-role client is involved.
+     */
+    async updateTournamentAsAdmin(id: string, input: UpdateTournamentInput) {
+      const update: Row = { version: input.expectedVersion }
+      const fields: Record<string, keyof UpdateTournamentInput> = {
+        title: 'title', description: 'description', game_id: 'gameId', format: 'format',
+        scope: 'scope', entry_type: 'entryType', entry_fee: 'entryFee', prize_pool: 'prizePool',
+        max_participants: 'maxParticipants', region: 'region',
+        registration_deadline: 'registrationDeadline', start_date: 'startDate', end_date: 'endDate',
+        check_in_required: 'checkInRequired', rules: 'rules', eligibility: 'eligibility',
+        featured: 'featured',
+      }
+      for (const [column, key] of Object.entries(fields)) {
+        const value = input[key]
+        if (value !== undefined) update[column] = value
+      }
+      if (input.capacityReductionReason?.trim()) {
+        update.capacity_reduction_reason = input.capacityReductionReason.trim()
+      }
+      requireMutation(await client.from('tournaments').update(update).eq('id', id))
+      return hydratedTournament(id)
+    },
+
+    async getRegistrations(tournamentId: string) {
+      const rows = requireRows(await client
+        .from('tournament_registration_records')
+        .select('*')
+        .eq('tournament_id', tournamentId)
+        .order('created_at', { ascending: true }))
+      return rows.map(mapRegistrationRecord)
+    },
+
+    async adminAddRegistration(tournamentId: string, playerId: string, options) {
+      const [tournament, records] = await Promise.all([
+        hydratedTournament(tournamentId),
+        this.getRegistrations(tournamentId),
+      ])
+      const active = records.filter((row) => ['registered', 'waitlisted'].includes(row.status))
+      if (active.some((row) => row.playerId === playerId)) {
+        throw new Error('That player is already registered or waitlisted')
+      }
+      const registeredCount = records.filter((row) => row.status === 'registered').length
+      const atCapacity = registeredCount >= tournament.maxParticipants
+      const override = Boolean(options?.overrideCapacity && atCapacity)
+      if (override) {
+        requireMutation(await client.from('tournaments').update({
+          max_participants: registeredCount + 1,
+        }).eq('id', tournamentId))
+      }
+      const now = new Date().toISOString()
+      const status = atCapacity && !override ? 'waitlisted' : 'registered'
+      requireMutation(await client.from('tournament_registration_records').insert({
+        id: uid('rr'),
+        tournament_id: tournamentId,
+        player_id: playerId,
+        status,
+        created_at: now,
+        updated_at: now,
+      }))
+      await notify({
+        playerId,
+        type: 'registration',
+        title: 'Registration updated by organiser',
+        body: `You are ${status} for ${tournament.title}.`,
+      })
+      return hydratedTournament(tournamentId)
+    },
+
+    async adminRemoveRegistration(tournamentId: string, playerId: string, reason: string) {
+      if (!reason?.trim()) throw new Error('A removal reason is required.')
+      const [tournament, records] = await Promise.all([
+        hydratedTournament(tournamentId),
+        this.getRegistrations(tournamentId),
+      ])
+      const record = records.find((row) =>
+        row.playerId === playerId && ['registered', 'waitlisted'].includes(row.status))
+      if (!record) throw new Error('That player is not actively registered for this tournament')
+      const now = new Date().toISOString()
+      requireMutation(await client.from('tournament_registration_records').update({
+        status: 'removed', reason: reason.trim(), updated_at: now,
+      }).eq('id', record.id))
+      requireMutation(await client.from('tournament_check_ins')
+        .delete().eq('tournament_id', tournamentId).eq('player_id', playerId))
+      const registeredCount = records.filter((row) => row.status === 'registered').length
+      const promoted = registeredCount - 1 < tournament.maxParticipants
+        ? records
+            .filter((row) => row.status === 'waitlisted')
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0]
+        : undefined
+      if (promoted) {
+        requireMutation(await client.from('tournament_registration_records').update({
+          status: 'registered', promoted_at: now, updated_at: now,
+        }).eq('id', promoted.id))
+      }
+      await notify({
+        playerId,
+        type: 'registration',
+        title: 'Registration removed',
+        body: `Your spot at ${tournament.title} was removed. Reason: ${reason.trim()}`,
+      })
+      if (promoted) {
+        await notify({
+          playerId: promoted.playerId,
+          type: 'registration',
+          title: 'Waitlist promotion',
+          body: `You were promoted from the waitlist for ${tournament.title}.`,
+        })
+      }
+      return hydratedTournament(tournamentId)
+    },
+
+    async bulkCheckIn(tournamentId: string, playerIds: string[]) {
+      const [tournament, registered] = await Promise.all([
+        hydratedTournament(tournamentId),
+        client.from('tournament_registration_records')
+          .select('player_id,status').eq('tournament_id', tournamentId),
+      ])
+      const existing = new Set(requireRows(registered)
+        .filter((row) => row.status === 'registered')
+        .map((row) => String(row.player_id)))
+      const unique = [...new Set(playerIds)]
+      for (const playerId of unique) {
+        if (!tournament.registeredPlayerIds.includes(playerId)) {
+          throw new Error('Only registered players can be checked in')
+        }
+        if (existing.has(playerId)) continue
+        requireMutation(await client.from('tournament_check_ins').insert({
+          tournament_id: tournamentId, player_id: playerId,
+        }))
+      }
+      await this.scheduleReminders(tournamentId)
+      return hydratedTournament(tournamentId)
+    },
+
+    async exportRegistrationsCsv(tournamentId: string) {
+      const [records, checkIns, players] = await Promise.all([
+        this.getRegistrations(tournamentId),
+        client.from('tournament_check_ins').select('player_id').eq('tournament_id', tournamentId),
+        client.from('players').select('id, handle'),
+      ])
+      const checkedIn = new Set(requireRows(checkIns).map((row) => String(row.player_id)))
+      const handles = new Map(requireRows(players).map((row) => [String(row.id), String(row.handle)]))
+      return toCsv(records.map((row) => ({
+        playerId: row.playerId,
+        handle: handles.get(row.playerId) ?? row.playerId,
+        status: row.status,
+        registeredAt: row.createdAt,
+        checkedIn: checkedIn.has(row.playerId) ? 'yes' : 'no',
+        reason: row.reason ?? '',
+      })))
+    },
+
+    async findSchedulingConflicts(input) {
+      const tournaments = await loadTournamentRows()
+      return findTournamentConflicts(tournaments.map((row) => ({
+        ...mapTournament(row, {
+          registrations: new Map(), checkIns: new Map(), brackets: new Map(), standings: new Map(),
+        }),
+      })), input)
+    },
+
+    async findMatchConflicts(input) {
+      return findParticipantConflicts(await loadMatches(), input)
+    },
+
+    async scheduleMatch(matchId: string, scheduledAt: string) {
+      if (!Number.isFinite(Date.parse(scheduledAt))) throw new Error('Enter a valid schedule date')
+      const match = requireOne(await client.from('matches').select('*').eq('id', matchId).maybeSingle())
+      if (!match) throw new Error('Match not found')
+      requireMutation(await client.from('matches').update({
+        scheduled_at: scheduledAt, updated_at: new Date().toISOString(),
+      }).eq('id', matchId))
+      await this.scheduleReminders(String(match.tournament_id))
+      return mapMatch({ ...match, scheduled_at: scheduledAt })
+    },
+
+    async publishStandings(tournamentId: string, publishedBy: string) {
+      const standingsRows = requireRows(await client
+        .from('standings').select('*').eq('tournament_id', tournamentId).order('rank', { ascending: true }))
+      const standings = sortedBy(standingsRows, (a, b) => number(a.rank) - number(b.rank)).map(mapStanding)
+      if (!client.rpc) throw new Error('Standings publication is not available for this client')
+      const result = await client.rpc<string>('publish_standings_snapshot', {
+        p_tournament_id: tournamentId,
+        p_standings: standings,
+      })
+      throwIfError(result.error)
+      const id = String(result.data)
+      return {
+        id,
+        tournamentId,
+        title: (await hydratedTournament(tournamentId)).title,
+        publishedAt: new Date().toISOString(),
+        publishedBy,
+        standings,
+        immutable: true,
+      }
+    },
+
+    async getStandingSnapshot(id: string) {
+      const row = requireOne(await client.from('standings_snapshots').select('*').eq('id', id).maybeSingle())
+      if (!row) return undefined
+      const rows = requireRows(await client.from('standings_snapshot_rows')
+        .select('*').eq('snapshot_id', id).order('rank', { ascending: true }))
+      return mapStandingSnapshot(row, rows)
+    },
+
+    async getStandingSnapshots(tournamentId?: string) {
+      let query = client.from('standings_snapshots').select('*')
+      if (tournamentId) query = query.eq('tournament_id', tournamentId)
+      const rows = requireRows(await query.order('published_at', { ascending: false }))
+      return Promise.all(rows.map(async (row) => {
+        const snapshotRows = requireRows(await client.from('standings_snapshot_rows')
+          .select('*').eq('snapshot_id', String(row.id)).order('rank', { ascending: true }))
+        return mapStandingSnapshot(row, snapshotRows)
+      }))
+    },
+
+    async exportStandingsCsv(snapshotId: string) {
+      const snapshot = await this.getStandingSnapshot(snapshotId)
+      if (!snapshot) throw new Error('Snapshot not found')
+      return toCsv(snapshot.standings.map((row) => ({
+        rank: row.rank,
+        participantId: row.participantId,
+        label: row.label,
+        points: row.points,
+        wins: row.wins,
+        losses: row.losses,
+        prize: row.prize ?? '',
+      })))
     },
 
     async adminCheckIn(tournamentId: string, playerId: string) {

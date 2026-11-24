@@ -19,6 +19,7 @@ const TournamentsPage = lazy(() => import('@/pages/TournamentsPage').then((m) =>
 const TournamentDetailPage = lazy(() =>
   import('@/pages/TournamentsPage').then((m) => ({ default: m.TournamentDetailPage })),
 )
+const StandingsPage = lazy(() => import('@/pages/StandingsPage').then((m) => ({ default: m.StandingsPage })))
 const LeaderboardsPage = lazy(() => import('@/pages/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage })))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
@@ -82,6 +83,7 @@ function AppRoutes() {
           <Route path="/games/:gameId" element={<GameDetailPage />} />
           <Route path="/tournaments" element={<TournamentsPage />} />
           <Route path="/tournaments/:tournamentId" element={<TournamentDetailPage />} />
+          <Route path="/standings/:snapshotId" element={<StandingsPage />} />
           <Route path="/leaderboards" element={<LeaderboardsPage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/help" element={<HelpPage />} />

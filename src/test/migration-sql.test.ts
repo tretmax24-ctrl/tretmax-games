@@ -285,4 +285,102 @@ describe('Supabase migration chain', () => {
     expect(sql).toMatch(/server-side scheduling \(pg_cron\/Edge Function\) is deferred in this release/i)
     expect(sql).toMatch(/local tab timer/i)
   })
+
+  it('versions tournaments and stores authoritative registration records in 0012', () => {
+    expect(migrationFiles).toContain('0012_tournament_editing_entries.sql')
+    const sql = readMigration('0012_tournament_editing_entries.sql')
+
+    expect(sql).toContain('information_schema.columns')
+    for (const column of ['version', 'updated_at', 'rules', 'eligibility', 'capacity_reduction_reason']) {
+      expect(sql, column).toMatch(new RegExp(`column_name\\s*=\\s*'${column}'`))
+    }
+    expect(sql).toContain('add column version integer not null default 1')
+    expect(sql).toContain('add column updated_at timestamptz not null default now()')
+    expect(sql).toContain('add column rules text[]')
+    expect(sql).toContain('add column eligibility text[]')
+    expect(sql).toContain('add column capacity_reduction_reason text')
+
+    expect(sql).toContain('create table if not exists public.tournament_registration_records')
+    expect(sql).toContain('id text primary key')
+    expect(sql).toContain('tournament_id text not null references public.tournaments(id)')
+    expect(sql).toContain('player_id text not null references public.players(id)')
+    expect(sql).toContain("status text not null check (status in ('registered', 'waitlisted', 'withdrawn', 'removed'))")
+    for (const column of ['reason text', 'created_at timestamptz', 'updated_at timestamptz', 'promoted_at timestamptz']) {
+      expect(sql, column).toContain(column)
+    }
+    expect(sql).toContain('create unique index if not exists idx_tournament_registration_records_active')
+    expect(sql).toContain('on public.tournament_registration_records (tournament_id, player_id)')
+    expect(sql).toContain("where status in ('registered', 'waitlisted')")
+
+    // The legacy composite key and check-in FK are deliberately left intact.
+    expect(sql).not.toContain('alter table public.tournament_registrations')
+    expect(sql).not.toContain('alter table public.tournament_check_ins')
+    expect(sql).not.toContain('drop table')
+
+    expect(sql).toContain('alter table public.tournament_registration_records enable row level security')
+    expect(sql).toContain('drop policy if exists "Admins update tournaments" on public.tournaments;')
+    expect(sql).toContain('create policy "Managers update tournaments" on public.tournaments for update to authenticated')
+    expect(sql).toContain('private.is_tournament_manager(id)')
+    expect(sql).toContain('create policy "Managers read registration records"')
+    expect(sql).toContain('create policy "Players read own registration records"')
+    expect(sql).toContain('player_id = (select current_player_id())')
+    expect(sql).toContain('create trigger trg_tournament_optimistic_lock')
+    expect(sql).toContain('before update on public.tournaments')
+    expect(sql).toContain("raise exception 'Tournament changed while you were editing'")
+    expect(sql).toContain('new.max_participants < old.max_participants')
+    expect(sql).toContain("raise exception 'A capacity reduction reason is required.'")
+    expect(sql).toContain('new.version := old.version + 1')
+    expect(sql).toContain("capacity reduction reason: '")
+    expect(sql).toContain('create trigger trg_audit_tournament_edits')
+    expect(sql).toContain('create trigger trg_audit_registration_changes')
+    expect(sql).toContain('execute function private.write_audit()')
+    expect(sql).toContain('set search_path = pg_catalog, private, public')
+
+    expect(sql).toContain('grant select, insert, update on public.tournaments to authenticated;')
+    expect(sql).toContain('grant select, insert, update, delete on public.tournament_registration_records to authenticated;')
+    expect(sql).toContain('grant all on public.tournament_registration_records to service_role;')
+    expect(sql).not.toMatch(/grant\s+[^\n]*tournament_registration_records[^\n]*to\s+anon/i)
+    expect(sql).toContain('revoke delete on public.tournaments from authenticated;')
+  })
+
+  it('publishes immutable standings snapshots through one atomic RPC in 0013', () => {
+    expect(migrationFiles).toContain('0013_standings_snapshots.sql')
+    const sql = readMigration('0013_standings_snapshots.sql')
+
+    expect(sql).toContain('create table if not exists public.standings_snapshots')
+    expect(sql).toContain('id text primary key')
+    expect(sql).toContain('tournament_id text not null unique references public.tournaments(id)')
+    expect(sql).toContain('published_by text not null')
+    expect(sql).toContain('create table if not exists public.standings_snapshot_rows')
+    expect(sql).toContain('snapshot_id text not null references public.standings_snapshots(id) on delete cascade')
+    expect(sql).toContain('primary key (snapshot_id, rank)')
+    expect(sql).toContain('create index if not exists idx_standings_snapshots_tournament on public.standings_snapshots (tournament_id)')
+    expect(sql).toContain("comment on table public.standings_snapshots is 'Snapshots are immutable; publish a new version instead'")
+
+    for (const table of ['standings_snapshots', 'standings_snapshot_rows']) {
+      expect(sql, table).toContain(`alter table public.${table} enable row level security`)
+      expect(sql, table).toContain(`create policy "Public read ${table}"`)
+      expect(sql, table).toContain(`grant select on public.${table} to anon, authenticated;`)
+      expect(sql, table).toContain(`grant all on public.${table} to service_role;`)
+      expect(sql, table).not.toMatch(new RegExp(`grant\\s+(insert|update|delete)[^\\n]*${table}[^\\n]*to\\s+(anon|authenticated)`, 'i'))
+      expect(sql, table).not.toMatch(new RegExp(`create policy[^\\n]*${table}[^\\n]*for\\s+(insert|update|delete)`, 'i'))
+    }
+
+    expect(sql).toContain('create or replace function public.publish_standings_snapshot(p_tournament_id text, p_standings jsonb)')
+    expect(sql).toContain('returns text')
+    expect(sql).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(sql).toContain('select private.is_tournament_manager(p_tournament_id)')
+    expect(sql).toContain("raise exception 'Not allowed to publish standings for this tournament'")
+    expect(sql).toContain("raise exception 'Standings already published for this tournament'")
+    expect(sql).toContain('from auth.users u')
+    expect(sql).toContain('jsonb_array_elements')
+    expect(sql).toContain('insert into public.standings_snapshots')
+    expect(sql).toContain('insert into public.standings_snapshot_rows')
+    expect(sql).toContain('revoke all on function public.publish_standings_snapshot(text, jsonb) from public, anon;')
+    expect(sql).toContain('grant execute on function public.publish_standings_snapshot(text, jsonb) to authenticated;')
+
+    expect(sql).toContain('create trigger trg_audit_standings_publication')
+    expect(sql).toContain('after insert on public.standings_snapshots')
+    expect(sql).toContain('execute function private.write_audit()')
+  })
 })

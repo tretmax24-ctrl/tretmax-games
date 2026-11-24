@@ -10,6 +10,9 @@ import type {
   DisputeStatus,
   Game,
   JoinDetails,
+  RegistrationRecord,
+  SchedulingConflict,
+  StandingSnapshot,
   LeaderboardEntry,
   Match,
   MatchStatus,
@@ -22,6 +25,7 @@ import type {
   StaffAssignment,
   SubmitMatchResultInput,
   Team,
+  UpdateTournamentInput,
   TeamInvitation,
   TeamMembership,
   TeamStats,
@@ -81,8 +85,34 @@ export interface Repository {
   getDisputes(): Promise<Dispute[]>
   updateDisputeStatus(id: string, status: DisputeStatus, resolutionNote?: string): Promise<Dispute>
   createTournamentAsAdmin(input: CreateTournamentInput): Promise<Tournament>
+  updateTournamentAsAdmin(id: string, input: UpdateTournamentInput): Promise<Tournament>
   updateTournamentStatus(id: string, status: TournamentStatus): Promise<Tournament>
   adminCheckIn(tournamentId: string, playerId: string): Promise<Tournament>
+
+  /* Event operations. Authorization is re-checked by RLS in Supabase mode. */
+  getRegistrations(tournamentId: string): Promise<RegistrationRecord[]>
+  adminAddRegistration(tournamentId: string, playerId: string, options?: { overrideCapacity?: boolean }): Promise<Tournament>
+  adminRemoveRegistration(tournamentId: string, playerId: string, reason: string): Promise<Tournament>
+  bulkCheckIn(tournamentId: string, playerIds: string[]): Promise<Tournament>
+  exportRegistrationsCsv(tournamentId: string): Promise<string>
+  findSchedulingConflicts(input: {
+    gameId?: string
+    region?: string
+    startsAt: string
+    endsAt: string
+    excludeTournamentId?: string
+  }): Promise<SchedulingConflict[]>
+  findMatchConflicts(input: {
+    participantIds: string[]
+    startsAt: string
+    endsAt: string
+    excludeMatchId?: string
+  }): Promise<SchedulingConflict[]>
+  scheduleMatch(matchId: string, scheduledAt: string): Promise<Match>
+  publishStandings(tournamentId: string, publishedBy: string): Promise<StandingSnapshot>
+  getStandingSnapshot(id: string): Promise<StandingSnapshot | undefined>
+  getStandingSnapshots(tournamentId?: string): Promise<StandingSnapshot[]>
+  exportStandingsCsv(snapshotId: string): Promise<string>
 
   /* Matchups and contextual roles. Authorization is re-checked by Postgres
      RLS/policies in Supabase mode; mock mode simulates the same rules. */
