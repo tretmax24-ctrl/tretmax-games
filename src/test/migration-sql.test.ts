@@ -793,4 +793,11 @@ describe('Task 9 account migrations', () => {
       expect(sql17).toMatch(/profile rows are not touched/i)
     }
   })
+
+  it('writes onboarding audits with the player as target in 0017', () => {
+    expect(sql17).toContain('create or replace function private.write_onboarding_audit()')
+    expect(sql17).toContain('for each row execute function private.write_onboarding_audit()')
+    expect(sql17).toContain('new.player_id')
+    expect(sql17).toContain("'Onboarding progress updated'")
+  })
 })

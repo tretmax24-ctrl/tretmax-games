@@ -117,6 +117,48 @@ describe('settings page', () => {
       .toHaveBeenCalledWith('p_you', 'Student ID STD-42'))
   })
 
+  it('uses only the signed-in player\'s verification status and review note', async () => {
+    const ownRequest: VerificationRequest = {
+      id: 'vr_own',
+      playerId: 'p_you',
+      proofNote: 'My own reference',
+      status: 'approved',
+      submittedAt: '2026-11-19T10:00:00.000Z',
+      reviewedAt: '2026-11-20T10:00:00.000Z',
+      reviewNote: 'My proof was accepted',
+      reviewerId: 'p_owner',
+    }
+    const otherRequest: VerificationRequest = {
+      id: 'vr_other',
+      playerId: 'p_2',
+      proofNote: 'Another player reference',
+      status: 'pending',
+      submittedAt: '2026-11-21T10:00:00.000Z',
+    }
+    vi.mocked(repository.getVerificationRequests).mockResolvedValue([otherRequest, ownRequest])
+    render(wrap())
+
+    expect(await screen.findByText('My proof was accepted')).toBeInTheDocument()
+    expect(screen.getByText('approved')).toBeInTheDocument()
+    expect(screen.queryByText('Another player reference')).not.toBeInTheDocument()
+    expect(screen.queryByText('A verification request is already pending')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit verification request' })).toBeEnabled()
+  })
+
+  it('shows no request when only another player has a pending request', async () => {
+    vi.mocked(repository.getVerificationRequests).mockResolvedValue([{
+      ...pendingRequest,
+      id: 'vr_other_only',
+      playerId: 'p_2',
+      proofNote: 'Another player proof',
+    }])
+    render(wrap())
+
+    expect(await screen.findByText('Not submitted')).toBeInTheDocument()
+    expect(screen.queryByText('A verification request is already pending')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit verification request' })).toBeEnabled()
+  })
+
   it('downloads JSON and CSV exports with the documented filenames', async () => {
     const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:tretmax')
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})

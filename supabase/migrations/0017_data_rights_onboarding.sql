@@ -56,11 +56,48 @@ revoke all on public.onboarding_progress from anon;
 grant select, insert, update on public.onboarding_progress to authenticated;
 grant all on public.onboarding_progress to service_role;
 
+-- The shared audit writer derives its target from tournament_id/id columns,
+-- neither of which exists here. Use a dedicated writer so progress audits are
+-- attributed to the player instead of the placeholder dash.
+create or replace function private.write_onboarding_audit() returns trigger
+language plpgsql security definer set search_path = pg_catalog, private, public as $$
+declare
+  actor_name text;
+begin
+  select coalesce(pl.handle, p.display_name, u.email, 'System')
+    into actor_name
+    from auth.users u
+    left join public.profiles p on p.user_id = u.id
+    left join public.players pl on pl.id = p.player_id
+   where u.id = (select auth.uid());
+
+  insert into public.audit_entries (id, at, actor, action, target, detail, tone)
+  values (
+    'au_' || replace(gen_random_uuid()::text, '-', ''),
+    now(),
+    coalesce(actor_name, 'System'),
+    'Onboarding progress updated',
+    new.player_id,
+    format(
+      'profile=%s, team=%s, tournament=%s, check-in=%s',
+      new.profile_completed,
+      new.team_joined,
+      new.tournament_entered,
+      new.checked_in
+    ),
+    'aqua'
+  );
+  return new;
+end;
+$$;
+
 drop trigger if exists trg_audit_onboarding_progress on public.onboarding_progress;
 create trigger trg_audit_onboarding_progress
   after insert or update of profile_completed, team_joined, tournament_entered, checked_in
   on public.onboarding_progress
-  for each row execute function private.write_audit();
+  for each row execute function private.write_onboarding_audit();
+
+revoke all on function private.write_onboarding_audit() from public, anon, authenticated;
 
 -- Public reads must hide soft-deleted players. 0001 is never edited in place.
 drop policy if exists "Public read players" on public.players;

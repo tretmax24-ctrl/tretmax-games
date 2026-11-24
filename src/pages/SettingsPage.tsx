@@ -73,7 +73,8 @@ export function SettingsPage() {
     return <div className="mx-auto max-w-5xl px-4 py-16"><CardSkeleton /></div>
   }
 
-  const latest: VerificationRequest | undefined = requests[0]
+  const ownRequests = requests.filter((request) => request.playerId === playerId)
+  const latest: VerificationRequest | undefined = ownRequests[0]
   const pending = latest?.status === 'pending'
 
   const refresh = async () => {

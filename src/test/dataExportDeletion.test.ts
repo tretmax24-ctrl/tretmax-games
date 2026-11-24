@@ -65,6 +65,27 @@ describe('own data export', () => {
     expect(data.teams.every((team: any) => !team.memberIds.includes('p_2') || team.memberIds.includes('p_you'))).toBe(true)
   })
 
+  it('does not export another player\'s notifications from JSON or CSV', async () => {
+    await mockRepository.submitVerificationRequest('p_you', 'My own proof')
+    const ownNotification = (await mockRepository.getNotifications())[0]
+    await mockRepository.submitVerificationRequest('p_2', 'Another player proof')
+    const otherNotification = (await mockRepository.getNotifications())
+      .find((item) => item.id !== ownNotification.id)!
+
+    expect(ownNotification.id).toBeTruthy()
+    expect(otherNotification.id).toBeTruthy()
+
+    const json = await mockRepository.exportOwnData('p_you', 'json')
+    const csv = await mockRepository.exportOwnData('p_you', 'csv')
+
+    expect(json).toContain(ownNotification.id)
+    expect(csv).toContain(ownNotification.id)
+    expect(json).not.toContain(otherNotification.id)
+    expect(json).not.toContain(otherNotification.body)
+    expect(csv).not.toContain(otherNotification.id)
+    expect(csv).not.toContain(otherNotification.body)
+  })
+
   it('emits CSV rows with a section column', async () => {
     const csv = await mockRepository.exportOwnData('p_you', 'csv')
 

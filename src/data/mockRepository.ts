@@ -109,7 +109,7 @@ interface PersistedState {
   registrations: Record<string, string[]>
   checkIns: Record<string, string[]>
   playerPatches: Record<string, Partial<Player>>
-  notifications: AppNotification[]
+  notifications: ScopedAppNotification[]
   teams: Team[]
   teamInvitations: TeamInvitation[]
   /* Local workspace operations state */
@@ -150,7 +150,7 @@ const defaultState = (): PersistedState => ({
   registrations: {},
   checkIns: {},
   playerPatches: {},
-  notifications: seedNotifications.map((item) => ({ ...item })),
+  notifications: seedNotifications.map((item) => ({ ...item, playerId: currentPlayerId })),
   teams: seedTeams.map((item) => clone(item)),
   teamInvitations: [clone(seededInvitation)],
   adminTournaments: [],
@@ -225,7 +225,10 @@ function hydratePlayers(state: PersistedState): Player[] {
   return seedPlayers.map((player) => ({ ...clone(player), ...(state.playerPatches[player.id] ?? {}) }))
 }
 
-function pushNotification(state: PersistedState, notification: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) {
+type ScopedAppNotification = AppNotification & { playerId?: string }
+type NewScopedNotification = Omit<AppNotification, 'id' | 'createdAt' | 'read'> & { playerId: string }
+
+function pushNotification(state: PersistedState, notification: NewScopedNotification) {
   state.notifications.unshift({
     ...notification,
     id: uid('n'),
@@ -242,7 +245,7 @@ function pushNotification(state: PersistedState, notification: Omit<AppNotificat
 function notify(playerId: string, type: AppNotification['type'], title: string, body: string) {
   if (playerId === currentActorId()) return
   const state = loadState()
-  pushNotification(state, { type, title, body })
+  pushNotification(state, { playerId, type, title, body })
   saveState(state)
 }
 
@@ -498,10 +501,7 @@ function ownExportData(state: PersistedState, playerId: string) {
     teams: state.teams.filter((team) => teamIds.has(team.id)).map((team) => clone(team)),
     registrations,
     checkedIn,
-    notifications: clone(state.notifications).filter((item) =>
-      !(item as AppNotification & { playerId?: string }).playerId ||
-      (item as AppNotification & { playerId?: string }).playerId === playerId,
-    ),
+    notifications: clone(state.notifications).filter((item) => item.playerId === playerId),
     matches: clone(state.matches).filter((match) =>
       [match.a?.id, match.b?.id, match.submittedBy].includes(playerId) ||
       (match.a?.isTeam === false && match.a?.id === playerId) ||
@@ -556,6 +556,7 @@ export const mockRepository: Repository = {
     registered.push(playerId)
     state.registrations[id] = registered
     pushNotification(state, {
+      playerId,
       type: 'registration',
       title: 'Registration confirmed',
       body: `You are in for ${tournament.title}. Watch your check-in deadline.`,
@@ -585,6 +586,7 @@ export const mockRepository: Repository = {
     state.checkIns[id] = checkedIn
     issueReceipt(state, id, playerId)
     pushNotification(state, {
+      playerId,
       type: 'checkin',
       title: 'Check-in complete',
       body: `Your spot at ${tournament.title} is confirmed.`,
@@ -660,6 +662,7 @@ export const mockRepository: Repository = {
       teamIds: [...(hydratePlayers(state).find((p) => p.id === input.captainId)?.teamIds ?? []), team.id],
     }
     pushNotification(state, {
+      playerId: input.captainId,
       type: 'team',
       title: 'Team created',
       body: `${team.name} is ready. Invite your teammates to get started.`,
@@ -698,6 +701,7 @@ export const mockRepository: Repository = {
     }
     state.teamInvitations.unshift(invitation)
     pushNotification(state, {
+      playerId: team.captainId,
       type: 'team',
       title: 'Team invitation',
       body: `${invitee.handle} was invited to ${team.name}. They have seven days to respond.`,
@@ -734,6 +738,7 @@ export const mockRepository: Repository = {
     invitation.respondedAt = new Date().toISOString()
     if (accept) syncTeamMembership(state, team, invitee, true)
     pushNotification(state, {
+      playerId: team.captainId,
       type: 'team',
       title: 'Team invitation',
       body: `${invitee.handle} ${accept ? 'accepted' : 'declined'} your invitation to ${team.name}.`,
@@ -803,6 +808,7 @@ export const mockRepository: Repository = {
         : item,
     )
     pushNotification(state, {
+      playerId: currentActorId(),
       type: 'team',
       title: 'Captaincy transferred',
       body: `${player.handle} is now captain of ${team.name}.`,
@@ -848,6 +854,7 @@ export const mockRepository: Repository = {
   async createNotification(input) {
     const state = loadState()
     pushNotification(state, {
+      playerId: input.playerId,
       type: input.type,
       title: input.title,
       body: input.body,
@@ -1250,6 +1257,7 @@ export const mockRepository: Repository = {
       tone: 'aqua',
     })
     pushNotification(state, {
+      playerId,
       type: 'checkin',
       title: 'Check-in confirmed by organiser',
       body: `Your spot at ${tournament.title} is confirmed.`,

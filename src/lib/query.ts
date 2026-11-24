@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
+import type { VerificationStatus } from '@/types'
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -44,7 +45,7 @@ export const queryKeys = {
   approvals: (status?: string) => ['admin', 'approvals', status ?? 'all'] as const,
   auditExport: (filter?: object) => ['admin', 'audit-export', filter ?? {}] as const,
   refereeConflicts: (matchId?: string, refereeId?: string) => ['referee-conflicts', matchId ?? 'all', refereeId ?? 'all'] as const,
-  verificationRequests: (status?: string) => ['verification-requests', status ?? 'all'] as const,
-  ownData: (format?: string) => ['own-data', format ?? 'json'] as const,
+  verificationRequests: (status?: VerificationStatus) => ['verification-requests', status ?? 'all'] as const,
+  ownData: (format?: 'json' | 'csv') => ['own-data', format ?? 'json'] as const,
   onboarding: (playerId?: string) => ['onboarding', playerId ?? 'me'] as const,
 }
