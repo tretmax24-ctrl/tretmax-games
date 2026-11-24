@@ -57,7 +57,7 @@ Migrations live in `supabase/migrations/` and are applied in order:
 | `0016_account_privacy_verification.sql` | Privacy columns, handle uniqueness, verification requests and review guards |
 | `0017_data_rights_onboarding.sql` | Soft delete/anonymise, onboarding progress and dedicated audit writer |
 
-Apply all **seventeen** migrations (`0001`–`0017`) in filename order to a fresh project; each is idempotent. Migration numbers are frozen: do not renumber, reuse or edit historical migrations in place. Environments that already applied a pre-fix revision of `0014` must re-apply/repair it through the normal migration workflow so the retrofit default, ordered `revoke insert`, column-limited grant and requester SELECT policy converge. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
+Apply all **seventeen** migrations (`0001`–`0017`) in filename order to a fresh project. `0001` is a one-time baseline (`create table public.games`) and is not safely re-runnable; `0002`–`0017` are idempotent forward fixes. Migration numbers are frozen: do not renumber, reuse or edit historical migrations in place. Environments that already applied a pre-fix revision of `0014` must re-apply/repair it through the normal migration workflow so the retrofit default, ordered `revoke insert`, column-limited grant and requester SELECT policy converge. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
 
 ### Local reminders and expired staff roles
 

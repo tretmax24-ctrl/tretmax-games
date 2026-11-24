@@ -1,8 +1,9 @@
 # Money integration handoff
 
-**Status: PAUSED — intentionally not implemented.** The application is feature-complete for the
-free-entry release. Real-money collection and payouts are the next separately approved phase and
-must not be enabled in this build.
+**Status: PAUSED — intentionally not implemented.** The free-entry baseline is complete; the
+current post-MVP phase still has deferred scope listed in [known-unfinished.md](known-unfinished.md).
+Real-money collection and payouts are the next separately approved phase and must not be enabled in
+this build.
 
 This document is the handoff seam. It records exactly what exists today, where a future money
 adapter plugs in, and the gates that must be cleared before any money code is written.
