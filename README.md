@@ -13,13 +13,21 @@ The app runs in one of two explicitly selected modes. **Local workspace** (defau
 - Tournament discovery with search and filters (game, format, status, entry type)
 - Tournament detail with registration, check-in, bracket and standings views
 - Single-elimination brackets generated from registrations, with check-in → result submission → referee review → completed lifecycle; unverified scores, evidence and notes stay out of public reads
+- Immutable published standings snapshots with a public `/standings/:snapshotId` view, CSV export and required bracket copy
+- Tournament editing with version checks, authoritative registration records, waitlist promotion, bulk check-in, registration CSV export and scheduling-conflict warnings
+- Teams listing, team creation, captain-managed invitations, roster changes, captain transfer and basic derived team statistics
+- Public help centre at `/help` with a searchable six-topic FAQ and a `mailto:support@tretmax.games` support entry
+- Notification centre with read/unread state, explicit refresh and real recipient delivery for registration, check-in, results, disputes and team events (trusted database triggers in Supabase mode; RLS-blocked cross-player inserts from the browser are deliberately skipped)
+- Room/lobby assignment, join windows, copyable join links and once-per-player check-in receipts; join visibility is derived from trusted session/RLS facts and ignores any caller-supplied `isAdmin` hint
+- Reminder preferences with a local-tab 60-second due ticker (no server scheduler is configured in this release)
+- Governance: filtered audit CSV/JSON export, owner-gated approvals and tournament deletion, scoped staff expiry with an explicit revoke RPC, and referee conflict-of-interest checks
+- Account settings at `/settings`: profile privacy, text-reference verification requests, own-data JSON/CSV export, typed-delete soft delete/anonymise, and a dashboard onboarding checklist
 - Global/per-game leaderboards with transparent rank-point math
-- Teams listing and team creation
-- Notification centre with read/unread state and explicit refresh
-- Role-based operations access from account role plus repository staff/team assignments
+- Role-based operations access from account role plus repository staff/team assignments; the eight `AdminModule` values are unchanged and owner-only approvals/legacy tabs sit behind `OwnerRoute`
 - Profile pictures cropped in the browser; stored in the local workspace, or on this device in Supabase mode
-- Operations console: overview, tournaments, players, matches, finance, content, staff, settings, plus result/dispute/audit tools and a local/server-backed audit trail
-- Supabase mode: tables, Row Level Security, auth-linked roles, server-enforced tournament rules, and counters derived from stored rows
+- Operations console: overview, tournaments, players, matches, finance, content, staff, settings, plus result/dispute/audit/approval tools and a local/server-backed audit trail
+- Supabase mode: tables, Row Level Security, auth-linked roles, scoped `SECURITY DEFINER` helpers, server-enforced tournament rules, and counters derived from stored rows
+- **Demo-only payments surfaces:** a signed-in `/wallet` route with deposit/withdrawal simulation, display-only provider placeholders, prize-credit status, a demo entry-fee debit before registration on paid events, and a read-only finance demo ledger. All of these are local/mock state, not money movement.
 - Purposeful, one-shot motion that honours `prefers-reduced-motion`
 
 ## Stack
@@ -49,7 +57,7 @@ npm run analyze    # build with an interactive bundle report in dist/stats.html
 
 Screens are route-level code-split. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled, and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test e2e/visual.spec.ts --update-snapshots"` on Windows — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs against the local workspace.
 
-Full verification, in order: `npm test`, `npm run typecheck`, `npm run build`, `npm audit --omit=dev`, `git diff --check`, then `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test --config=playwright.debug.config.ts --reporter=line"` (isolated port 5174, no stale-server reuse). There is no `lint` script in this repository.
+Full verification, in order: `npm test`, `npm run typecheck`, `npm run build`, `git diff --check`, `git diff --check e491cdc..HEAD`, `npm audit --omit=dev`, then `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test --config=playwright.debug.config.ts --reporter=line"` (isolated port 5174, no stale-server reuse). `npm run e2e` above is a convenience script; the full gate uses the debug config. There is no `lint` script in this repository.
 
 ## Supabase mode
 
@@ -70,8 +78,9 @@ See [docs/setup.md](docs/setup.md) for migrations and environment details.
 - Counts, statuses and metrics shown in the UI are computed from repository records or explicit local workspace state.
 - The bundled competition catalogue is the seed content for the offline workspace; Supabase mode reads the project's rows.
 - Finance and content modules are read-only/configuration views; publishing and money movement are deferred.
-- Wallet/payments are **not active**. No deposits, withdrawals or payouts occur, and no money tables exist.
-- Tournament entry fees and prize pools are descriptive configuration only — they are never charged.
+- The `/wallet` route, the `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` placeholders, deposit/withdrawal simulation, the demo entry-fee debit, prize-credit status and the finance `Demo ledger` are **demo/mock only**. They are persisted in browser `localStorage` under `tretmax:payments-demo:v1`; `PAYMENTS_ENABLED` is hard-coded `false` with no environment switch or shipped UI able to turn it on. The wallet banner reads "Demo only — no money moves. No payment provider is connected."
+- No payment provider, SDK, API call, secret, webhook, payout, refund, money table or privileged finance action exists. Tournament entry fees and prize pools remain descriptive configuration; the "pay" control only debits the local demo ledger before registration.
+- Supabase Storage avatar upload, privacy/terms pages, automated anti-cheat beyond referee conflict checks, evidence file upload, chat/push/email, alternate bracket formats and a server-side reminder scheduler remain deferred. See [docs/known-unfinished.md](docs/known-unfinished.md).
 
 See [docs/known-unfinished.md](docs/known-unfinished.md) for the explicit list of deferred work.
 

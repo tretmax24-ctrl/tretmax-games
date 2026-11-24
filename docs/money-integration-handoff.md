@@ -13,23 +13,28 @@ adapter plugs in, and the gates that must be cleared before any money code is wr
   refunds and payouts as **R25 — won't have in the initial free-entry release**.
 - `SPEC-001` §1 requires financial architecture to be prepared but real money processing disabled
   until providers, verification, reconciliation, compliance and operational controls are completed.
-- The owner instruction for this repository is explicit: **no payments, wallets, ledgers, transaction
-  tables, or payment secrets**. Nothing in this build violates that boundary.
+- The owner instruction for this repository is explicit: **no live payments, real money tables,
+  provider connections or payment secrets**. The only wallet/ledger code is a browser-local demo
+  shell with `PAYMENTS_ENABLED = false`; nothing in this build violates that boundary.
 
 ## What exists today
 
 | Concern | Current state | Location |
 |---|---|---|
-| Entry fees / prize pools | Descriptive configuration only; never charged | `src/data/fixtures/tournaments.ts`, `src/types/index.ts` |
-| Currency formatting | Read-only `formatCurrency` helper, default `UGX` | `src/lib/utils.ts` |
-| Paid-event disclosure | “Entry fees are recorded against the event. No charges are made in this workspace.” | `src/pages/TournamentsPage.tsx` |
+| Entry fees / prize pools | Descriptive configuration only; never charged by a provider | `src/data/fixtures/tournaments.ts`, `src/types/index.ts` |
+| Currency formatting | Read-only `formatCurrency` helper, default `UGX` (the wallet renders zero as `UGX 0` itself) | `src/lib/utils.ts`, `src/pages/WalletPage.tsx` |
+| Paid-event disclosure | “Entry fees are recorded against the event. No charges are made in this workspace.” The paid-event control is `Pay entry fee (demo)` and debits only the local demo ledger before registration | `src/pages/TournamentsPage.tsx`, `src/lib/demoPayments.ts` |
 | Admin disclosure | “Fees and prize pools are descriptive only.” | `src/pages/admin/TournamentsScreen.tsx`, `src/pages/admin/OverviewScreen.tsx` |
-| Read-only disclosure | “Read-only in this release” on finance and content; the shell names the active data source without a sample-data banner | `src/pages/admin/FinanceScreen.tsx`, `src/pages/admin/ContentScreen.tsx`, `src/components/layout/AppShell.tsx` |
-| Environment contract | Only the Supabase publishable key is read; no payment credential is accepted | `README.md`, `src/lib/supabase.ts`, `src/test/env-contract.test.ts` |
-| Data contract | `Repository` has no finance method; no money table exists in local or Supabase mode | `src/data/repository.ts`, `supabase/` |
+| Demo wallet route | Signed-in `/wallet` with local deposit/withdrawal simulation, display-only `MTN Mobile Money — coming soon` / `Airtel Money — coming soon` text, a hard-coded `PAYMENTS_ENABLED = false` note and a prize-credit status derived from local ledger history. Banner: “Demo only — no money moves. No payment provider is connected.” | `src/pages/WalletPage.tsx`, `src/lib/demoPayments.ts`, `src/test/walletPage.test.tsx`, `src/test/walletRoute.test.tsx` |
+| Demo finance ledger | Read-only `Demo ledger` on `/admin/finance`: local balance plus six recent mock transactions; no provider, payout or real balance | `src/pages/admin/FinanceScreen.tsx`, `src/test/adminOperationsScreens.test.tsx` |
+| Read-only disclosure | “Read-only in this release” on content; the shell names the active data source without a sample-data banner | `src/pages/admin/ContentScreen.tsx`, `src/components/layout/AppShell.tsx` |
+| Environment contract | Only the Supabase publishable key is read; no payment credential is accepted and no env flag can enable payments | `README.md`, `src/lib/supabase.ts`, `src/test/env-contract.test.ts` |
+| Data contract | `Repository` has no money/provider method. The demo ledger is `localStorage` state, not a Supabase table. No payment tables, money columns or provider SDK exist in local or Supabase mode | `src/data/repository.ts`, `src/lib/demoPayments.ts`, `supabase/` |
 
-There is **no** wallet UI, payment intent, ledger, payout, refund, or transaction table in this
-repository. Do not add one until the release gate below is signed off.
+The wallet, demo entry-fee simulation, prize-credit status and finance demo ledger are a **demo
+shell only**. There is no payment intent, real ledger, payout, refund, provider connection or
+transaction table in this repository. The type-only `payout-config` approval action is a placeholder
+with no UI. Do not add real money machinery until the release gate below is signed off.
 
 ## Integration seam (when approved)
 
@@ -60,12 +65,15 @@ repository. Do not add one until the release gate below is signed off.
 ## Non-goals for this phase
 
 - Do not introduce a runtime dependency for a payment SDK.
-- Do not add money columns to `tournaments` or any existing table.
+- Do not add money columns to `tournaments` or any existing table (existing whole-`bigint` UGX fee/pool fields are descriptive config).
 - Do not change the local-workspace default or make any screen require a payment provider.
-- Do not present donation, tip, top-up, withdrawal or payout UI.
-- Do not replace the descriptive entry-fee/prize-pool copy with live balances.
+- Do not present **live** donation, tip, top-up, withdrawal or payout UI. The existing wallet simulation is explicitly labelled demo and persists only in browser storage.
+- Do not replace the descriptive entry-fee/prize-pool copy with live balances. The `Demo ledger` and `Prize credited (demo)` status are mock reflections of that local ledger, not real balances or transfers.
+- Do not add a provider connection, webhook, secret, payout/refund flow or privileged Auth/Finance action to the demo shell.
 
 ## Sign-off
 
-This repository is handed off **feature-complete for the free-entry release and waiting for money
-integration**. No further product work is pending in this phase.
+This repository is handed off with the post-MVP competition surfaces implemented and the money
+integration gate still **PAUSED**. Deferred product work (scheduler, Storage upload, privacy/terms
+pages, automated anti-cheat, evidence upload, chat/push/email, alternate brackets and manual WCAG
+audit) is listed in [known-unfinished.md](known-unfinished.md); none of it implies live money.

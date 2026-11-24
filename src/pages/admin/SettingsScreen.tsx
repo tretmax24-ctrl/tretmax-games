@@ -25,7 +25,7 @@ export function SettingsScreen() {
         <AdminPanel title="Money integration" subtitle="Status of the paused payment seam" action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-white/40" />}>
           <p className="text-sm font-semibold text-white">Paused</p>
           <p className="mt-2 text-xs leading-relaxed text-white/50">
-            No wallets, ledgers, transaction tables or payment credentials exist in this build. Finance is read-only.
+            Live money integration is paused. The wallet and ledger are browser-local demos only; no provider, real balance, transaction table or payment credential is connected. Finance configuration is read-only.
           </p>
           <Link to="/admin/audit" className="mt-3 inline-block"><Button size="sm" variant="ghost">Open activity log</Button></Link>
         </AdminPanel>

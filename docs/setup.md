@@ -46,21 +46,38 @@ Migrations live in `supabase/migrations/` and are applied in order:
 | `0005_admin_writes.sql` | Admin tournament grants/policies and admin check-in override for databases that applied the earlier schema |
 | `0006_audit_actor.sql` | Fixes the audit writer's actor lookup to use `players.handle` |
 | `0007_rbac_matchups.sql` | Persisted matches, staff assignments, team memberships, scoped RLS helpers and lifecycle validation |
+| `0008_team_invitations.sql` | Team invitations, captain-only `captain_id` UPDATE grant, invitee/captain triggers and audit |
+| `0009_notification_delivery.sql` | Per-player notification recipient column, own-row INSERT policy, actor skip and trusted delivery triggers |
+| `0010_rooms_checkin_receipts.sql` | Room assignments, trigger-only check-in receipts, scoped RLS and audit |
+| `0011_reminder_preferences.sql` | Reminder preferences, deduped scheduled rows and granted schedule/mark-sent RPCs |
+| `0012_tournament_editing_entries.sql` | Versioned tournament edits, registration records, promotion RPC and scheduling/CSV helpers |
+| `0013_standings_snapshots.sql` | Immutable standings snapshots and the atomic publish RPC |
+| `0014_governance_approvals.sql` | Owner approvals, gated tournament deletion, dependency cleanup and `OLD`-based delete audit |
+| `0015_role_expiry_referee_guard.sql` | Staff expiry, recreated scoped role helpers/policies, revoke RPC and referee conflict guard |
+| `0016_account_privacy_verification.sql` | Privacy columns, handle uniqueness, verification requests and review guards |
+| `0017_data_rights_onboarding.sql` | Soft delete/anonymise, onboarding progress and dedicated audit writer |
 
-Apply all seven in filename order to a fresh project; the forward-fix migrations are idempotent. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
+Apply all **seventeen** migrations (`0001`–`0017`) in filename order to a fresh project; each is idempotent. Migration numbers are frozen: do not renumber, reuse or edit historical migrations in place. Environments that already applied a pre-fix revision of `0014` must re-apply/repair it through the normal migration workflow so the retrofit default, ordered `revoke insert`, column-limited grant and requester SELECT policy converge. Owner assignment has no client path: it is a protected server-side operation (SQL via service role, or a future Edge Function).
+
+### Local reminders and expired staff roles
+
+- Reminders fire only from the signed-in browser tab's 60-second timer. There is no `pg_cron`, Edge Function or external cron configured; closing the tab stops delivery.
+- Staff-role expiry is enforced by scoped manager/referee helpers. Removing expired rows is an explicit operator action through the granted `public.revoke_expired_staff_assignments()` RPC (or the Staff module UI, which calls it). No automatic scheduler invokes it.
 
 ## Local workspace reset
 
-The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. Profile pictures are part of the player state; Supabase mode additionally uses `tretmax:avatar:v1` for device-local pictures. These keys are retained for compatibility with existing offline workspaces:
+The local workspace stores application state under `tretmax:demo-state:v1` and the session under `tretmax:auth:v1` in `localStorage`. Profile pictures are part of the player state; Supabase mode additionally uses `tretmax:avatar:v1` for device-local pictures. The demo wallet uses the separate key `tretmax:payments-demo:v1`; onboarding dismissal uses `tretmax:onboarding:v1`. Deleting these keys affects **only this browser's local workspace** — no Supabase project data is changed. These keys are retained for compatibility with existing offline workspaces:
 
 ```js
 localStorage.removeItem('tretmax:demo-state:v1')
 localStorage.removeItem('tretmax:auth:v1')
 localStorage.removeItem('tretmax:avatar:v1')
+localStorage.removeItem('tretmax:payments-demo:v1')
+localStorage.removeItem('tretmax:onboarding:v1')
 location.reload()
 ```
 
-**Supabase mode** keeps the session in Supabase Auth storage and all data in Postgres. Profile pictures are the exception: they are cropped locally and never uploaded, because this release has no Storage bucket or picture column. Sign out to clear the session. Do not delete rows by hand in a shared project.
+**Supabase mode** keeps the session in Supabase Auth storage and all data in Postgres. Credential changes (change email/password, sign out other devices) are available only in Supabase mode from `/settings`; local mode stores no password. Profile pictures are the exception: they are cropped locally and never uploaded, because this release has no Storage bucket or picture column. Sign out to clear the session. Do not delete rows by hand in a shared project. Account deletion from `/settings` is a soft delete/anonymise that retains the Auth user row.
 
 ## Fonts and motion assets
 

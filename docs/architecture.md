@@ -13,7 +13,7 @@ src/store            Zustand client state (local workspace session or hydrated S
 supabase/            migrations (schema, RLS, triggers, seed, auth signup)
 ```
 
-Screens call `Repository` methods through TanStack Query and never call a concrete implementation. `src/data/index.ts` selects the implementation at module load:
+Screens call `Repository` methods through TanStack Query and never import a concrete implementation. `src/data/index.ts` selects the implementation at module load:
 
 - `mockRepository` — the local workspace implementation (legacy module name): default, browser-only, no network.
 - `supabaseRepository` — selected when `VITE_DATA_SOURCE=supabase` and both Supabase env values are present. Incomplete configuration exposes `configurationError` and renders a setup screen; no local fallback is used.
@@ -23,33 +23,45 @@ Screens call `Repository` methods through TanStack Query and never call a concre
 **Local workspace**
 
 1. Component calls `useQuery({ queryKey, queryFn: repository.getX })`.
-2. The repository clones fixtures, overlays `localStorage` mutations, simulates latency, returns typed data.
-3. Mutations write to `localStorage`, then invalidate affected query keys.
+2. The repository clones fixtures, overlays `localStorage` mutations (`tretmax:demo-state:v1`, session in `tretmax:auth:v1`), simulates latency and returns typed data.
+3. Mutations write to `localStorage`, then invalidate affected query keys. Notifications are workspace-global in this mode; recipient identity is carried in title/body text (and, for newly created rows, a `playerId` used by own-data export).
+4. Reminder preferences and the 60-second due ticker live in the open tab only (`src/lib/reminders.ts`). No cron/Edge scheduler is configured.
+5. The demo wallet/ledger (`src/lib/demoPayments.ts`) is separate local state under `tretmax:payments-demo:v1`; it never touches repository data or the network.
 
 **Supabase mode**
 
-1. Same query keys and `Repository` methods.
-2. `supabaseRepository` reads tables/views with the publishable-key client. Postgres RLS scopes every row to the current Auth user or role.
-3. Writes are single inserts/updates; invariant triggers enforce registration windows, capacity, check-in eligibility, review transitions and audit append. No rule depends on client-side JS.
-4. Derived values are computed from rows — `game_summaries` and `leaderboard_entries` views, registration/check-in counts, and aggregate queries for `AdminMetrics`. No fixture count is treated as authoritative.
+1. Same query keys and `Repository` methods; only the publishable-key client is used.
+2. `supabaseRepository` reads tables/views with Postgres RLS scoping every row to the current Auth user or scoped role. Snake_case rows are mapped to camelCase by exported mappers (e.g. `mapRegistrationRecord`, `mapStandingSnapshot`, `mapApprovalRequest`, `mapVerificationRequest`, `mapOnboardingProgress`).
+3. Writes rely on grants, RLS `WITH CHECK` and invariant triggers for registration windows, capacity, check-in eligibility, review transitions, team captaincy, approval state and append-only audit. No rule depends on client-side JS. Client-supplied `isAdmin` hints are ignored by both implementations; join visibility is derived from trusted session/RLS facts.
+4. Cross-player notifications are delivered by trusted `SECURITY DEFINER` triggers in migrations `0008`/`0009`. The browser can only insert own-row notifications; RLS-blocked recipient inserts from the client are skipped by design and must not be treated as delivered.
+5. Derived values come from rows (`game_summaries`, `leaderboard_entries`, aggregate queries for `AdminMetrics`); no fixture count is authoritative.
 
-## Supabase schema
+## Supabase schema (migrations `0001`–`0017`)
 
-- **Catalogue:** `games`, `achievements`, `players`, `player_stats`, `player_game_ids`, `player_achievements`, `teams`, `team_members`.
-- **Tournaments:** `tournaments`, `tournament_registrations`, `tournament_check_ins`, `bracket_matches`, `standings`. Join tables replace the old string arrays.
-- **Identity and content:** `profiles` (Auth user → player), `user_roles`, `notifications`, `activity_items`.
-- **Admin:** `result_submissions`, `disputes`, `audit_entries`.
+- **Catalogue (`0001`):** `games`, `achievements`, `players`, `player_stats`, `player_game_ids`, `player_achievements`, `teams`, `team_members`. `player_stats.win_rate` is generated. Whole-`bigint` UGX entry-fee/prize-pool columns are descriptive configuration only; there are no wallet, ledger or payment tables.
+- **Forward fixes (`0002`–`0007`):** pinned `search_path`, audit actor lookup, admin writes, seeded catalogue, signup trigger/player-role creation, and persisted matches, staff assignments, team memberships with scoped RLS helpers and match lifecycle validation.
+- **Team invitations (`0008`):** `team_invitations` (status, invitee/captain, seven-day expiry fields) with captain/invitee RLS, no client DELETE, audit and definer triggers for invitee/captain notifications, accepted-member insertion and captain transfer. `public.teams` UPDATE is revoked and re-granted as `update (captain_id)` with a `to_jsonb(new) - 'captain_id'` guard so no other team column can change.
+- **Notification delivery (`0009`):** `notifications.player_id`, `(player_id, created_at desc)` index, stricter own-row INSERT policy, actor-skipping `private.notify_player`, and definer helpers for registration, check-in, result review (pre-review referee via `old.referee_id`), match review and dispute outcomes.
+- **Rooms/receipts (`0010`):** `room_assignments`, `check_in_receipts` with RLS, pinned definer helpers, deterministic codes and a trigger-only receipt INSERT path — the browser has SELECT only on receipts.
+- **Reminders (`0011`):** `reminder_preferences`, `scheduled_reminders` with a NULL-safe functional dedupe key and a `(match_id)`. Clients can read/write only their own preferences and read their own reminders; inserts and mark-sent go through granted `schedule_tournament_reminders` / `mark_scheduled_reminder_sent` RPCs. No server scheduler is configured.
+- **Tournament operations (`0012`):** versioned tournaments, `tournament_registration_records` (separate from the legacy registration table), capacity reasons/audits, targeted waitlist promotion RPC, match scheduling that syncs the bracket read model, and CSV helpers.
+- **Standings (`0013`):** `standings_snapshots` plus a single manager-gated atomic `publish_standings_snapshot` RPC with pinned `search_path`. Snapshots are public-read, immutable, and have no client write grant.
+- **Governance approvals (`0014`):** `approval_requests` with pending default, column-limited INSERT grant plus an insert guard trigger and ordered `revoke insert` for upgraded DBs, owner-only decision policy bound to `decided_by`/`decided_at`, dependency cleanup on owner deletion and delete audit written from `OLD`. `payout-config` is a type-only action with no UI or money path.
+- **Role expiry / referee guard (`0015`):** `staff_assignments.expires_at`, a partial expiry index, expiry predicates scoped to recreated `private.is_tournament_manager()` / `private.is_match_referee()` helpers and all dependent policies, the granted `public.revoke_expired_staff_assignments()` RPC (which actually deletes expired rows and audits them), and a referee conflict guard.
+- **Account privacy / verification (`0016`):** privacy/social columns, case-insensitive handle uniqueness, `verification_requests` with one-pending constraint, review guards, audit/notification triggers and narrow `player_game_ids` write policies. Proof is a text reference only; no document upload column exists.
+- **Data rights / onboarding (`0017`):** guarded `deleted_at` columns on `players`/`profiles`, `onboarding_progress` with own-row RLS/grants and a dedicated definer audit writer, deleted-row read filtering, and an anonymise trigger that clears handle/bio/social links, deletes game IDs and blanks notification text. The Auth user row is deliberately retained (soft delete; no privileged Auth admin credential exists). No `avatar_url` column or own-profile UPDATE grant is added.
 - **Views:** `game_summaries` and `leaderboard_entries`, both `security_invoker = true` so underlying RLS applies.
 
-`player_stats.win_rate` is a generated column. Money columns are whole `bigint` UGX with an explicit currency code; no wallet, ledger or payment tables exist.
+## Operations, governance and account flows
 
-## Operations console
-
-- Route: `/admin/*` (guarded by `RequireAdmin`).
-- Screens: `src/pages/admin/AdminPage.tsx` — overview, tournaments, registrations, result review, disputes, activity log.
-- Admin reads/writes use the same `Repository` methods in both modes.
-- **Local workspace:** the account role and repository staff/team assignments drive permissions. There is no role-override control or one-click escalation.
-- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. Non-admin users see "Operations access required" with no way to escalate. `user_roles` has no client INSERT/UPDATE/DELETE grant, and `audit_entries` is append-only via triggers.
+- `/admin/*` is guarded by `RequireAdmin`; modules are gated by `hasPermission` + `ModuleRoute`, and owner-only legacy tabs (including `/admin/approvals`) by `OwnerRoute`. The eight `AdminModule` values are unchanged.
+- **Local workspace:** account role and repository staff/team assignments drive permissions; there is no role-override control or one-click escalation.
+- **Supabase mode:** the role is loaded from `public.user_roles` through `loadAuthProfile`, never from `user_metadata` or client state. Staff assignments are scoped per tournament. Unauthorised users see "Operations access required" with no way to escalate.
+- Audit export (`getAuditExport`, `src/lib/auditExport.ts`) shares `toCsv` with registration/standings/own-data exports; deletion and governance events are appended from `OLD`/definer triggers. There is no impersonation path.
+- Owner tournament deletion requires an approved request; the trust boundary is the database trigger, not the client.
+- Staff expiry is enforced in scoped helpers; removal is explicit via the granted RPC because no scheduler is configured.
+- Verification status is caller-scoped in the UI and RLS-scoped in Supabase mode; own-data export uses the same `toCsv` seam and filters strictly by caller id.
+- Account deletion is a soft delete/anonymise. Supabase mode retains the auth user and clears player data; the local workspace additionally removes memberships and registrations.
 
 ## Ranking methodology
 
@@ -65,10 +77,10 @@ Tiers: Rising → Gold → Diamond → Master → Grandmaster → Legend. This i
 
 ## Security posture
 
-- Every table in `public` has RLS enabled. Policies use `TO <role>` clauses and `(select auth.uid())` / `(select current_player_id())` predicates; UPDATE policies include `WITH CHECK`.
-- Public read is limited to catalogue/content tables. User-scoped rows (notifications, profiles, roles) and admin rows (submissions, disputes, audit) are never publicly readable.
-- No `SECURITY DEFINER` function in `public`; the audit writer lives in `private` with a pinned `search_path` and no client grant.
+- Every table in `public` has RLS enabled. Policies use `TO <role>` clauses and `(select auth.uid())` / `(select current_player_id())` predicates; UPDATE policies include `WITH CHECK`. Migrations are idempotent and applied in frozen filename order.
+- Public read is limited to catalogue/content and published standings snapshots. User-scoped rows (notifications, preferences, verification, onboarding) and admin rows (submissions, disputes, audit, approvals) are never publicly readable.
+- `SECURITY DEFINER` helpers live in `private` or are narrowly granted public RPCs, all with pinned `search_path`; internal helpers are revoked from `public`, `anon` and `authenticated`. No service-role key or privileged credential is present in client code or any `VITE_*` variable.
 - Roles live in `user_roles`; ownership lives in `profiles`. `auth.jwt()`/`user_metadata` are never used for authorization.
 - Owner role is assignable only through a protected server-side path, never through client state.
-- Service-role keys and payment secrets must never appear in client code or `VITE_` variables.
-- Mapping tests (`src/test/supabase-repository.test.ts`) and static seam tests (`src/test/data-seam.test.ts`, `src/test/demoSurfaceRemoval.test.ts`) guard the repository boundary and absence of client bypasses.
+- Mapping tests (`src/test/supabase-repository.test.ts`), seam tests (`src/test/data-seam.test.ts`), migration assertions (`src/test/migration-sql.test.ts`) and `src/test/demoSurfaceRemoval.test.ts` guard the repository boundary and absence of client bypasses.
+- Payments remain demo: `PAYMENTS_ENABLED = false` is hard-coded, `src/lib/demoPayments.ts` is `localStorage`-only, and no provider SDK, network call, payment table or secret exists.

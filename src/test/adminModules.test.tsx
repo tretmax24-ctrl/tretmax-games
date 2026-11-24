@@ -102,6 +102,9 @@ describe('role-aware admin modules', () => {
     renderAdmin('/admin/settings')
     await waitFor(() => expect(document.querySelector('[data-admin-screen="settings"]')).toBeInTheDocument())
     expect(screen.getByText('Owner / Super Admin')).toBeInTheDocument()
+    expect(screen.getByText(/Live money integration is paused/)).toBeInTheDocument()
+    expect(screen.getByText(/browser-local demos only/)).toBeInTheDocument()
+    expect(screen.queryByText(/No wallets, ledgers, transaction tables/)).toBeNull()
   })
 
   it('keeps every rail destination labelled and keyboard reachable', () => {

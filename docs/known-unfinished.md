@@ -1,59 +1,63 @@
 # Known unfinished work
 
-Things explicitly **not implemented** in this slice. Nothing here is faked with dead buttons or fabricated "real" data. The local workspace is the default; the notes below distinguish it from the opt-in Supabase mode.
+Nothing here is faked with dead buttons or fabricated "real" data. The local workspace is the default; the notes below distinguish it from the opt-in Supabase mode. This branch ships the post-MVP product surfaces from Tasks 1–9 and 6b, but it is **not** a fully complete product phase: the items under "Explicitly deferred" remain outside this branch.
 
-## Backend & identity
+## What now works (no longer deferred)
 
-- Supabase mode uses a configured project's schema, RLS, Auth, triggers and rows. It is **opt-in**; the local workspace is still the default and needs no network.
-- Supabase Storage and Realtime are not used. Notifications are read from Postgres rows; there is no live push channel. Profile pictures are cropped to a 192 px JPEG in the browser and saved with the local workspace; in Supabase mode they stay on that device and the player row is unchanged.
-- No Edge Functions in v1. Owner assignment is a protected server-side SQL operation (or a future Edge Function), not a UI action.
-- **Local workspace:** email authentication creates a local session; no passwords are sent or stored. Permissions come from the account role and repository staff/team assignments; there is no client role preview or bypass.
-- **Supabase mode:** email/password auth is real, and roles come from `user_roles` plus scoped `staff_assignments` via RLS. Account settings that need server storage are not exposed in this release.
-- There is no Supabase-mode E2E suite; Playwright runs against the local workspace only. Supabase-mode coverage is unit/integration tests against an injected client plus the DB smoke checks described in the design doc. The new RLS helpers in migration `0007_rbac_matchups.sql` still need those smoke checks on a real project before production use.
+- Team invitations, invite responses, revocation, captain transfer, roster management and basic derived team statistics work in both modes (migration `0008`).
+- Other-participant notifications are delivered through trusted database triggers in Supabase mode and repository `notify()` in the local workspace (`0009`).
+- Room/lobby assignment, join windows, copyable join links, receipt codes and reminder preferences work; join visibility ignores caller `isAdmin` hints (`0010`/`0011`).
+- Tournament editing with version checks, entry records, waitlist promotion, bulk check-in, CSV export, scheduling warnings and published immutable standings snapshots work (`0012`/`0013`).
+- Governance ships audit CSV/JSON export, owner approvals and gated tournament deletion, scoped staff expiry with a revoke RPC, and referee conflict-of-interest checks (`0014`/`0015`).
+- Account settings, text-reference verification requests, own-data export, typed-delete soft delete/anonymise and onboarding progress ship in both modes (`0016`/`0017`).
+- The help centre at `/help`, the signed-in `/wallet` demo route and the finance demo ledger are wired and covered by tests and Playwright.
 
-## Tournament engine
+## Demo/mock-only surfaces
 
-- Single-elimination brackets can be generated from registrations and advance as referees approve results; the public bracket shows the configured fixture until a bracket is generated. Publishing standings to external systems is not implemented.
-- Registration and check-in are enforced by database triggers in Supabase mode (status, deadline, capacity, existing registration). The local workspace applies the same rules in repository code.
-- Tournament creation and status changes work in both modes. Editing existing tournament details, scheduling conflicts and real entry management are not implemented.
-- Match result review and dispute triage write real rows and audit entries in Supabase mode, but evidence is a text reference only: there is no file upload/storage or binding ruling system.
+- **Wallet and demo ledger:** `/wallet` simulates deposits and withdrawals from `localStorage` (`tretmax:payments-demo:v1`). Provider rows (`MTN Mobile Money — coming soon`, `Airtel Money — coming soon`) are display-only `<p>` text, not buttons or links. The exact banner is "Demo only — no money moves. No payment provider is connected." `PAYMENTS_ENABLED` is hard-coded `false`; there is no env switch or shipped UI that can enable real payments.
+- **Demo entry fee:** on a paid event in the `registering` state, a signed-in, not-yet-registered player sees `Pay entry fee (demo)`. It debits the local demo ledger before calling the real local/Supabase registration method. An insufficient demo balance stops registration and leaves the ledger unchanged. Entry fees and prize pools themselves remain descriptive configuration.
+- **Prize credit:** `Prize credited (demo)` is an `aria-live` status derived from the presence of a local `prize` ledger row. No prize is transferred.
+- **Finance demo ledger:** `/admin/finance` shows a read-only `Demo ledger` with the local balance and six most recent mock transactions. No provider, payout or real balance is connected.
+- **Reminders:** preferences and due reminders live in the open tab's 60-second timer and browser storage. No scheduler, cron or Edge Function runs when the tab is closed.
+- **Evidence and identity proof:** match evidence and verification proof are text references only. There is no file upload, object storage or identity-document capture.
+- **Avatar overlay:** profile pictures are cropped to a 192 px JPEG in the browser and stored locally (`tretmax:avatar:v1`). In Supabase mode they stay on that device; the player row has no `avatar_url` column and no Storage bucket.
+- **Lobby passwords:** room assignments carry only a password *reference* (`lobbyPasswordRef`) for the organiser. No plaintext password is stored or displayed.
+- **Offline workspace data:** all catalogue content, metrics and history in local mode are seeded fixtures plus browser-local mutations, not data from a live service.
+- **Legacy local notifications:** notifications saved before recipient scoping may have no `playerId`; they remain visible in the workspace feed but are deliberately excluded from own-data exports.
 
-## Teams
+## Explicitly deferred
 
-- Team creation works in both modes; the captain membership invariant is enforced by a trigger in Supabase mode. Invitations, captain transfers and team statistics are not implemented.
+These are deliberate non-goals of this branch, not hidden dead controls:
 
-## Wallet & payments
+1. **Server-side reminder scheduler** (`pg_cron`, Edge Function or external cron — none configured). Only the local-tab timer fires reminders.
+2. **Supabase Storage avatar upload** and any player-row avatar column.
+3. **Privacy, terms and cookie-consent pages**, plus real password-reset emails.
+4. **Automated anti-cheat basics beyond referee conflict-of-interest**: duplicate-account detection and suspicious-result patterns are not implemented.
+5. **Live payments / money integration**: no provider SDK, API call, webhook, payout, refund, KYC/tax flow, money table or privileged finance action. See [money-integration-handoff.md](money-integration-handoff.md); the release gate stays PAUSED.
+6. **Evidence file upload** and binding ruling systems.
+7. **Team chat, push and email notification channels.** Support is a `mailto:` link; there is no in-app ticket system.
+8. **Alternate bracket formats** (only single-elimination is generated).
+9. **Supabase-mode E2E and real-project RLS smoke checks.** Playwright runs against the local workspace only. Migration SQL is verified by structural assertions and injected-client unit tests, not by applying it to a live Postgres/Supabase project. This includes the `0007` scoped helpers and the award/expiry/approval paths through `0017`.
+10. **Full manual WCAG audit.** Automated axe-core checks at 390/768/1440 px and committed visual baselines are in place, but they do not replace a manual audit.
+11. **Republishing a new standings version, announcements publishing, impersonation, and multi-admin concurrency controls.** One immutable snapshot per tournament is intentional.
 
-- Wallet UI, MTN Mobile Money, Airtel Money, deposits, withdrawals, payouts, refunds and the transaction ledger are **not active**. No financial operation can occur in this build, and no money tables exist.
-- Tournament entry fees and prize pools are descriptive configuration only; no money moves.
+## Triaged minor notes (accepted/deferred, non-blocking)
 
-## Administration
-
-**The Tretmax Ops console is role-aware** in both modes: overview, tournaments, players, matches, finance, content, staff and settings modules, plus the legacy result/dispute/audit tools. Access is derived from seven role categories (Owner/Super Admin, tournament manager, match referee, finance officer, team captain, player and visitor) through `src/lib/rbac.ts`; in Supabase mode staff assignments are scoped by tournament and enforced by RLS.
-
-**Working in the local workspace:** operational overview with derived telemetry, tournament creation and status changes, bracket generation, participant check-in, result submission and referee approval/rejection with review notes, dispute triage with resolution notes, and a local audit trail. Access is derived from the account role and repository assignments.
-
-**Working in Supabase mode:** the same flows read and write Postgres rows (`matches`, `staff_assignments`, `team_members`). Owner assignment is a protected server-side SQL operation; `audit_entries` is append-only via triggers with no client update/delete grant. Lifecycle transitions and completed-match winners are validated by a database trigger, public reads omit unverified scores/evidence, and staff roles can be revoked from the Staff module with the removal appended to the audit log.
-
-**Read-only by design:** finance shows entry-fee/prize-pool configuration with money movement paused; content shows announcements derived from notifications with publishing deferred; settings shows data source, enforcement mode and the permission reference.
-
-**Deferred to later backend phases:** Owner approvals UI, immutable external audit export, file/evidence storage, automated anti-cheat, real notifications to other users, announcements publishing, financial review, and multi-admin concurrency controls. None of these are faked in the current build; each needs server-side schema, storage, or worker support that is deliberately outside this slice.
-
-## Data access detail
-
-- A few screens still import `gameById` / `games` catalogue metadata directly from `src/data/fixtures/games` for option lists and short-name labels. The seeded database rows match those fixtures exactly, so no displayed value is fabricated today. If the database catalogue is later edited independently, those labels will need to move to `repository.getGames()`.
-
-## Polish
-
-- Route-level code splitting, bundle analysis, unit/component tests (Vitest + Testing Library), automated axe-core accessibility checks and Playwright E2E tests at real mobile/tablet/desktop viewport sizes are in place. See `docs/deployment.md` for bundle figures.
-- The E2E suite caught and now prevents real defects: horizontal overflow from decorative effects, a missing visible `h1` on the auth screen below the `lg` breakpoint, axe violations for heading order/logo name/unlandmarked notices, and Framer Motion plus Recharts ignoring `prefers-reduced-motion` (chart animations never stopped, which also made screenshots unstable). All motion is now one-shot or interaction-driven, stops under reduced motion, and renders its final state.
-- Real-browser axe-core now runs with colour-contrast enabled across mobile/tablet/desktop, closing the jsdom gap. Full-page visual regression baselines are committed for desktop, tablet and mobile, with animations captured at a deterministic reduced-motion frame.
-- Automated snapshots cannot replace a full manual WCAG audit, and platform-specific baselines need deliberate regeneration after browser/OS upgrades.
-- Still missing: a full manual WCAG audit.
+| ID | Note | Ruling and where it is recorded |
+| --- | --- | --- |
+| W-1 | Shared `formatCurrency` renders zero as `Free` outside the wallet | ACCEPTED: the wallet itself renders `UGX 0`; the shared helper is used by other call sites and was left unchanged to avoid unrelated copy churn. Evidence: `524d8bf`, `src/test/walletPage.test.tsx`. Here. |
+| T1-1 | Expired-invite status persistence and duplicate-pending semantics differ between local and Supabase modes | DEFERRED: both reject late responses and the Task 2 UI derives display state from `expiresAt`, not an `expired` row; aligning storage semantics needs a forward migration and re-test. Evidence: `src/data/mockRepository.ts`, `src/data/supabaseRepository.ts`, `src/test/teamInvitations.test.ts`. Here. |
+| T1-2 | Invitation `created_at`/`expires_at` are client-supplied; the DB does not enforce the seven-day lifetime | ACCEPTED with risk: repository callers always supply a seven-day expiry, but a direct API client could supply another value. Fix requires a new forward migration (never edit `0008` in place). Here. |
+| T1-3 | Injected fake client initially could not model RLS-filtered zero-row updates | FIXED in `f15a38f`: affected-row checks plus four negative tests. No longer a limitation. |
+| T1-4 | Migration test asserts the captain-transfer guard body but not that its trigger stays `before update on public.teams` | DEFERRED: SQL trigger wiring is present in `0008` and re-runnable; adding the assertion would be a test-only change with no shipped behaviour impact. Here. |
+| T2-1 | Multiple unread rows share the accessible name "Mark read" | DEFERRED: the button is inside its row and E2E/axe coverage is green; adding per-item `aria-label` could break existing name-based E2E locators. Here. |
+| T3-1 | `src/test/helpPage.test.tsx` asserts the `/help` route against `App.tsx` source text | ACCEPTED: a source-text guard is brittle but cheap; the real public-route guarantee is covered by the Playwright `/help` load and axe tests. Here. |
+| T4-1 | Migration SQL is structurally asserted, not executed against live Postgres | DEFERRED: no local DB harness; covered by explicit item 9 above. |
+| T7-1 | Supabase `promoteRegistration` calls client `notify` after the RPC already notifies; promotion RPC does not re-check capacity; one RPC-error negative case missing | DEFERRED: redundant client notification is suppressed by RLS/self-skip and causes no duplicate delivery; capacity is validated by the repository path. Non-blocking hardening. Here. |
+| T8-1 | SQL fixes edited `0014` in place; DBs that applied pre-fix `0014` need migration repair/reapply | ACCEPTED with risk: `21c7bd1` adds retrofit statements for default/grants, but an already-applied pre-fix migration must be re-applied through the normal migration workflow. Documented in [setup.md](setup.md). |
+| T9-1 | Legacy unscoped local notifications stay in the feed but are excluded from exports | ACCEPTED: strict caller-id filtering protects exports; no notification feed filtering was added intentionally. Here. |
+| 6b-1 | Two insufficient-balance Playwright tests use generic `alert` locators rather than `data-entry-fee-status` | DEFERRED: the status hook exists and is asserted by component tests; E2E is green and the locator is only a test-maintenance concern. Here. |
 
 ## Phase status
 
-The free-entry application is **feature-complete and handed off**. The only product phase still
-waiting is money integration; nothing in this build implements or implies live payments. The exact
-seam, the work required when approved, and the release gate are recorded in
-[money-integration-handoff.md](money-integration-handoff.md).
+The post-MVP application surfaces are implemented and verified in this branch, but the phase is **not** fully complete: every item in "Explicitly deferred" remains open, and money integration stays PAUSED. The exact future seam and release gate are recorded in [money-integration-handoff.md](money-integration-handoff.md).
