@@ -337,7 +337,7 @@ export function TournamentDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       queryClient.invalidateQueries({ queryKey: queryKeys.checkInReceipt(tournamentId) })
-      queryClient.invalidateQueries({ queryKey: queryKeys.joinDetails(tournamentId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.joinDetailsRoot })
     },
     onError: (error: Error) => setMessage({ type: 'error', text: error.message }),
   })
