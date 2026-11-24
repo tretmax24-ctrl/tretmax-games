@@ -172,7 +172,7 @@ export function SettingsPage() {
           {isSupabaseMode ? (
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/55">New email</span>
+                <span className="mb-1.5 block text-xs font-medium text-muted">New email</span>
                 <input type="email" className="field" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
               </label>
               <Button
@@ -186,7 +186,7 @@ export function SettingsPage() {
                 Change email
               </Button>
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/55">New password</span>
+                <span className="mb-1.5 block text-xs font-medium text-muted">New password</span>
                 <input type="password" className="field" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
               </label>
               <Button
@@ -217,7 +217,7 @@ export function SettingsPage() {
           <h2 className="mb-4 border-b border-line pb-4 font-display text-lg font-semibold text-text">Profile visibility</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/55">Who can see my profile</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Who can see my profile</span>
               <select
                 className="field"
                 value={privacy.profileVisibility}
@@ -263,7 +263,7 @@ export function SettingsPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             {player.gameIds.map((item) => (
               <label key={item.gameId} className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/55">
+                <span className="mb-1.5 block text-xs font-medium text-muted">
                   {gameById[item.gameId]?.playerIdLabel ?? 'Player ID'}
                 </span>
                 <input
@@ -278,7 +278,7 @@ export function SettingsPage() {
             {socialLinks.map((link, index) => (
               <div key={`${index}-${link.label}`} className="grid gap-3 sm:grid-cols-[1fr_2fr_auto]">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">Label</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Label</span>
                   <input
                     className="field"
                     value={link.label}
@@ -287,7 +287,7 @@ export function SettingsPage() {
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">URL</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">URL</span>
                   <input
                     type="url"
                     className="field"
@@ -330,7 +330,7 @@ export function SettingsPage() {
             {latest?.reviewNote && <span className="text-xs text-muted">{latest.reviewNote}</span>}
           </div>
           <label className="mt-4 block">
-            <span className="mb-1.5 block text-xs font-medium text-white/55">Proof reference</span>
+            <span className="mb-1.5 block text-xs font-medium text-muted">Proof reference</span>
             <textarea
               className="field min-h-24 resize-none"
               placeholder="Text reference only — no document upload in this release"
@@ -361,7 +361,7 @@ export function SettingsPage() {
           </div>
           <div className="mt-6 border-t border-line pt-5">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/55">Type DELETE to confirm</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Type DELETE to confirm</span>
               <input className="field max-w-xs" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
             </label>
             <Button

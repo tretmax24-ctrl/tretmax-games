@@ -52,7 +52,7 @@ const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
   { value: 'registering', label: 'Registering' },
   { value: 'check-in', label: 'Check-in' },
   { value: 'live', label: 'Live now' },
-  { value: 'completed', label: 'Archived' },
+  { value: 'completed', label: 'Event completed' },
 ]
 
 export function TournamentsPage() {
@@ -588,7 +588,7 @@ export function TournamentDetailPage() {
                     )
                   })}
                   {tournament.registeredPlayerIds.length === 0 && (
-                    <p className="text-sm text-muted">No players are registered yet.</p>
+                    <EmptyState title="No players registered" description="No players are registered yet." />
                   )}
                 </div>
               </Panel>
@@ -630,7 +630,7 @@ export function TournamentDetailPage() {
             <Panel className="sticky top-24 p-6">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-accent">
-                  {tournament.status === 'completed' ? 'Event archived' : 'Entry'}
+                  {tournament.status === 'completed' ? 'Event completed' : 'Entry'}
                 </p>
                 <div className="mt-2 flex items-baseline gap-2">
                   <span className="numeric font-display text-4xl font-bold tabular-nums text-text">

@@ -1,6 +1,18 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
+import { isSupabaseMode } from '@/data'
 import { PageHeader, Panel, StatusChip } from '@/components/ui/primitives'
+
+const OWNER_RECOVERY_SNIPPET =
+  `To restore an owner session for local testing, set localStorage['tretmax:auth:v1'] to {"playerId":"p_you","email":"you@example.com","role":"owner","handle":"Operator"} and reload.`
+const LOCAL_ADMIN_ACCESS_ANSWER =
+  'The Admin dashboard is at /admin/overview. Local workspace admin access requires an admin/owner session role or a staff assignment, but signing out resets the session role to player. ' +
+  `${OWNER_RECOVERY_SNIPPET} Supabase roles are server-assigned; there is no in-app promotion.`
+const SUPABASE_ADMIN_ACCESS_ANSWER =
+  'The Admin dashboard is at /admin/overview. Supabase roles are server-assigned; there is no in-app promotion.'
+const quickLinkClass =
+  'inline-flex items-center rounded-md border border-line bg-surface-raised px-3 py-2 text-xs font-semibold text-accent transition-opacity hover:opacity-90'
 
 export interface HelpEntry {
   question: string
@@ -96,8 +108,7 @@ export const helpTopics: HelpTopic[] = [
     entries: [
       {
         question: 'How do I get access to the Admin dashboard?',
-        answer:
-          `The Admin dashboard is at /admin/overview. Local workspace admin access requires an admin/owner session role or a staff assignment, but signing out resets the session role to player. To restore an owner session for local testing, set localStorage['tretmax:auth:v1'] to {"playerId":"p_you","email":"you@example.com","role":"owner","handle":"Operator"} and reload. Supabase roles are server-assigned; there is no in-app promotion.`,
+        answer: LOCAL_ADMIN_ACCESS_ANSWER,
       },
     ],
   },
@@ -106,7 +117,15 @@ export const helpTopics: HelpTopic[] = [
 export function HelpPage() {
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
-  const visibleTopics = helpTopics
+  const topics = isSupabaseMode
+    ? helpTopics.map((topic) => topic.title === 'Operations access'
+      ? {
+          ...topic,
+          entries: topic.entries.map((entry) => ({ ...entry, answer: SUPABASE_ADMIN_ACCESS_ANSWER })),
+        }
+      : topic)
+    : helpTopics
+  const visibleTopics = topics
     .map((topic) => ({
       ...topic,
       entries: topic.entries.filter((entry) =>
@@ -149,6 +168,15 @@ export function HelpPage() {
             <p className="mt-2 text-sm leading-relaxed text-muted">Try another search term, or contact support below.</p>
           </Panel>
         )}
+        <Panel className="p-5" data-help-quick-links>
+          <h2 className="font-display text-base font-semibold text-text">Quick links</h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link to="/help#help-topic-tournaments-check-in" className={quickLinkClass}>Tournament check-in help</Link>
+            <Link to="/wallet" className={quickLinkClass}>Wallet</Link>
+            <Link to="/admin/overview" className={quickLinkClass}>Admin dashboard</Link>
+          </div>
+          <p className="mt-4 text-[11px] text-muted" data-help-last-updated>Last updated November 2026</p>
+        </Panel>
         <div className="space-y-6">
           {visibleTopics.map((topic) => (
             <section key={topic.title} aria-labelledby={`help-topic-${topic.title.replace(/\W+/g, '-').toLowerCase()}`} data-help-topic={topic.title}>

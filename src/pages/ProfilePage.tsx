@@ -135,7 +135,7 @@ export function ProfilePage() {
         <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-10">
             <div>
-              <p className="max-w-2xl text-sm leading-relaxed text-white/55">{player.bio}</p>
+              <p className="max-w-2xl text-sm leading-relaxed text-muted">{player.bio}</p>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -295,7 +295,7 @@ export function ProfilePage() {
               </div>
               <div className="space-y-4">
                 <div data-profile-picture-editor>
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">Profile picture</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Profile picture</span>
                   <div className="flex items-center gap-4">
                     <Avatar
                       name={player.handle}
@@ -331,19 +331,19 @@ export function ProfilePage() {
                   {pictureError && <p role="alert" className="mt-2 text-xs text-danger">{pictureError}</p>}
                 </div>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">Handle</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Handle</span>
                   <input className="field" value={form.handle ?? ''} onChange={(event) => setForm({ ...form, handle: event.target.value })} />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">Display name</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Display name</span>
                   <input className="field" value={form.displayName ?? ''} onChange={(event) => setForm({ ...form, displayName: event.target.value })} />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">City</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">City</span>
                   <input className="field" value={form.city ?? ''} onChange={(event) => setForm({ ...form, city: event.target.value })} />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/55">Bio</span>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Bio</span>
                   <textarea className="field min-h-24 resize-none" value={form.bio ?? ''} onChange={(event) => setForm({ ...form, bio: event.target.value })} />
                 </label>
               </div>

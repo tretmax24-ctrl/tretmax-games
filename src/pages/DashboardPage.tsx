@@ -202,7 +202,7 @@ export function DashboardPage() {
               <StatusChip tone={queueTotal ? 'warning' : 'success'}>{queueTotal ? 'Action needed' : 'Clear'}</StatusChip>
             </div>
             {queueTotal === 0 ? (
-              <p className="px-1 py-6 text-xs leading-relaxed text-muted">No check-ins, reviews or alerts are waiting.</p>
+              <EmptyState title="Queue clear" description="No check-ins, reviews or alerts are waiting." />
             ) : (
               kpis.filter((kpi) => kpi.value > 0).map((kpi) => (
                 <DataRow
@@ -239,7 +239,7 @@ export function DashboardPage() {
                 </Link>
               ))
             ) : (
-              <p className="px-1 py-5 text-xs leading-relaxed text-muted">No events are live at the moment.</p>
+              <EmptyState title="No live events" description="No events are live at the moment." />
             )}
           </Panel>
 
@@ -258,7 +258,7 @@ export function DashboardPage() {
                 </Link>
               ))
             ) : (
-              <p className="px-1 py-5 text-xs leading-relaxed text-muted">No team memberships yet.</p>
+              <EmptyState title="No teams yet" description="No team memberships yet." />
             )}
             <div className="border-t border-line pt-3"><Link to="/teams"><Button variant="ghost" size="sm" className="w-full">Manage teams</Button></Link></div>
           </Panel>
@@ -280,7 +280,7 @@ export function DashboardPage() {
                 </DataRow>
               ))
             ) : (
-              <p className="px-1 py-5 text-xs leading-relaxed text-muted">No activity has been recorded yet.</p>
+              <EmptyState title="No recent activity" description="No activity has been recorded yet." />
             )}
           </Panel>
         </div>
