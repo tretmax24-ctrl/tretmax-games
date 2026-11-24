@@ -79,6 +79,60 @@ describe('entry management', () => {
     expect(notifications.some((item) => /No-show/.test(item.body))).toBe(true)
   })
 
+  it('promotes only the clicked waitlisted player and notifies that player', async () => {
+    await mockRepository.adminAddRegistration('t_kraken', 'p_8')
+    await mockRepository.adminAddRegistration('t_kraken', 'p_9')
+
+    const tournament = await mockRepository.promoteRegistration('t_kraken', 'p_8')
+
+    const records = await mockRepository.getRegistrations('t_kraken')
+    const clicked = records.find((row) => row.playerId === 'p_8')!
+    expect(clicked.status).toBe('registered')
+    expect(clicked.promotedAt).toBeTruthy()
+    expect(clicked.reason).toBeUndefined()
+    expect(records.some((row) => row.status === 'removed')).toBe(false)
+    expect(records.find((row) => row.playerId === 'p_9')?.status).toBe('waitlisted')
+    expect(tournament.registeredPlayerIds).toContain('p_8')
+    const notifications = await mockRepository.getNotifications()
+    expect(notifications.some((item) => item.title === 'Waitlist promotion' && /p_8/.test(item.body))).toBe(true)
+    const audit = (await mockRepository.getAdminAudit()).find((entry) => entry.action === 'Waitlist promotion')
+    expect(audit?.detail).toContain('p_8')
+  })
+
+  it('rejects promotion of a player who is not waitlisted', async () => {
+    await expect(mockRepository.promoteRegistration('t_kraken', 'p_6')).rejects.toThrow(/waitlisted/i)
+    await expect(mockRepository.promoteRegistration('t_kraken', 'p_missing')).rejects.toThrow(/waitlisted/i)
+    expect((await mockRepository.getRegistrations('t_kraken')).every((row) => row.status !== 'removed')).toBe(true)
+  })
+
+  it('publishes a rescheduled time to the bracket read model', async () => {
+    const participant = { id: 'p_6', label: 'Nova', seed: 1, isTeam: false }
+    const opponent = { id: 'p_10', label: 'Vortex', seed: 2, isTeam: false }
+    const state = stateOf()
+    state.matches = [{
+      id: 'm_1', tournamentId: 't_kraken', tournamentTitle: 'Volt Kraken Clash', gameId: 'codm',
+      round: 1, position: 0, a: participant, b: opponent, matchType: 'solo',
+      scheduledAt: '2026-11-23T10:00:00Z', status: 'scheduled',
+    }]
+    state.bracketPatches = {
+      t_kraken: [{
+        id: 'm_1', round: 1, position: 0, a: participant, b: opponent,
+        status: 'scheduled', scheduledAt: '2026-11-23T10:00:00Z',
+      }],
+    }
+    localStorage.setItem(STATE_KEY, JSON.stringify(state))
+
+    const updated = await mockRepository.scheduleMatch('m_1', '2026-11-23T10:30:00Z')
+    const tournament = (await mockRepository.getTournament('t_kraken'))!
+
+    expect(updated.scheduledAt).toBe('2026-11-23T10:30:00Z')
+    expect(tournament.bracket.find((row) => row.id === 'm_1')?.scheduledAt).toBe('2026-11-23T10:30:00Z')
+  })
+
+  it('rejects an invalid match schedule without mutating state', async () => {
+    await expect(mockRepository.scheduleMatch('m_missing', 'not-a-date')).rejects.toThrow(/valid schedule date/i)
+  })
+
   it('bulk checks in registered players idempotently with one audit entry', async () => {
     const once = await mockRepository.bulkCheckIn('t_kraken', ['p_6', 'p_10'])
     expect(once.checkedInPlayerIds).toEqual(expect.arrayContaining(['p_6', 'p_10']))
@@ -88,6 +142,11 @@ describe('entry management', () => {
     const audit = (await mockRepository.getAdminAudit()).filter((entry) => entry.action === 'Bulk check-in')
     expect(audit).toHaveLength(1)
     expect(stateOf().checkInReceipts.length).toBe(2)
+
+    await mockRepository.bulkCheckIn('t_kraken', ['p_6', 'p_10'])
+    const receipts = stateOf().checkInReceipts
+    expect(receipts).toHaveLength(2)
+    expect(new Set(receipts.map((row: any) => row.code)).size).toBe(2)
   })
 
   it('exports escaped registration CSV with the required headers', async () => {
@@ -108,5 +167,16 @@ describe('entry management', () => {
     expect(csv.split('\r\n')[0]).toBe('playerId,handle,status,registeredAt,checkedIn,reason')
     expect(csv).toContain('"Returned, ""late"""')
     expect(csv.endsWith('\r\n')).toBe(true)
+  })
+
+  it('exports registration headers when the event has no records', async () => {
+    const state = stateOf()
+    state.registrationRecords = []
+    state.registrations = { t_kraken: [] }
+    state.checkIns = { t_kraken: [] }
+    localStorage.setItem(STATE_KEY, JSON.stringify(state))
+
+    expect(await mockRepository.exportRegistrationsCsv('t_kraken'))
+      .toBe('playerId,handle,status,registeredAt,checkedIn,reason\r\n')
   })
 })

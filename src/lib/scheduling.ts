@@ -3,6 +3,14 @@ import type { Match, SchedulingConflict, Tournament } from '@/types'
 /** A scheduled match occupies one broadcast slot; no separate end column exists yet. */
 const MATCH_SLOT_MS = 90 * 60 * 1000
 
+export const REGISTRATION_CSV_HEADERS = [
+  'playerId', 'handle', 'status', 'registeredAt', 'checkedIn', 'reason',
+]
+
+export const STANDINGS_CSV_HEADERS = [
+  'rank', 'participantId', 'label', 'points', 'wins', 'losses', 'prize',
+]
+
 /** Half-open [start, end) comparison on UTC instants: touching slots do not collide. */
 export function intervalsOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string): boolean {
   const aFrom = Date.parse(aStart)
@@ -58,6 +66,7 @@ export function findParticipantConflicts(
     .filter((item) => matchParticipantIds(item).some((id) => wanted.has(id)))
     .filter((item) => {
       const start = Date.parse(item.scheduledAt)
+      if (!Number.isFinite(start)) return false
       return intervalsOverlap(input.startsAt, input.endsAt, item.scheduledAt, new Date(start + MATCH_SLOT_MS).toISOString())
     })
     .map((item) => ({
@@ -76,9 +85,11 @@ const csvField = (value: string | number): string => {
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-/** RFC-4180 style: quoted escaping, CRLF rows and a header derived from row keys. */
-export function toCsv(rows: Array<Record<string, string | number>>): string {
-  const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))]
+/** RFC-4180 style: quoted escaping, CRLF rows and stable headers, even with no rows. */
+export function toCsv(
+  rows: Array<Record<string, string | number>>,
+  headers: string[] = [...new Set(rows.flatMap((row) => Object.keys(row)))],
+): string {
   const lines = [headers.map(csvField).join(',')]
   for (const row of rows) lines.push(headers.map((header) => csvField(row[header] ?? '')).join(','))
   return `${lines.join('\r\n')}\r\n`

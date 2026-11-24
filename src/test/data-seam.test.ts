@@ -78,6 +78,7 @@ describe('repository seam', () => {
       'getRegistrations',
       'adminAddRegistration',
       'adminRemoveRegistration',
+      'promoteRegistration',
       'bulkCheckIn',
       'exportRegistrationsCsv',
       'findSchedulingConflicts',

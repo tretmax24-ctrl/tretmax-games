@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminPage } from '@/pages/admin/AdminPage'
@@ -77,6 +77,17 @@ describe('tournament operations UI', () => {
     expect((screen.getByLabelText('Expected version') as HTMLInputElement).value).toBe('1')
   })
 
+  it('hides edit-only controls on the create form', async () => {
+    renderAt('/admin/tournaments')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Create tournament' }))
+
+    expect(await screen.findByRole('heading', { name: 'New tournament' })).toBeInTheDocument()
+    expect(screen.queryByText('Featured')).not.toBeInTheDocument()
+    expect(screen.queryByText('Expected version')).not.toBeInTheDocument()
+    expect(screen.getByText('Require check-in before match day')).toBeInTheDocument()
+  })
+
   it('shows a stale-version error and a reload action after the event changes', async () => {
     renderAt('/admin/tournaments')
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Volt Kraken Clash' }))
@@ -121,6 +132,18 @@ describe('tournament operations UI', () => {
     expect(screen.getByRole('button', { name: 'Remove p_6' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Check in selected' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Promote p_8' }))
+
+    await waitFor(() => {
+      const state = loadState()
+      const promoted = state.registrationRecords.find((row: any) => row.playerId === 'p_8')
+      expect(promoted?.status).toBe('registered')
+      expect(promoted?.promotedAt).toBeTruthy()
+      expect(promoted?.reason).toBeUndefined()
+      expect(state.registrationRecords.some((row: any) => row.status === 'removed')).toBe(false)
+      expect(state.notifications.some((row: any) => row.title === 'Waitlist promotion' && /p_8/.test(row.body))).toBe(true)
+    })
   })
 
   it('offers a schedule control with a non-blocking participant conflict warning', async () => {

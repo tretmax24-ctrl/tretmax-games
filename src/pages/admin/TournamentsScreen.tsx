@@ -403,10 +403,12 @@ export function TournamentsScreen() {
               <span className="mb-1.5 block text-xs font-medium text-white/60">Eligibility (one per line)</span>
               <textarea className="field min-h-[80px] resize-y" value={draft.eligibilityText} onChange={(event) => set('eligibilityText', event.target.value)} />
             </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Expected version</span>
-              <input className="field numeric" readOnly aria-readonly="true" value={draft.expectedVersion} />
-            </label>
+            {editingId && (
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-medium text-white/60">Expected version</span>
+                <input className="field numeric" readOnly aria-readonly="true" value={draft.expectedVersion} />
+              </label>
+            )}
             {editingId && (
               <label className="block">
                 <span className="mb-1.5 block text-xs font-medium text-white/60">Capacity reduction reason</span>
@@ -422,10 +424,12 @@ export function TournamentsScreen() {
               <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.checkInRequired} onChange={(event) => set('checkInRequired', event.target.checked)} />
               Require check-in before match day
             </label>
-            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
-              <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.featured} onChange={(event) => set('featured', event.target.checked)} />
-              Featured
-            </label>
+            {editingId && (
+              <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
+                <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.featured} onChange={(event) => set('featured', event.target.checked)} />
+                Featured
+              </label>
+            )}
           </div>
           <div className="mt-6 flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={resetForm}>Cancel</Button>

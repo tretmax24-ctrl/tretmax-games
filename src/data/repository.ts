@@ -93,6 +93,7 @@ export interface Repository {
   getRegistrations(tournamentId: string): Promise<RegistrationRecord[]>
   adminAddRegistration(tournamentId: string, playerId: string, options?: { overrideCapacity?: boolean }): Promise<Tournament>
   adminRemoveRegistration(tournamentId: string, playerId: string, reason: string): Promise<Tournament>
+  promoteRegistration(tournamentId: string, playerId: string): Promise<Tournament>
   bulkCheckIn(tournamentId: string, playerIds: string[]): Promise<Tournament>
   exportRegistrationsCsv(tournamentId: string): Promise<string>
   findSchedulingConflicts(input: {

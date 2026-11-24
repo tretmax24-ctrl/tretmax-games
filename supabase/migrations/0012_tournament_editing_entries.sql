@@ -197,3 +197,47 @@ drop trigger if exists trg_audit_registration_changes on public.tournament_regis
 create trigger trg_audit_registration_changes
   after insert or update or delete on public.tournament_registration_records
   for each row execute function private.write_audit();
+
+-- Promotion is a single manager-gated write: lock the intended waitlisted row,
+-- reject every other target, clear any stale removal reason, notify the player
+-- and let the audit trigger record the change. No service role is involved.
+create or replace function public.promote_registration(p_tournament_id text, p_player_id text)
+returns text
+language plpgsql security definer set search_path = pg_catalog, private, public as $$
+declare
+  record_id text;
+  tournament_title text;
+begin
+  if not (select private.is_tournament_manager(p_tournament_id)) then
+    raise exception 'Not allowed to manage this tournament';
+  end if;
+
+  select id into record_id
+    from public.tournament_registration_records
+   where tournament_id = p_tournament_id
+     and player_id = p_player_id
+     and status = 'waitlisted' for update;
+
+  if record_id is null then
+    raise exception 'That player is not waitlisted for this tournament';
+  end if;
+
+  select title into tournament_title from public.tournaments where id = p_tournament_id;
+
+  update public.tournament_registration_records
+     set status = 'registered', promoted_at = now(), updated_at = now(), reason = null
+   where id = record_id;
+
+  perform private.notify_player(
+    p_player_id,
+    'registration',
+    'Waitlist promotion',
+    'You were promoted from the waitlist for ' || coalesce(tournament_title, p_tournament_id) || '.'
+  );
+
+  return record_id;
+end;
+$$;
+
+revoke all on function public.promote_registration(text, text) from public, anon;
+grant execute on function public.promote_registration(text, text) to authenticated;

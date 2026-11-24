@@ -65,7 +65,7 @@ export function RegistrationsScreen() {
     onError: fail,
   })
   const promoteMutation = useMutation({
-    mutationFn: (playerId: string) => repository.adminRemoveRegistration(selected!.id, playerId, 'Seat freed for promotion'),
+    mutationFn: (playerId: string) => repository.promoteRegistration(selected!.id, playerId),
     onSuccess: () => act('Waitlist promotion recorded.'),
     onError: fail,
   })

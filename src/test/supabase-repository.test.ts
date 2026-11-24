@@ -374,6 +374,33 @@ describe('Supabase repository mapping', () => {
     expect(new Set(updated.registeredPlayerIds)).toEqual(new Set(['p_2', 'p_you']))
   })
 
+  it('promotes a waitlisted player through the manager-gated RPC', async () => {
+    const tables: Tables = {
+      tournaments: [{
+        id: 't_kraken', game_id: 'codm', title: 'Kraken', description: 'Desc',
+        format: 'single-elimination', scope: 'solo', entry_type: 'free', entry_fee: 0,
+        prize_pool: 100, currency: 'UGX', region: 'Uganda', max_participants: 8,
+        registration_deadline: '2026-12-01T00:00:00Z', start_date: '2026-12-02T00:00:00Z',
+        end_date: '2026-12-03T00:00:00Z', status: 'registering', check_in_required: true,
+        featured: false, rules: [], eligibility: [], gradient: 'gradient', cover_pattern: 'grid',
+      }],
+      tournament_registration_records: [{
+        id: 'rr_8', tournament_id: 't_kraken', player_id: 'p_8', status: 'waitlisted',
+        created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z',
+      }],
+    }
+    const rpcLog: RpcCall[] = []
+    const repository = createSupabaseRepository(fakeClient(tables, { rpcLog }))
+
+    const updated = await repository.promoteRegistration('t_kraken', 'p_8')
+
+    expect(rpcLog).toEqual([{
+      name: 'promote_registration',
+      args: { p_tournament_id: 't_kraken', p_player_id: 'p_8' },
+    }])
+    expect(updated.id).toBe('t_kraken')
+  })
+
   it('marks all notifications read for the authenticated user only', async () => {
     const tables: Tables = {
       notifications: [
@@ -877,5 +904,39 @@ describe('Supabase repository mapping', () => {
         p_standings: [{ rank: 1, participantId: 'p_you', label: 'KampalaKid', points: 1, wins: 0, losses: 0 }],
       },
     }])
+  })
+
+  it('syncs the public bracket time when a match is rescheduled', async () => {
+    const tables: Tables = {
+      matches: [{
+        id: 'm_1', tournament_id: 't_kraken', tournament_title: 'Kraken', game_id: 'codm',
+        round: 1, position: 0,
+        a_id: 'p_6', a_label: 'Nova', a_seed: 1,
+        b_id: 'p_10', b_label: 'Vortex', b_seed: 2,
+        match_type: 'solo', scheduled_at: '2026-12-01T10:00:00Z', status: 'scheduled',
+        updated_at: 'old',
+      }],
+      bracket_matches: [{
+        id: 'm_1', tournament_id: 't_kraken', round: 1, position: 0,
+        a_id: 'p_6', a_label: 'Nova', a_seed: 1,
+        b_id: 'p_10', b_label: 'Vortex', b_seed: 2,
+        status: 'scheduled', scheduled_at: '2026-12-01T10:00:00Z',
+      }],
+    }
+    const log: Operation[] = []
+    const repository = createSupabaseRepository(fakeClient(tables, { log }))
+
+    const match = await repository.scheduleMatch('m_1', '2026-12-01T11:30:00Z')
+
+    expect(match.scheduledAt).toBe('2026-12-01T11:30:00Z')
+    expect(tables.bracket_matches[0].scheduled_at).toBe('2026-12-01T11:30:00Z')
+    expect(log.some((entry) => entry.table === 'bracket_matches' && entry.op === 'upsert')).toBe(true)
+  })
+
+  it('exports registration headers for an empty Supabase event', async () => {
+    const repository = createSupabaseRepository(fakeClient({}))
+
+    expect(await repository.exportRegistrationsCsv('t_empty'))
+      .toBe('playerId,handle,status,registeredAt,checkedIn,reason\r\n')
   })
 })

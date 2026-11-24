@@ -117,4 +117,23 @@ describe('scheduling helper', () => {
     expect(csv).toContain('"line one\nline two"')
     expect(csv.endsWith('\r\n')).toBe(true)
   })
+
+  it('skips matches whose scheduled time is missing or invalid', () => {
+    const input = {
+      participantIds: ['p_1'],
+      startsAt: '2026-12-01T10:00:00Z',
+      endsAt: '2026-12-01T12:00:00Z',
+    }
+    const matches = [
+      match({ id: 'm_invalid', scheduledAt: 'not-a-date' }),
+      match({ id: 'm_missing', scheduledAt: '' }),
+    ]
+
+    expect(() => findParticipantConflicts(matches, input)).not.toThrow()
+    expect(findParticipantConflicts(matches, input)).toEqual([])
+  })
+
+  it('writes explicit CSV headers even when no rows are provided', () => {
+    expect(toCsv([], ['playerId', 'handle', 'status'])).toBe('playerId,handle,status\r\n')
+  })
 })

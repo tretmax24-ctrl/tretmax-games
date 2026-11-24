@@ -336,6 +336,16 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('execute function private.write_audit()')
     expect(sql).toContain('set search_path = pg_catalog, private, public')
 
+    expect(sql).toContain('create or replace function public.promote_registration(p_tournament_id text, p_player_id text)')
+    expect(sql).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(sql).toContain('select private.is_tournament_manager(p_tournament_id)')
+    expect(sql).toContain("raise exception 'That player is not waitlisted for this tournament'")
+    expect(sql).toContain("status = 'waitlisted' for update")
+    expect(sql).toContain("status = 'registered', promoted_at = now(), updated_at = now(), reason = null")
+    expect(sql).toContain('perform private.notify_player(')
+    expect(sql).toContain('revoke all on function public.promote_registration(text, text) from public, anon;')
+    expect(sql).toContain('grant execute on function public.promote_registration(text, text) to authenticated;')
+
     expect(sql).toContain('grant select, insert, update on public.tournaments to authenticated;')
     expect(sql).toContain('grant select, insert, update, delete on public.tournament_registration_records to authenticated;')
     expect(sql).toContain('grant all on public.tournament_registration_records to service_role;')

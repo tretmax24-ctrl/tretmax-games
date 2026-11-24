@@ -59,6 +59,19 @@ describe('standings publishing', () => {
     expect(csv.endsWith('\r\n')).toBe(true)
   })
 
+  it('exports standings headers for a snapshot with no rows', async () => {
+    const state = JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}')
+    state.standingSnapshots = [{
+      id: 'snap_empty', tournamentId: 't_kraken', title: 'Volt Kraken Clash',
+      publishedAt: '2026-11-24T10:00:00Z', publishedBy: 'Operations Admin', immutable: true,
+      standings: [],
+    }]
+    localStorage.setItem(STATE_KEY, JSON.stringify(state))
+
+    expect(await mockRepository.exportStandingsCsv('snap_empty'))
+      .toBe('rank,participantId,label,points,wins,losses,prize\r\n')
+  })
+
   it('derives standings from completed matches when the event has no stored table', async () => {
     seed([])
     localStorage.setItem(STATE_KEY, JSON.stringify({
@@ -157,5 +170,120 @@ describe('standings publishing', () => {
       immutable: true,
     })
     expect(snapshots[0].standings).toHaveLength(2)
+  })
+
+  it('returns the trusted stored publisher rather than the caller label after publication', async () => {
+    const snapshotRow = {
+      id: 'snap_server', tournament_id: 't_kraken', title: 'Volt Kraken Clash',
+      published_at: '2026-11-24T11:00:00Z', published_by: 'Trusted Operator',
+    }
+    const standingsRows = standings.map((row) => ({
+      rank: row.rank, participant_id: row.participantId, label: row.label,
+      points: row.points, wins: row.wins, losses: row.losses,
+    }))
+    const client: RepositoryClient = {
+      from: (table: string) => {
+        if (table === 'standings') {
+          return {
+            select: () => ({
+              eq: () => ({ order: async () => ({ data: standingsRows, error: null }) }),
+              then: (resolve: (value: unknown) => void) => resolve({ data: standingsRows, error: null }),
+            }),
+          } as any
+        }
+        if (table === 'standings_snapshots') {
+          return {
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: snapshotRow, error: null }) }) }),
+          } as any
+        }
+        if (table === 'standings_snapshot_rows') {
+          return {
+            select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }),
+          } as any
+        }
+        if (table === 'tournaments') {
+          return { select: () => Promise.resolve({ data: [{ id: 't_kraken', title: 'Volt Kraken Clash' }], error: null }) } as any
+        }
+        if (['tournament_registrations', 'tournament_registration_records', 'tournament_check_ins', 'bracket_matches'].includes(table)) {
+          return { select: () => Promise.resolve({ data: [], error: null }) } as any
+        }
+        throw new Error(`unexpected table ${table}`)
+      },
+      auth: { getUser: async () => ({ data: { id: 'user-1' }, error: null }) },
+      rpc: async <T,>(name: string) => {
+        expect(name).toBe('publish_standings_snapshot')
+        return { data: 'snap_server' as T, error: null }
+      },
+    }
+
+    const published = await createSupabaseRepository(client).publishStandings('t_kraken', 'Spoofed Caller')
+
+    expect(published.id).toBe('snap_server')
+    expect(published.publishedBy).toBe('Trusted Operator')
+    expect(published.publishedAt).toBe('2026-11-24T11:00:00Z')
+  })
+
+  it('derives standings from completed matches when the Supabase standings table is empty', async () => {
+    const rpcCalls: Array<{ name: string; args?: Record<string, unknown> }> = []
+    const matchRow = {
+      id: 'm_1', tournament_id: 't_kraken', tournament_title: 'Volt Kraken Clash', game_id: 'codm',
+      round: 1, position: 0,
+      a_id: 'p_6', a_label: 'Nova', a_seed: 1,
+      b_id: 'p_10', b_label: 'Vortex', b_seed: 2,
+      match_type: 'solo', scheduled_at: '2026-11-23T10:00:00Z',
+      status: 'completed', winner_id: 'p_6', score_a: 2, score_b: 0,
+    }
+    const snapshotRow = {
+      id: 'snap_derived', tournament_id: 't_kraken', title: 'Volt Kraken Clash',
+      published_at: '2026-11-24T11:30:00Z', published_by: 'Trusted Operator',
+    }
+    const snapshotRows = [
+      { snapshot_id: 'snap_derived', rank: 1, participant_id: 'p_6', label: 'Nova', points: 3, wins: 1, losses: 0 },
+      { snapshot_id: 'snap_derived', rank: 2, participant_id: 'p_10', label: 'Vortex', points: 0, wins: 0, losses: 1 },
+    ]
+    const client: RepositoryClient = {
+      from: (table: string) => {
+        if (table === 'standings') {
+          return {
+            select: () => ({
+              eq: () => ({ order: async () => ({ data: [], error: null }) }),
+              then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+            }),
+          } as any
+        }
+        if (table === 'matches') {
+          return { select: () => ({ eq: async () => ({ data: [matchRow], error: null }) }) } as any
+        }
+        if (table === 'standings_snapshots') {
+          return {
+            select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: snapshotRow, error: null }) }) }),
+          } as any
+        }
+        if (table === 'standings_snapshot_rows') {
+          return { select: () => ({ eq: () => ({ order: async () => ({ data: snapshotRows, error: null }) }) }) } as any
+        }
+        if (table === 'tournaments') {
+          return { select: () => Promise.resolve({ data: [{ id: 't_kraken', title: 'Volt Kraken Clash' }], error: null }) } as any
+        }
+        if (['tournament_registrations', 'tournament_registration_records', 'tournament_check_ins', 'bracket_matches'].includes(table)) {
+          return { select: () => Promise.resolve({ data: [], error: null }) } as any
+        }
+        throw new Error(`unexpected table ${table}`)
+      },
+      auth: { getUser: async () => ({ data: { id: 'user-1' }, error: null }) },
+      rpc: async <T,>(name: string, args?: Record<string, unknown>) => {
+        rpcCalls.push({ name, args })
+        return { data: 'snap_derived' as T, error: null }
+      },
+    }
+
+    const published = await createSupabaseRepository(client).publishStandings('t_kraken', 'Operations Admin')
+
+    const publishedRows = rpcCalls[0]?.args?.p_standings as Array<Record<string, unknown>>
+    expect(publishedRows).toEqual(expect.arrayContaining([
+      { rank: 1, participantId: 'p_6', label: 'Nova', points: 3, wins: 1, losses: 0 },
+      { rank: 2, participantId: 'p_10', label: 'Vortex', points: 0, wins: 0, losses: 1 },
+    ]))
+    expect(published.standings).toHaveLength(2)
   })
 })

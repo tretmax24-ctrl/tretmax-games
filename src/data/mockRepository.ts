@@ -13,7 +13,13 @@ import {
 } from './fixtures/admin'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
-import { findParticipantConflicts, findTournamentConflicts, toCsv } from '@/lib/scheduling'
+import {
+  findParticipantConflicts,
+  findTournamentConflicts,
+  REGISTRATION_CSV_HEADERS,
+  STANDINGS_CSV_HEADERS,
+  toCsv,
+} from '@/lib/scheduling'
 import { sleep, uid } from '@/lib/utils'
 import type {
   AdminMetrics,
@@ -1126,6 +1132,38 @@ export const mockRepository: Repository = {
     return hydrateTournaments(loadState()).find((item) => item.id === tournamentId)!
   },
 
+  async promoteRegistration(tournamentId, playerId) {
+    await sleep(LATENCY)
+    requireTournamentManager('promote waitlisted players')
+    const state = loadState()
+    const tournament = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!tournament) throw new Error('Tournament not found')
+    const records = registrationRecords(state, tournament)
+    const record = records.find((row) => row.playerId === playerId && row.status === 'waitlisted')
+    if (!record) throw new Error('That player is not waitlisted for this tournament')
+    const label = playerLabel(state, playerId)
+    const now = new Date().toISOString()
+    record.status = 'registered'
+    record.promotedAt = now
+    record.updatedAt = now
+    delete record.reason
+    saveRegistrationRecords(state, tournamentId, records)
+    pushAudit(state, {
+      action: 'Waitlist promotion',
+      target: tournament.title,
+      detail: `${label} (${playerId}) promoted from the waitlist`,
+      tone: 'aqua',
+    })
+    saveState(state)
+    notify(
+      playerId,
+      'registration',
+      'Waitlist promotion',
+      `${label} (${playerId}), you were promoted from the waitlist for ${tournament.title}.`,
+    )
+    return hydrateTournaments(loadState()).find((item) => item.id === tournamentId)!
+  },
+
   async bulkCheckIn(tournamentId, playerIds) {
     await sleep(LATENCY)
     requireTournamentManager('check in players')
@@ -1173,7 +1211,7 @@ export const mockRepository: Repository = {
       checkedIn: checkedIn.includes(row.playerId) ? 'yes' : 'no',
       reason: row.reason ?? '',
     }))
-    return toCsv(rows)
+    return toCsv(rows, REGISTRATION_CSV_HEADERS)
   },
 
   async findSchedulingConflicts(input) {
@@ -1195,6 +1233,7 @@ export const mockRepository: Repository = {
     match.scheduledAt = scheduledAt
     state.matchSchedules[matchId] = scheduledAt
     match.updatedAt = new Date().toISOString()
+    syncBrackets(state)
     pushAudit(state, {
       action: 'Match scheduled',
       target: match.tournamentTitle,
@@ -1279,7 +1318,7 @@ export const mockRepository: Repository = {
       losses: row.losses,
       prize: row.prize ?? '',
     }))
-    return toCsv(rows)
+    return toCsv(rows, STANDINGS_CSV_HEADERS)
   },
 
   /* ---------------- Matchups and contextual roles ---------------- */

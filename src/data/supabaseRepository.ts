@@ -2,7 +2,13 @@ import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
 import { getLocalAvatar, setLocalAvatar } from '@/lib/localAvatar'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
-import { findParticipantConflicts, findTournamentConflicts, toCsv } from '@/lib/scheduling'
+import {
+  findParticipantConflicts,
+  findTournamentConflicts,
+  REGISTRATION_CSV_HEADERS,
+  STANDINGS_CSV_HEADERS,
+  toCsv,
+} from '@/lib/scheduling'
 import { uid } from '@/lib/utils'
 import type {
   ActivityItem,
@@ -1447,6 +1453,29 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       return hydratedTournament(tournamentId)
     },
 
+    /**
+     * Promotion is one manager-gated RPC: the server locks the target record,
+     * rejects non-waitlisted players and writes the status, timestamp, reason
+     * clearance and trusted notification atomically. The publishable-key client
+     * never needs a service-role key or an RLS bypass.
+     */
+    async promoteRegistration(tournamentId: string, playerId: string) {
+      if (!client.rpc) throw new Error('Waitlist promotion is not available for this client')
+      const result = await client.rpc<string>('promote_registration', {
+        p_tournament_id: tournamentId,
+        p_player_id: playerId,
+      })
+      throwIfError(result.error)
+      const tournament = await hydratedTournament(tournamentId)
+      await notify({
+        playerId,
+        type: 'registration',
+        title: 'Waitlist promotion',
+        body: `You were promoted from the waitlist for ${tournament.title}.`,
+      })
+      return tournament
+    },
+
     async bulkCheckIn(tournamentId: string, playerIds: string[]) {
       const [tournament, registered] = await Promise.all([
         hydratedTournament(tournamentId),
@@ -1485,7 +1514,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         registeredAt: row.createdAt,
         checkedIn: checkedIn.has(row.playerId) ? 'yes' : 'no',
         reason: row.reason ?? '',
-      })))
+      })), REGISTRATION_CSV_HEADERS)
     },
 
     async findSchedulingConflicts(input) {
@@ -1505,17 +1534,38 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       if (!Number.isFinite(Date.parse(scheduledAt))) throw new Error('Enter a valid schedule date')
       const match = requireOne(await client.from('matches').select('*').eq('id', matchId).maybeSingle())
       if (!match) throw new Error('Match not found')
+      const updatedAt = new Date().toISOString()
       requireMutation(await client.from('matches').update({
-        scheduled_at: scheduledAt, updated_at: new Date().toISOString(),
+        scheduled_at: scheduledAt, updated_at: updatedAt,
       }).eq('id', matchId))
+      const updated = mapMatch({ ...match, scheduled_at: scheduledAt, updated_at: updatedAt })
+      await syncBrackets([updated])
       await this.scheduleReminders(String(match.tournament_id))
-      return mapMatch({ ...match, scheduled_at: scheduledAt })
+      return updated
     },
 
     async publishStandings(tournamentId: string, publishedBy: string) {
       const standingsRows = requireRows(await client
         .from('standings').select('*').eq('tournament_id', tournamentId).order('rank', { ascending: true }))
-      const standings = sortedBy(standingsRows, (a, b) => number(a.rank) - number(b.rank)).map(mapStanding)
+      let standings = sortedBy(standingsRows, (a, b) => number(a.rank) - number(b.rank)).map(mapStanding)
+      if (!standings.length) {
+        // Mirror the local fallback: a finished event can still publish from
+        // completed matches when no stored table was supplied.
+        const matches = await loadMatches(tournamentId)
+        const tally = new Map<string, { label: string; wins: number; losses: number }>()
+        for (const match of matches.filter((item) => item.status === 'completed')) {
+          for (const side of [match.a, match.b]) {
+            if (!side) continue
+            const entry = tally.get(side.id) ?? { label: side.label, wins: 0, losses: 0 }
+            entry[match.winnerId === side.id ? 'wins' : 'losses'] += 1
+            tally.set(side.id, entry)
+          }
+        }
+        standings = [...tally.entries()]
+          .map(([participantId, entry]) => ({ participantId, ...entry, points: entry.wins * 3 }))
+          .sort((a, b) => b.wins - a.wins || b.points - a.points)
+          .map((entry, index) => ({ ...entry, rank: index + 1 })) as Standing[]
+      }
       if (!client.rpc) throw new Error('Standings publication is not available for this client')
       const result = await client.rpc<string>('publish_standings_snapshot', {
         p_tournament_id: tournamentId,
@@ -1523,6 +1573,8 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       })
       throwIfError(result.error)
       const id = String(result.data)
+      const stored = await this.getStandingSnapshot(id)
+      if (stored) return stored
       return {
         id,
         tournamentId,
@@ -1564,7 +1616,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         wins: row.wins,
         losses: row.losses,
         prize: row.prize ?? '',
-      })))
+      })), STANDINGS_CSV_HEADERS)
     },
 
     async adminCheckIn(tournamentId: string, playerId: string) {
