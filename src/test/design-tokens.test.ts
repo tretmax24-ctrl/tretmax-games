@@ -31,9 +31,9 @@ describe('restrained esports design token contract', () => {
   })
 
   it('maps Tailwind aliases to the restrained palette and drops decorative scales', () => {
-    expect(tailwindConfig).toContain("champagne: '#d8c3a0'")
-    expect(tailwindConfig).toContain("ice: '#7bafd4'")
-    expect(tailwindConfig).toContain("coral: '#f0777b'")
+    expect(tailwindConfig).toContain("alpha('var(--champagne)')")
+    expect(tailwindConfig).toContain("alpha('var(--ice)')")
+    expect(tailwindConfig).toContain("alpha('var(--danger)')")
     for (const forbidden of ['aurora:', 'sunset:', 'glow:', "'glow-violet'", "'glow-aqua'", "'glow-ember'"]) {
       expect(tailwindConfig, `Tailwind should not contain ${forbidden}`).not.toContain(forbidden)
     }

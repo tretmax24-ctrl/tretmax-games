@@ -1,4 +1,16 @@
 /** @type {import('tailwindcss').Config} */
+
+// Tailwind cannot derive an opacity from a bare CSS custom-property colour, so
+// opacity modifiers such as `bg-canvas/85` are silently dropped. Wrapping the
+// token in a function lets every `/<alpha>` utility emit a `color-mix()` value
+// while plain utilities keep the solid token.
+function alpha(solid) {
+  return ({ opacityValue, opacityVariable }) =>
+    opacityValue === undefined || opacityVariable !== undefined
+      ? solid
+      : `color-mix(in srgb, ${solid} calc(${opacityValue} * 100%), transparent)`
+}
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
@@ -7,55 +19,55 @@ export default {
       // alias names stay in place so existing class names keep working, but
       // they no longer carry a second, conflicting palette.
       colors: {
-        canvas: 'var(--canvas)',
-        panel: 'var(--panel)',
-        elevated: 'var(--elevated)',
-        'accent-dim': 'var(--accent-dim)',
-        'accent-alt': 'var(--accent-alt)',
+        canvas: alpha('var(--canvas)'),
+        panel: alpha('var(--panel)'),
+        elevated: alpha('var(--elevated)'),
+        'accent-dim': alpha('var(--accent-dim)'),
+        'accent-alt': alpha('var(--accent-alt)'),
         surface: {
-          DEFAULT: 'var(--surface)',
-          raised: 'var(--surface-raised)',
+          DEFAULT: alpha('var(--surface)'),
+          raised: alpha('var(--surface-raised)'),
         },
-        line: 'var(--line)',
+        line: alpha('var(--line)'),
         text: {
-          DEFAULT: 'var(--text)',
-          muted: 'var(--text-muted)',
-          strong: 'var(--text-strong)',
+          DEFAULT: alpha('var(--text)'),
+          muted: alpha('var(--text-muted)'),
+          strong: alpha('var(--text-strong)'),
         },
-        muted: 'var(--muted)',
+        muted: alpha('var(--muted)'),
         accent: {
-          DEFAULT: 'var(--accent)',
-          strong: 'var(--accent-strong)',
-          ink: 'var(--accent-ink)',
+          DEFAULT: alpha('var(--accent)'),
+          strong: alpha('var(--accent-strong)'),
+          ink: alpha('var(--accent-ink)'),
         },
-        success: 'var(--success)',
-        warning: 'var(--warning)',
-        danger: 'var(--danger)',
-        info: 'var(--info)',
+        success: alpha('var(--success)'),
+        warning: alpha('var(--warning)'),
+        danger: alpha('var(--danger)'),
+        info: alpha('var(--info)'),
 
         // Legacy aliases: preserved structure, token-backed values.
         obsidian: {
-          950: 'var(--canvas)',
-          900: 'var(--surface)',
-          800: 'var(--elevated)',
-          700: 'var(--line)',
-          600: 'var(--muted)',
+          950: alpha('var(--canvas)'),
+          900: alpha('var(--surface)'),
+          800: alpha('var(--elevated)'),
+          700: alpha('var(--line)'),
+          600: alpha('var(--muted)'),
         },
         ink: {
-          950: 'var(--canvas)',
-          900: 'var(--surface)',
-          800: 'var(--elevated)',
-          700: 'var(--line)',
-          600: 'var(--muted)',
+          950: alpha('var(--canvas)'),
+          900: alpha('var(--surface)'),
+          800: alpha('var(--elevated)'),
+          700: alpha('var(--line)'),
+          600: alpha('var(--muted)'),
         },
-        volt: 'var(--volt)',
-        aqua: 'var(--aqua)',
-        ember: 'var(--ember)',
-        champagne: 'var(--champagne)',
-        ice: 'var(--ice)',
-        violet: 'var(--violet)',
-        magenta: 'var(--magenta)',
-        coral: 'var(--danger)',
+        volt: alpha('var(--volt)'),
+        aqua: alpha('var(--aqua)'),
+        ember: alpha('var(--ember)'),
+        champagne: alpha('var(--champagne)'),
+        ice: alpha('var(--ice)'),
+        violet: alpha('var(--violet)'),
+        magenta: alpha('var(--magenta)'),
+        coral: alpha('var(--danger)'),
       },
       fontFamily: {
         display: ['var(--display)'],

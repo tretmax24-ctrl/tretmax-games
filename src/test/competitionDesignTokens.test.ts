@@ -59,9 +59,9 @@ describe('competition-control design system', () => {
   })
 
   it('maps Tailwind aliases to the competition type system', () => {
-    expect(tailwindConfig).toContain("display: ['\"Oxanium\"'")
+    expect(tailwindConfig).toContain("display: ['var(--display)']")
     expect(tailwindConfig).toContain("sans: ['Inter'")
-    expect(tailwindConfig).toContain("ui: ['Inter'")
+    expect(tailwindConfig).toContain("ui: ['var(--font-ui)']")
     expect(tailwindConfig).toContain('canvas:')
     expect(tailwindConfig).toContain('ink:')
   })

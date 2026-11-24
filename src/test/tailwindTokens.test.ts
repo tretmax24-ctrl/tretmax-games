@@ -1,16 +1,24 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import postcss from 'postcss'
+import tailwindcss from 'tailwindcss'
+import type { Config } from 'tailwindcss'
 import { describe, expect, it } from 'vitest'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const configSource = readFileSync(path.join(repoRoot, 'tailwind.config.js'), 'utf8')
 const tokensCss = readFileSync(path.join(repoRoot, 'src/styles/design-tokens.css'), 'utf8')
 
+type AlphaOptions = { opacityValue?: string; opacityVariable?: string }
+type ColorFn = (options: AlphaOptions) => string
+type ColorValue = string | ColorFn
+
 interface TailwindConfig {
+  content: unknown
   theme: {
     extend: {
-      colors: Record<string, string | Record<string, string>>
+      colors: Record<string, ColorValue | Record<string, ColorValue>>
       fontFamily: Record<string, string[]>
       boxShadow: Record<string, string>
       borderRadius: Record<string, string>
@@ -19,23 +27,35 @@ interface TailwindConfig {
 }
 
 // Evaluate the real config module body so the assertions inspect the effective
-// theme rather than relying on brittle whole-file string matching.
+// theme rather than relying on brittle whole-file string matching. The module
+// body includes the small alpha helper, so evaluate the whole source with the
+// ESM export rewritten to a return.
 function loadConfig(): TailwindConfig {
   const exportAt = configSource.indexOf('export default')
   expect(exportAt, 'tailwind.config.js must have an export default').toBeGreaterThanOrEqual(0)
-  const body = configSource.slice(configSource.indexOf('{', exportAt))
-  return new Function(`return (${body})`)() as TailwindConfig
+  const moduleBody = configSource.replace('export default', 'return')
+  return new Function(moduleBody)() as TailwindConfig
 }
 
 const config = loadConfig()
 const extend = config.theme.extend
 
-function color(path: string): string {
+function color(path: string): ColorValue {
   const [group, key] = path.split('.')
   const entry = extend.colors[group]
-  const value = typeof entry === 'string' ? entry : entry?.[key ?? 'DEFAULT']
+  const value =
+    typeof entry === 'string' || typeof entry === 'function' ? entry : entry?.[key ?? 'DEFAULT']
   expect(value, `missing colour alias ${path}`).toBeTruthy()
-  return value as string
+  return value as ColorValue
+}
+
+function solid(value: ColorValue): string {
+  return typeof value === 'function' ? value({}) : value
+}
+
+function withAlpha(value: ColorValue, opacity: string): string {
+  expect(typeof value, 'colour value must be alpha-capable').toBe('function')
+  return (value as ColorFn)({ opacityValue: opacity })
 }
 
 const canonicalColors: Record<string, string> = {
@@ -96,9 +116,13 @@ describe('tailwind utilities map to design tokens', () => {
     expect(source, 'Tailwind must not reference the Oxanium display font').not.toContain('oxanium')
   })
 
-  it('maps canonical and legacy colour aliases to var(--token)', () => {
+  it('maps canonical and legacy colour aliases to alpha-capable token colours', () => {
     for (const [alias, token] of Object.entries({ ...canonicalColors, ...legacyColors })) {
-      expect(color(alias), `${alias} should resolve to var(${token})`).toBe(`var(${token})`)
+      const value = color(alias)
+      expect(solid(value), `${alias} should resolve to var(${token})`).toBe(`var(${token})`)
+      expect(withAlpha(value, '0.4'), `${alias} should emit an alpha /40 colour`).toBe(
+        `color-mix(in srgb, var(${token}) calc(0.4 * 100%), transparent)`,
+      )
     }
   })
 
@@ -107,12 +131,12 @@ describe('tailwind utilities map to design tokens', () => {
       expect(typeof extend.colors[group], `${group} must stay a nested alias group`).toBe('object')
     }
     for (const shade of ['950', '900', '800', '700', '600']) {
-      expect(color(`obsidian.${shade}`), `obsidian.${shade} must survive`).toMatch(/^var\(--/)
-      expect(color(`ink.${shade}`), `ink.${shade} must survive`).toMatch(/^var\(--/)
+      expect(solid(color(`obsidian.${shade}`)), `obsidian.${shade} must survive`).toMatch(/^var\(--/)
+      expect(solid(color(`ink.${shade}`)), `ink.${shade} must survive`).toMatch(/^var\(--/)
     }
-    expect(color('accent.strong')).toBe('var(--accent-strong)')
-    expect(color('accent.ink')).toBe('var(--accent-ink)')
-    expect(color('text.muted')).toBe('var(--text-muted)')
+    expect(solid(color('accent.strong'))).toBe('var(--accent-strong)')
+    expect(solid(color('accent.ink'))).toBe('var(--accent-ink)')
+    expect(solid(color('text.muted'))).toBe('var(--text-muted)')
   })
 
   it('drives both display and UI fonts from the token sheet', () => {
@@ -142,10 +166,30 @@ describe('tailwind utilities map to design tokens', () => {
   })
 
   it('only references tokens that the token sheet actually defines', () => {
-    const references = Array.from(configSource.matchAll(/var\((--[\w-]+)\)/g), (match) => match[1])
+    const references = Array.from(configSource.matchAll(/var\((--[\w-]+)\)|'(--[\w-]+)'/g), (match) => match[1] ?? match[2])
     expect(references.length).toBeGreaterThan(0)
     for (const token of references) {
       expect(tokensCss, `${token} must be defined in design-tokens.css`).toContain(`${token}:`)
     }
+  })
+
+  it('emits alpha utilities in a built CSS artifact', async () => {
+    const probe =
+      '<div class="border-accent/40 bg-canvas/85 ring-accent/70 bg-volt/15"></div>'
+    // Tailwind's published Config type does not model function-based colour
+    // values, although its runtime resolves them (see withAlphaValue).
+    const probeConfig = { ...config, content: [{ raw: probe }] } as unknown as Config
+    const built = await postcss([
+      tailwindcss({ config: probeConfig }),
+    ]).process('@tailwind utilities;', { from: undefined })
+
+    expect(built.css, 'a representative /40 utility must be emitted').toContain('.border-accent\\/40')
+    expect(built.css, 'the /85 canvas utility must be emitted').toContain('.bg-canvas\\/85')
+    expect(built.css, '/40 border must use the token with alpha').toContain(
+      'color-mix(in srgb, var(--accent) calc(0.4 * 100%), transparent)',
+    )
+    expect(built.css, '/85 background must use the token with alpha').toContain(
+      'color-mix(in srgb, var(--canvas) calc(0.85 * 100%), transparent)',
+    )
   })
 })
