@@ -40,9 +40,10 @@ describe('admin access guidance', () => {
   it('explains local role reset and owner recovery in help without an escalation control', () => {
     renderHelp()
 
-    const entry = screen.getByText('How do I get access to the operations console?').closest('details')
+    const entry = screen.getByText('How do I get access to the Admin dashboard?').closest('details')
     expect(entry).not.toBeNull()
-    expect(entry).toHaveTextContent('/admin/overview')
+    expect(entry).toHaveTextContent('The Admin dashboard is at /admin/overview.')
+    expect(entry).toHaveTextContent('admin/owner session role or a staff assignment')
     expect(entry).toHaveTextContent('signing out resets the session role to player')
     expect(entry).toHaveTextContent("localStorage['tretmax:auth:v1']")
     expect(entry).toHaveTextContent(ownerStorage)
@@ -61,6 +62,13 @@ describe('admin access guidance', () => {
     expect(screen.getByText(/Supabase roles are server-assigned/i)).toBeInTheDocument()
     expect(screen.getByText(/no escalation path in the app/i)).toBeInTheDocument()
     expect(screen.queryByText('Private operations')).toBeNull()
+  })
+
+  it('names the Admin dashboard for a signed-out visitor', async () => {
+    renderDenied()
+
+    expect(await screen.findByText('Sign in to continue')).toBeInTheDocument()
+    expect(screen.getByText(/open the Admin dashboard/i)).toBeInTheDocument()
   })
 
   it('notes the local sign-out role reset on the sign-in form', () => {

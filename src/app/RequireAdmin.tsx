@@ -47,7 +47,7 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
       <div className="mx-auto max-w-3xl px-4 py-24">
         <EmptyState
           title="Sign in to continue"
-          description="Sign in with an account that has operations access to open the command center."
+          description="Sign in with an account that has operations access to open the Admin dashboard."
           action={
             <Link to="/auth" state={{ from: location.pathname }}>
               <Button><ShieldAlert className="h-4 w-4" /> Sign in</Button>
