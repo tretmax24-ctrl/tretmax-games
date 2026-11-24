@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Badge, Button, EmptyState, Panel } from '@/components/ui/primitives'
 import { getDemoWallet, PAYMENTS_ENABLED, simulateTransaction, type DemoTransaction } from '@/lib/demoPayments'
 import { formatCurrency, formatDateTime } from '@/lib/utils'
+import { useAuth } from '@/store/useAuth'
 
 type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
 
@@ -9,11 +10,19 @@ const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
 const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
 
 export function WalletPage() {
-  const [wallet, setWallet] = useState(getDemoWallet)
+  const { playerId, handle } = useAuth()
+  const walletPlayerId = playerId ?? 'p_you'
+  const [wallet, setWallet] = useState(() => getDemoWallet(walletPlayerId))
   const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const hasPrizeCredit = wallet.transactions.some((transaction) => transaction.type === 'prize')
+
+  useEffect(() => {
+    setWallet(getDemoWallet(walletPlayerId))
+    setError('')
+    setStatus('')
+  }, [walletPlayerId])
 
   async function runSimulation(kind: SimulationKind) {
     const raw = amount.trim()
@@ -25,12 +34,15 @@ export function WalletPage() {
 
     setError('')
     try {
-      const transaction = await simulateTransaction({
-        type: kind,
-        amount: Number(raw),
-        label: kind === 'deposit' ? 'Demo deposit' : 'Demo withdrawal',
-      })
-      setWallet(getDemoWallet())
+      const transaction = await simulateTransaction(
+        {
+          type: kind,
+          amount: Number(raw),
+          label: kind === 'deposit' ? 'Demo deposit' : 'Demo withdrawal',
+        },
+        walletPlayerId,
+      )
+      setWallet(getDemoWallet(walletPlayerId))
       setAmount('')
       setStatus(`${kind === 'deposit' ? 'Deposit' : 'Withdrawal'} simulated: ${formatCurrency(transaction.amount)}.`)
     } catch (caught) {
@@ -45,6 +57,12 @@ export function WalletPage() {
         <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Wallet (demo)</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
           Try wallet flows against a local ledger. Nothing entered here reaches a payment provider.
+        </p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+          This balance belongs to the signed-in player ({handle ?? 'player'}) and is stored only in this browser.
+        </p>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
+          Withdrawal simulation requires a demo balance and performs no payout.
         </p>
       </div>
 
@@ -130,12 +148,15 @@ export function WalletPage() {
               <ul>
                 {[...wallet.transactions].reverse().map((transaction) => {
                   const isCredit = transaction.type === 'deposit' || transaction.type === 'prize'
+                  const isVenueDue = transaction.settlement === 'on_spot'
                   return (
                     <li key={transaction.id} className="data-row">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-text">{transaction.label}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <Badge tone={isCredit ? 'success' : 'warning'}>{transaction.type}</Badge>
+                          <Badge tone={isVenueDue ? 'info' : isCredit ? 'success' : 'warning'}>
+                            {isVenueDue ? 'Due at venue' : transaction.type}
+                          </Badge>
                           <Badge tone={transaction.status === 'completed' ? 'neutral' : 'info'}>{transaction.status}</Badge>
                           <time dateTime={transaction.createdAt} className="text-xs text-muted">
                             {formatDateTime(transaction.createdAt)}
@@ -143,7 +164,7 @@ export function WalletPage() {
                         </div>
                       </div>
                       <span className={`numeric shrink-0 text-sm font-semibold ${isCredit ? 'text-success' : 'text-text'}`}>
-                        {isCredit ? '+' : '-'}
+                        {!isVenueDue && (isCredit ? '+' : '-')}
                         {formatCurrency(transaction.amount)}
                       </span>
                     </li>

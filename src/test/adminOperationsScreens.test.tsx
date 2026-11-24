@@ -3,7 +3,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AdminPage } from '@/pages/admin/AdminPage'
-import { getDemoWallet, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
+import {
+  demoWalletKey,
+  getAllDemoWallets,
+  getDemoWallet,
+  resetDemoWallet,
+  simulateTransaction,
+  type DemoTransaction,
+} from '@/lib/demoPayments'
 import { useAuth } from '@/store/useAuth'
 
 // Recharts' ResponsiveContainer needs this browser API, which jsdom lacks.
@@ -36,6 +43,8 @@ const demoFraming = /\b(demo|sample|preview|mock)\b|read-only demo/i
 beforeEach(() => {
   localStorage.clear()
   resetDemoWallet()
+  resetDemoWallet('p_alice')
+  resetDemoWallet('p_bob')
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>
       ({
@@ -55,6 +64,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
   resetDemoWallet()
+  resetDemoWallet('p_alice')
+  resetDemoWallet('p_bob')
 })
 
 describe('admin operations screens', () => {
@@ -135,9 +146,9 @@ describe('admin operations screens', () => {
   })
 
   it('shows the current demo wallet and recent transactions without implying live money', async () => {
-    await simulateTransaction({ type: 'deposit', amount: 1000, label: 'Demo deposit' })
-    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' })
-    expect(getDemoWallet().balance).toBe(1250)
+    await simulateTransaction({ type: 'deposit', amount: 1000, label: 'Demo deposit' }, 'p_you')
+    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' }, 'p_you')
+    expect(getDemoWallet('p_you').balance).toBe(1250)
 
     renderAdmin('/admin/finance')
 
@@ -148,6 +159,85 @@ describe('admin operations screens', () => {
     expect(screenRoot).toHaveTextContent('Demo deposit')
     expect(screenRoot).toHaveTextContent('Demo prize')
     expect(screen.queryByText('There are no wallets, transactions or payouts in this release.')).not.toBeInTheDocument()
+  })
+
+  it('aggregates all local demo wallets and shows venue dues neutrally', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 1000, label: 'Alice deposit' }, 'p_alice')
+    await simulateTransaction({ type: 'deposit', amount: 250, label: 'Bob deposit' }, 'p_bob')
+    await simulateTransaction(
+      { type: 'entry_fee', amount: 400, label: 'Bob venue fee', settlement: 'on_spot' },
+      'p_bob',
+    )
+    expect(getAllDemoWallets()).toHaveLength(2)
+
+    renderAdmin('/admin/finance')
+
+    const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
+    expect(await screen.findByText('Combined demo balance')).toBeInTheDocument()
+    expect(screenRoot).toHaveTextContent('UGX 1,250')
+    expect(screenRoot).toHaveTextContent('Bob venue fee')
+    expect(screenRoot).toHaveTextContent('Demo — no money moves')
+    expect(screenRoot).toHaveTextContent('Read-only in this release')
+    const due = screen.getByText('Due at venue')
+    expect(due.className).toContain('info')
+    const dueRow = Array.from(document.querySelectorAll('[data-demo-ledger-entry]')).find((entry) =>
+      entry.textContent?.includes('Bob venue fee'),
+    )
+    expect(dueRow).toBeDefined()
+    expect(dueRow!.textContent).not.toMatch(/[+\-\u2212]\s*UGX 400/)
+  })
+
+  it('flattens wallet transactions newest first and keeps the six-row slice', () => {
+    const transaction = (
+      id: string,
+      label: string,
+      createdAt: string,
+      playerId: string,
+    ): DemoTransaction => ({
+      id,
+      type: 'deposit',
+      amount: 100,
+      status: 'completed',
+      createdAt,
+      label,
+      settlement: 'prepaid',
+      playerId,
+    })
+    localStorage.setItem(
+      demoWalletKey('p_alice'),
+      JSON.stringify({
+        playerId: 'p_alice',
+        balance: 700,
+        transactions: [
+          transaction('alice-old', 'Oldest Alice deposit', '2026-01-01T09:00:00.000Z', 'p_alice'),
+          transaction('alice-mid', 'Middle Alice deposit', '2026-01-03T09:00:00.000Z', 'p_alice'),
+        ],
+      }),
+    )
+    localStorage.setItem(
+      demoWalletKey('p_bob'),
+      JSON.stringify({
+        playerId: 'p_bob',
+        balance: 500,
+        transactions: Array.from({ length: 5 }, (_, index) =>
+          transaction(
+            `bob-${index}`,
+            `Bob deposit ${index + 1}`,
+            `2026-01-0${index + 2}T10:00:00.000Z`,
+            'p_bob',
+          ),
+        ),
+      }),
+    )
+
+    renderAdmin('/admin/finance')
+
+    const screenRoot = document.querySelector('[data-admin-screen="finance"]')!
+    expect(screenRoot).toHaveTextContent('UGX 1,200')
+    const entries = Array.from(document.querySelectorAll('[data-demo-ledger-entry]'))
+    expect(entries).toHaveLength(6)
+    expect(entries[0]).toHaveTextContent('Bob deposit 5')
+    expect(entries.some((entry) => entry.textContent?.includes('Oldest Alice deposit'))).toBe(false)
   })
 
   it('keeps content read-only copy explicit', async () => {

@@ -1,16 +1,31 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { PAYMENTS_ENABLED, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
 import { WalletPage } from '@/pages/WalletPage'
+import { useAuth } from '@/store/useAuth'
 
 const BANNER = 'Demo only — no money moves. No payment provider is connected.'
 
+const scopeCopy = (handle: string) =>
+  `This balance belongs to the signed-in player (${handle}) and is stored only in this browser.`
+const WITHDRAWAL_COPY = 'Withdrawal simulation requires a demo balance and performs no payout.'
+
+function signInAs(playerId: string, handle = playerId) {
+  useAuth.setState({ playerId, email: `${playerId}@tretmax.local`, role: 'player', handle })
+}
+
 beforeEach(() => {
   resetDemoWallet()
+  resetDemoWallet('p_alice')
+  resetDemoWallet('p_bob')
+  signInAs('p_you', 'You')
 })
 
 afterEach(() => {
   resetDemoWallet()
+  resetDemoWallet('p_alice')
+  resetDemoWallet('p_bob')
+  useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
 })
 
 function simulate(kind: 'deposit' | 'withdrawal', amount: string) {
@@ -35,6 +50,42 @@ describe('WalletPage demo shell', () => {
     expect(screen.getByRole('button', { name: 'Simulate deposit' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Simulate withdrawal' })).toBeEnabled()
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('shows only the signed-in player\'s balance and transactions', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 900, label: 'Alice deposit' }, 'p_alice')
+    await simulateTransaction({ type: 'deposit', amount: 350, label: 'Bob deposit' }, 'p_bob')
+    signInAs('p_bob', 'Bob')
+
+    render(<WalletPage />)
+
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 350')
+    expect(screen.getByText('Bob deposit')).toBeInTheDocument()
+    expect(screen.queryByText('Alice deposit')).not.toBeInTheDocument()
+    expect(screen.queryByText('UGX 900')).not.toBeInTheDocument()
+  })
+
+  it('explains wallet scope and that withdrawal simulation performs no payout', () => {
+    signInAs('p_bob', 'Bob')
+
+    render(<WalletPage />)
+
+    expect(screen.getByText(scopeCopy('Bob'))).toBeInTheDocument()
+    expect(screen.getByText(WITHDRAWAL_COPY)).toBeInTheDocument()
+  })
+
+  it('reloads the wallet when the signed-in player changes', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 900, label: 'Alice deposit' }, 'p_alice')
+    await simulateTransaction({ type: 'deposit', amount: 350, label: 'Bob deposit' }, 'p_bob')
+    signInAs('p_alice', 'Alice')
+    render(<WalletPage />)
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 900')
+
+    act(() => signInAs('p_bob', 'Bob'))
+
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 350')
+    expect(screen.getByText('Bob deposit')).toBeInTheDocument()
+    expect(screen.queryByText('Alice deposit')).not.toBeInTheDocument()
   })
 
   it('a deposit updates the balance, the ledger and the live status', async () => {
@@ -91,6 +142,25 @@ describe('WalletPage demo shell', () => {
     expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 100')
   })
 
+  it('renders an on-spot entry fee as a neutral venue due without prize status', async () => {
+    await simulateTransaction(
+      { type: 'entry_fee', amount: 700, label: 'Venue entry fee', settlement: 'on_spot' },
+      'p_you',
+    )
+
+    render(<WalletPage />)
+
+    const due = screen.getByText('Due at venue')
+    expect(due.className).toContain('info')
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 0')
+    const row = screen.getAllByRole('listitem')[0]
+    expect(row).toHaveTextContent('Venue entry fee')
+    expect(row).toHaveTextContent('UGX 700')
+    expect(row.textContent).not.toMatch(/[+\-\u2212]\s*UGX 700/)
+    expect(screen.queryByText('Prize credited (demo)')).not.toBeInTheDocument()
+    expect(document.querySelector('[data-demo-prize-status]')).toBeNull()
+  })
+
   it('names planned providers as display-only placeholders', () => {
     render(<WalletPage />)
 
@@ -109,7 +179,7 @@ describe('WalletPage demo shell', () => {
   })
 
   it('shows a prize-credit status when the ledger contains a prize transaction', async () => {
-    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' })
+    await simulateTransaction({ type: 'prize', amount: 250, label: 'Demo prize' }, 'p_you')
 
     render(<WalletPage />)
 
