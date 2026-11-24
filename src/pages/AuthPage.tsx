@@ -6,6 +6,12 @@ import { useAuth } from '@/store/useAuth'
 import { Button, Panel, StatusChip } from '@/components/ui/primitives'
 import { PageTransition, Reveal } from '@/components/motion/Motion'
 
+/** Only a single-slash absolute path may be used as a post-auth destination. */
+function safeDestination(from: unknown): string {
+  if (typeof from !== 'string' || !/^\/(?![\/\\])/.test(from)) return '/dashboard'
+  return from
+}
+
 export function AuthPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
@@ -17,7 +23,7 @@ export function AuthPage() {
   const location = useLocation()
   const signIn = useAuth((state) => state.signIn)
   const signUp = useAuth((state) => state.signUp)
-  const destination = (location.state as { from?: string } | null)?.from ?? '/dashboard'
+  const destination = safeDestination((location.state as { from?: string } | null)?.from)
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()

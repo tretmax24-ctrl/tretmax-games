@@ -13,6 +13,7 @@ import {
 } from './fixtures/admin'
 import { isValidHandle, normaliseHandle, ownDataCsv, validateSocialLinks } from '@/lib/accountSettings'
 import { auditToCsv, auditToJson, filterAudit } from '@/lib/auditExport'
+import { isProfilePictureSource } from '@/lib/profilePicture'
 import { findRefereeConflicts as checkRefereeConflicts } from '@/lib/conflicts'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
@@ -621,6 +622,9 @@ export const mockRepository: Repository = {
       throw new Error('That handle is already taken.')
     }
     if (patch.socialLinks !== undefined) validateSocialLinks(patch.socialLinks)
+    if (patch.avatarUrl !== undefined && !isProfilePictureSource(patch.avatarUrl)) {
+      throw new Error('Choose a valid profile picture.')
+    }
     state.playerPatches[id] = { ...(state.playerPatches[id] ?? {}), ...patch }
     saveState(state)
     return hydratePlayers(state).find((item) => item.id === id)!

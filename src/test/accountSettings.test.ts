@@ -63,6 +63,24 @@ describe('account settings data rules', () => {
       socialLinks: [{ label: 'Site', url: 'not-a-url' }],
     })).rejects.toThrow('Enter a valid http(s) URL for each social link')
   })
+
+  it('refuses an invalid avatar URL through updatePlayer without persisting it', async () => {
+    await expect(mockRepository.updatePlayer('p_you', {
+      avatarUrl: 'https://evil.example/avatar.png',
+    })).rejects.toThrow('Choose a valid profile picture.')
+
+    const state = JSON.parse(localStorage.getItem(STATE_KEY) ?? '{}')
+    expect(state.playerPatches?.p_you?.avatarUrl).toBeUndefined()
+  })
+
+  it('stores a valid profile picture data URL through updatePlayer', async () => {
+    const avatarUrl = 'data:image/png;base64,AAAA'
+
+    const updated = await mockRepository.updatePlayer('p_you', { avatarUrl })
+
+    expect(updated.avatarUrl).toBe(avatarUrl)
+    expect((await mockRepository.getPlayer('p_you'))?.avatarUrl).toBe(avatarUrl)
+  })
 })
 
 describe('Supabase credential actions', () => {

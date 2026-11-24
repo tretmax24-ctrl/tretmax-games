@@ -81,7 +81,9 @@ export function findParticipantConflicts(
 }
 
 const csvField = (value: string | number): string => {
-  const text = String(value)
+  let text = String(value)
+  // Spreadsheet apps execute leading formulas; defuse them before RFC-4180 quoting.
+  if (/^[=+\-@]/.test(text.trim())) text = `'${text}`
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 

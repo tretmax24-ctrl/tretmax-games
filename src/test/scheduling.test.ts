@@ -136,4 +136,18 @@ describe('scheduling helper', () => {
   it('writes explicit CSV headers even when no rows are provided', () => {
     expect(toCsv([], ['playerId', 'handle', 'status'])).toBe('playerId,handle,status\r\n')
   })
+
+  it('neutralises CSV formula injection while preserving quoting and CRLF rows', () => {
+    const csv = toCsv([
+      { formula: '=SUM(1,2)', plus: '  +cmd', minus: '-2+3', at: '@evil', quoted: 'Ace,"A"' },
+    ], ['formula', 'plus', 'minus', 'at', 'quoted'])
+
+    expect(csv).toBe('formula,plus,minus,at,quoted\r\n'
+      + "\"'=SUM(1,2)\",'  +cmd,'-2+3,'@evil,\"Ace,\"\"A\"\"\"\r\n")
+  })
+
+  it('leaves safe CSV values, numeric fields and headers unchanged', () => {
+    expect(toCsv([{ handle: 'Ace', rank: 1, reason: 'line one\r\nline two' }], ['handle', 'rank', 'reason']))
+      .toBe('handle,rank,reason\r\nAce,1,"line one\r\nline two"\r\n')
+  })
 })
