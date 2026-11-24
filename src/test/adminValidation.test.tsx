@@ -272,6 +272,24 @@ describe('admin validation: registration removals and bulk check-in', () => {
     expect(screen.getByRole('button', { name: 'Check in selected' })).toBeInTheDocument()
   })
 
+  it('disables confirmation and does not check in anyone when all players are deselected', async () => {
+    const bulk = vi.spyOn(repository, 'bulkCheckIn').mockResolvedValue(tournament)
+
+    await renderRegistrations()
+    const checkbox = screen.getByRole('checkbox', { name: `Select ${player.id} for check-in` })
+    fireEvent.click(checkbox)
+    fireEvent.click(screen.getByRole('button', { name: 'Check in selected' }))
+
+    const confirm = screen.getByRole('button', { name: 'Confirm check-in for selected players' })
+    expect(confirm).toBeEnabled()
+
+    fireEvent.click(checkbox)
+    expect(confirm).toBeDisabled()
+
+    fireEvent.click(confirm)
+    expect(bulk).not.toHaveBeenCalled()
+  })
+
   it('checks in the selected players after confirmation', async () => {
     const bulk = vi.spyOn(repository, 'bulkCheckIn').mockResolvedValue(tournament)
 

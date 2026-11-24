@@ -216,7 +216,9 @@ export function RegistrationsScreen() {
                 variant="outline-volt"
                 aria-label="Confirm check-in for selected players"
                 loading={bulkMutation.isPending}
+                disabled={checkedIds.length === 0}
                 onClick={() => {
+                  if (!checkedIds.length) return
                   setMessage(null)
                   setConfirmBulk(false)
                   bulkMutation.mutate(checkedIds)
