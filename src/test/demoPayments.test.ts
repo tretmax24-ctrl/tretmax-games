@@ -1,24 +1,80 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDemoWallet, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
+import {
+  DEMO_WALLET_STORAGE_KEY,
+  demoWalletKey,
+  getAllDemoWallets,
+  getDemoWallet,
+  resetDemoWallet,
+  simulateTransaction,
+} from '@/lib/demoPayments'
 
-const STORAGE_KEY = 'tretmax:payments-demo:v1'
+const DEFAULT_PLAYER = 'p_you'
+
+function emptyWallet(playerId = DEFAULT_PLAYER) {
+  return { playerId, balance: 0, transactions: [] }
+}
+
+function legacyWallet() {
+  return {
+    balance: 500,
+    transactions: [
+      {
+        id: 'legacy_tx_1',
+        type: 'deposit',
+        amount: 500,
+        status: 'completed',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        label: 'Legacy deposit',
+      },
+    ],
+  }
+}
+
+function throwingStorage() {
+  return {
+    get length() {
+      throw new Error('storage unavailable')
+    },
+    key: () => {
+      throw new Error('storage unavailable')
+    },
+    getItem: () => {
+      throw new Error('storage unavailable')
+    },
+    setItem: () => {
+      throw new Error('storage unavailable')
+    },
+    removeItem: () => {
+      throw new Error('storage unavailable')
+    },
+    clear: () => {
+      throw new Error('storage unavailable')
+    },
+  } as unknown as Storage
+}
 
 beforeEach(() => {
-  resetDemoWallet()
   localStorage.clear()
+  resetDemoWallet()
+  resetDemoWallet('p_a')
+  resetDemoWallet('p_b')
+  resetDemoWallet('p_c')
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 describe('demo payment ledger', () => {
   it('starts with a zero balance and an empty ledger', () => {
-    expect(getDemoWallet()).toEqual({ balance: 0, transactions: [] })
+    expect(DEMO_WALLET_STORAGE_KEY).toBe('tretmax:payments-demo:v1')
+    expect(demoWalletKey('p_a')).toBe('tretmax:payments-demo:v1:p_a')
+    expect(getDemoWallet()).toEqual(emptyWallet())
   })
 
-  it('a deposit increases the balance and records a completed transaction', async () => {
+  it('a deposit increases the balance and records a completed prepaid transaction', async () => {
     const transaction = await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo top-up' })
 
     expect(transaction).toEqual(
@@ -27,9 +83,11 @@ describe('demo payment ledger', () => {
         amount: 500,
         label: 'Demo top-up',
         status: 'completed',
+        settlement: 'prepaid',
+        playerId: DEFAULT_PLAYER,
       }),
     )
-    expect(getDemoWallet()).toEqual({ balance: 500, transactions: [transaction] })
+    expect(getDemoWallet()).toEqual({ playerId: DEFAULT_PLAYER, balance: 500, transactions: [transaction] })
   })
 
   it('a withdrawal decreases the balance and records a completed transaction', async () => {
@@ -51,15 +109,37 @@ describe('demo payment ledger', () => {
     expect(wallet.balance).toBe(850)
     expect(wallet.transactions.map((transaction) => transaction.type)).toEqual(['deposit', 'prize', 'entry_fee'])
     expect(wallet.transactions.every((transaction) => transaction.status === 'completed')).toBe(true)
+    expect(wallet.transactions.every((transaction) => transaction.settlement === 'prepaid')).toBe(true)
   })
 
-  it('rejects an unaffordable debit without mutating the ledger', async () => {
+  it('a prepaid entry fee debits and records prepaid settlement by default', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 8000, label: 'Demo deposit' })
+
+    const transaction = await simulateTransaction({ type: 'entry_fee', amount: 8000, label: 'Demo entry fee' })
+
+    expect(transaction).toMatchObject({ type: 'entry_fee', amount: 8000, settlement: 'prepaid' })
+    expect(getDemoWallet().balance).toBe(0)
+    expect(localStorage.getItem(demoWalletKey(DEFAULT_PLAYER))).not.toBeNull()
+  })
+
+  it('rejects an unaffordable withdrawal without mutating the ledger', async () => {
     await simulateTransaction({ type: 'deposit', amount: 100, label: 'Small credit' })
     const before = getDemoWallet()
 
-    await expect(
-      simulateTransaction({ type: 'withdrawal', amount: 200, label: 'Too much' }),
-    ).rejects.toThrow(/insufficient demo balance/i)
+    await expect(simulateTransaction({ type: 'withdrawal', amount: 200, label: 'Too much' })).rejects.toThrow(
+      'Insufficient demo balance.',
+    )
+
+    expect(getDemoWallet()).toEqual(before)
+  })
+
+  it('rejects an unaffordable prepaid entry fee without mutating the ledger', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 100, label: 'Small credit' })
+    const before = getDemoWallet()
+
+    await expect(simulateTransaction({ type: 'entry_fee', amount: 200, label: 'Too much' })).rejects.toThrow(
+      'Insufficient demo balance.',
+    )
 
     expect(getDemoWallet()).toEqual(before)
   })
@@ -92,24 +172,29 @@ describe('demo payment ledger', () => {
   })
 
   it('recovers from unreadable stored JSON with a zero balance', () => {
-    localStorage.setItem(STORAGE_KEY, '{not-json')
+    localStorage.setItem(demoWalletKey(DEFAULT_PLAYER), '{not-json')
 
-    expect(getDemoWallet()).toEqual({ balance: 0, transactions: [] })
+    expect(getDemoWallet()).toEqual(emptyWallet())
   })
 
   it('recovers from a malformed stored wallet shape', () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ balance: 'lots', transactions: [{ id: 'partial' }] }))
+    localStorage.setItem(
+      demoWalletKey(DEFAULT_PLAYER),
+      JSON.stringify({ balance: 'lots', transactions: [{ id: 'partial' }] }),
+    )
 
-    expect(getDemoWallet()).toEqual({ balance: 0, transactions: [] })
+    expect(getDemoWallet()).toEqual(emptyWallet())
   })
 
-  it('reset clears the stored balance and transaction history', async () => {
+  it('reset clears the legacy key and the default scoped wallet', async () => {
     await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo top-up' })
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
 
     resetDemoWallet()
 
-    expect(getDemoWallet()).toEqual({ balance: 0, transactions: [] })
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(getDemoWallet()).toEqual(emptyWallet())
+    expect(localStorage.getItem(DEMO_WALLET_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(demoWalletKey(DEFAULT_PLAYER))).toBeNull()
   })
 
   it('never calls fetch while reading or simulating the demo ledger', async () => {
@@ -120,7 +205,159 @@ describe('demo payment ledger', () => {
 
     getDemoWallet()
     await simulateTransaction({ type: 'deposit', amount: 10, label: 'Offline credit' })
+    getAllDemoWallets()
 
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('player-scoped demo wallets', () => {
+  it('isolates balances and transactions between two players in one browser', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Alice credit' }, 'p_a')
+
+    expect(getDemoWallet('p_a').balance).toBe(500)
+    expect(getDemoWallet('p_b')).toEqual(emptyWallet('p_b'))
+
+    await simulateTransaction({ type: 'deposit', amount: 200, label: 'Bob credit' }, 'p_b')
+
+    expect(getDemoWallet('p_a').balance).toBe(500)
+    expect(getDemoWallet('p_b').balance).toBe(200)
+    expect(getDemoWallet('p_a').transactions.map((transaction) => transaction.label)).toEqual(['Alice credit'])
+    expect(getDemoWallet('p_b').transactions.map((transaction) => transaction.label)).toEqual(['Bob credit'])
+    expect(getDemoWallet('p_a').transactions.every((transaction) => transaction.playerId === 'p_a')).toBe(true)
+    expect(getDemoWallet('p_b').transactions.every((transaction) => transaction.playerId === 'p_b')).toBe(true)
+  })
+
+  it('aggregates every scoped wallet for the admin finance view', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Alice credit' }, 'p_a')
+    await simulateTransaction({ type: 'deposit', amount: 200, label: 'Bob credit' }, 'p_b')
+
+    const wallets = getAllDemoWallets()
+
+    expect(wallets).toHaveLength(2)
+    expect(wallets.map((wallet) => [wallet.playerId, wallet.balance])).toEqual([
+      ['p_a', 500],
+      ['p_b', 200],
+    ])
+    expect(wallets.reduce((sum, wallet) => sum + wallet.balance, 0)).toBe(700)
+  })
+
+  it('uses a player-aware memory fallback when storage is unavailable', async () => {
+    vi.stubGlobal('localStorage', throwingStorage())
+
+    await simulateTransaction({ type: 'deposit', amount: 300, label: 'Memory credit A' }, 'p_a')
+    await simulateTransaction({ type: 'deposit', amount: 100, label: 'Memory credit B' }, 'p_b')
+
+    expect(getDemoWallet('p_a').balance).toBe(300)
+    expect(getDemoWallet('p_b').balance).toBe(100)
+    expect(getAllDemoWallets().map((wallet) => [wallet.playerId, wallet.balance])).toEqual([
+      ['p_a', 300],
+      ['p_b', 100],
+    ])
+  })
+
+  it('clears only the requested scoped wallet when called with a player id', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 300, label: 'Alice credit' }, 'p_a')
+    await simulateTransaction({ type: 'deposit', amount: 100, label: 'Bob credit' }, 'p_b')
+
+    resetDemoWallet('p_a')
+
+    expect(getDemoWallet('p_a')).toEqual(emptyWallet('p_a'))
+    expect(getDemoWallet('p_b').balance).toBe(100)
+  })
+})
+
+describe('on-spot demo settlement', () => {
+  it('records an entry-fee due without debiting a zero-balance player', async () => {
+    const transaction = await simulateTransaction(
+      { type: 'entry_fee', amount: 8000, label: 'Inferno Solo Series', settlement: 'on_spot' },
+      'p_c',
+    )
+
+    expect(transaction).toMatchObject({
+      type: 'entry_fee',
+      amount: 8000,
+      label: 'Inferno Solo Series',
+      settlement: 'on_spot',
+      playerId: 'p_c',
+      status: 'completed',
+    })
+    expect(getDemoWallet('p_c').balance).toBe(0)
+    expect(getDemoWallet('p_c').transactions).toEqual([transaction])
+  })
+
+  it('leaves an existing balance unchanged when recording a due', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo deposit' }, 'p_c')
+
+    await simulateTransaction({ type: 'entry_fee', amount: 8000, label: 'Due at venue', settlement: 'on_spot' }, 'p_c')
+
+    expect(getDemoWallet('p_c').balance).toBe(500)
+    expect(getDemoWallet('p_c').transactions.map((transaction) => transaction.settlement)).toEqual([
+      'prepaid',
+      'on_spot',
+    ])
+  })
+
+  it('rejects on-spot settlement for every non-entry-fee type', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo deposit' }, 'p_c')
+    const before = getDemoWallet('p_c')
+
+    for (const type of ['deposit', 'withdrawal', 'prize'] as const) {
+      await expect(
+        simulateTransaction({ type, amount: 100, label: 'Bad settlement', settlement: 'on_spot' }, 'p_c'),
+      ).rejects.toThrow('On-spot settlement is only valid for entry fees.')
+    }
+
+    expect(getDemoWallet('p_c')).toEqual(before)
+  })
+})
+
+describe('legacy demo wallet migration', () => {
+  it('migrates a legacy wallet once into the default player with normalized rows', () => {
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+
+    const wallet = getDemoWallet()
+
+    expect(wallet).toEqual({
+      playerId: DEFAULT_PLAYER,
+      balance: 500,
+      transactions: [
+        {
+          ...legacyWallet().transactions[0],
+          settlement: 'prepaid',
+          playerId: DEFAULT_PLAYER,
+        },
+      ],
+    })
+    expect(localStorage.getItem(DEMO_WALLET_STORAGE_KEY)).toBeNull()
+    expect(localStorage.getItem(demoWalletKey(DEFAULT_PLAYER))).not.toBeNull()
+
+    localStorage.setItem(demoWalletKey(DEFAULT_PLAYER), JSON.stringify({ ...legacyWallet(), balance: 1, transactions: [] }))
+    expect(getDemoWallet().balance).toBe(1)
+  })
+
+  it('does not overwrite a scoped wallet with the legacy wallet', () => {
+    localStorage.setItem(demoWalletKey(DEFAULT_PLAYER), JSON.stringify({ ...legacyWallet(), balance: 100, transactions: [] }))
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+
+    expect(getDemoWallet().balance).toBe(100)
+    expect(localStorage.getItem(DEMO_WALLET_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('includes a still-present legacy wallet in the aggregate', () => {
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, JSON.stringify(legacyWallet()))
+
+    const wallets = getAllDemoWallets()
+
+    expect(wallets).toHaveLength(1)
+    expect(wallets[0]).toMatchObject({ playerId: DEFAULT_PLAYER, balance: 500 })
+    expect(wallets[0].transactions[0]).toMatchObject({ settlement: 'prepaid', playerId: DEFAULT_PLAYER })
+  })
+
+  it('recovers from a malformed legacy wallet without migrating it', () => {
+    localStorage.setItem(DEMO_WALLET_STORAGE_KEY, '{not-json')
+
+    expect(getDemoWallet()).toEqual(emptyWallet())
+    expect(getAllDemoWallets()).toEqual([])
   })
 })
