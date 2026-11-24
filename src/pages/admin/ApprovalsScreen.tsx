@@ -5,7 +5,7 @@ import { repository } from '@/data'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
-import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
@@ -93,7 +93,6 @@ export function ApprovalsScreen() {
           </label>
         </div>
         <div className="mt-4">
-          <ActionMessage message={message} error={error} />
           <p data-testid="approval-status" role="status" aria-live="polite" className="text-xs text-white/50">
             {message ?? error ?? ''}
           </p>

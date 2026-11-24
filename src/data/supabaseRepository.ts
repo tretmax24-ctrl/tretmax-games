@@ -1292,11 +1292,10 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         target_ref: input.targetRef,
         detail: input.detail,
         requested_by: requestedBy,
-        created_at: new Date().toISOString(),
-        status: 'pending',
       }
-      requireMutation(await client.from('approval_requests').insert(request))
-      return mapApprovalRequest(request)
+      const inserted = requireRows(await client.from('approval_requests').insert(request).select('*'))
+      if (!inserted.length) throw new Error('Approval request not created')
+      return mapApprovalRequest(inserted[0])
     },
 
     async decideApprovalRequest(id, decision, note, ownerId) {

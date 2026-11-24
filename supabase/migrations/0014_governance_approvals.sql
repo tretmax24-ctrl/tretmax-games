@@ -1,8 +1,8 @@
 -- Governance: owner approvals, guarded tournament deletion and dependency cleanup.
 --
--- Approval rows are append-mostly: clients may insert a request and owners may
--- record a decision, but neither can rewrite the requester, target or creation
--- time. Destructive deletion is a plain DELETE from the publishable-key client;
+-- Approval rows are append-mostly: clients may insert pending requests and
+-- owners may record a decision, but neither can rewrite the requester, target
+-- or creation time. Destructive deletion is a plain DELETE from the client;
 -- before-delete triggers enforce the approval and clean non-cascade dependants,
 -- and an AFTER DELETE trigger writes the audit from OLD (NEW is null on DELETE).
 
@@ -13,7 +13,7 @@ create table if not exists public.approval_requests (
   detail        text not null,
   requested_by  text not null,
   created_at    timestamptz not null default now(),
-  status        text not null check (status in ('pending', 'approved', 'rejected')),
+  status        text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   decided_by    text,
   decided_at    timestamptz,
   decision_note text,
@@ -36,21 +36,56 @@ create policy "Owners read approval requests" on public.approval_requests for se
 drop policy if exists "Authenticated users request approvals" on public.approval_requests;
 create policy "Authenticated users request approvals" on public.approval_requests for insert to authenticated
   with check (
-    requested_by = (select public.current_player_id())::text
-    or requested_by = (select auth.uid())::text
+    (
+      requested_by = (select public.current_player_id())::text
+      or requested_by = (select auth.uid())::text
+    )
+    and status = 'pending'
+    and decided_by is null
+    and decided_at is null
+    and decision_note is null
   );
 
 drop policy if exists "Owners decide approval requests" on public.approval_requests;
 create policy "Owners decide approval requests" on public.approval_requests for update to authenticated
   using ((select private.can_manage_staff()) and status = 'pending')
-  with check ((select private.can_manage_staff()) and status in ('approved', 'rejected'));
+  with check (
+    (select private.can_manage_staff())
+    and status in ('approved', 'rejected')
+    and (
+      decided_by = (select public.current_player_id())::text
+      or decided_by = (select auth.uid())::text
+    )
+    and decided_at is not null
+  );
 
 -- Column-level grants stop clients changing identity/timestamp fields even if a
 -- future policy is broadened; the service role retains full maintenance access.
 revoke all on public.approval_requests from anon;
-grant select, insert on public.approval_requests to authenticated;
+grant select on public.approval_requests to authenticated;
+grant insert (id, action, target_ref, detail, requested_by) on public.approval_requests to authenticated;
 grant update (status, decided_by, decided_at, decision_note) on public.approval_requests to authenticated;
 grant all on public.approval_requests to service_role;
+
+-- A request can never arrive pre-approved: every insert starts pending and
+-- only the owner UPDATE path may record a decision.
+create or replace function private.keep_approval_inserts_pending() returns trigger
+language plpgsql security definer set search_path = pg_catalog, private, public as $$
+begin
+  new.status := 'pending';
+  new.decided_by := null;
+  new.decided_at := null;
+  new.decision_note := null;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_keep_approval_inserts_pending on public.approval_requests;
+create trigger trg_keep_approval_inserts_pending
+  before insert on public.approval_requests
+  for each row execute function private.keep_approval_inserts_pending();
+
+revoke all on function private.keep_approval_inserts_pending() from public, anon, authenticated;
 
 create or replace function private.write_approval_audit() returns trigger
 language plpgsql security definer set search_path = pg_catalog, private, public as $$

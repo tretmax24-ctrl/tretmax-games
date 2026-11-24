@@ -1,7 +1,14 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { mockRepository } from '@/data/mockRepository'
+import { createSupabaseRepository, type RepositoryClient } from '@/data/supabaseRepository'
+import { ApprovalsScreen } from '@/pages/admin/ApprovalsScreen'
+import { useAuth } from '@/store/useAuth'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const migrationsDir = path.join(repoRoot, 'supabase/migrations')
@@ -404,7 +411,7 @@ describe('Supabase migration chain', () => {
 
     expect(approvals).toContain('id            text primary key')
     expect(approvals).toMatch(/action\s+text not null check \(action in \('tournament-deletion', 'role-grant', 'payout-config'\)\)/)
-    expect(approvals).toMatch(/status\s+text not null check \(status in \('pending', 'approved', 'rejected'\)\)/)
+    expect(approvals).toMatch(/status\s+text not null default 'pending' check \(status in \('pending', 'approved', 'rejected'\)\)/)
     expect(approvals).toContain('requested_by  text not null')
     expect(approvals).toContain('decided_by    text')
     expect(sql).toContain('create unique index if not exists idx_approval_requests_pending_action_target')
@@ -414,18 +421,48 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('create policy "Owners read approval requests"')
     expect(sql).toContain('create policy "Authenticated users request approvals"')
     expect(sql).toContain('create policy "Owners decide approval requests"')
+
+    const insertPolicy = sql.slice(
+      sql.indexOf('create policy "Authenticated users request approvals"'),
+      sql.indexOf('drop policy if exists "Owners decide approval requests"'),
+    )
+    expect(insertPolicy).toContain("status = 'pending'")
+    expect(insertPolicy).toContain('decided_by is null')
+    expect(insertPolicy).toContain('decided_at is null')
+    expect(insertPolicy).toContain('decision_note is null')
+
     const decisionPolicy = sql.slice(
       sql.indexOf('create policy "Owners decide approval requests"'),
       sql.indexOf('-- Column-level grants'),
     )
     expect(decisionPolicy).toContain("and status = 'pending'")
     expect(decisionPolicy).toContain("and status in ('approved', 'rejected')")
-    expect(sql).toContain('grant select, insert on public.approval_requests to authenticated;')
+    expect(decisionPolicy).toContain('decided_by = (select public.current_player_id())::text')
+    expect(decisionPolicy).toContain('or decided_by = (select auth.uid())::text')
+    expect(decisionPolicy).toContain('decided_at is not null')
+
+    expect(sql).toContain('grant select on public.approval_requests to authenticated;')
+    expect(sql).toContain('grant insert (id, action, target_ref, detail, requested_by) on public.approval_requests to authenticated;')
+    expect(sql).not.toContain('grant select, insert on public.approval_requests to authenticated;')
     expect(sql).toContain('grant update (status, decided_by, decided_at, decision_note) on public.approval_requests to authenticated;')
     expect(sql).not.toMatch(/grant\s+[^\n]*approval_requests[^\n]*to\s+anon/i)
     expect(sql).not.toMatch(/grant\s+update\s+on\s+public\.approval_requests/i)
     expect(sql).toContain('create trigger trg_audit_approval_requests')
     expect(sql).toContain('after insert or update of status on public.approval_requests')
+
+    const insertGuard = sql.slice(
+      sql.indexOf('create or replace function private.keep_approval_inserts_pending()'),
+      sql.indexOf('revoke all on function private.keep_approval_inserts_pending()'),
+    )
+    expect(insertGuard).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(insertGuard).toContain("new.status := 'pending';")
+    expect(insertGuard).toContain('new.decided_by := null;')
+    expect(insertGuard).toContain('new.decided_at := null;')
+    expect(insertGuard).toContain('new.decision_note := null;')
+    expect(insertGuard).toContain('return new;')
+    expect(sql).toContain('create trigger trg_keep_approval_inserts_pending')
+    expect(sql).toContain('before insert on public.approval_requests')
+    expect(sql).toContain('for each row execute function private.keep_approval_inserts_pending()')
 
     expect(sql).toContain('create policy "Owners delete tournaments" on public.tournaments for delete to authenticated')
     expect(sql).toContain('using ((select private.can_manage_staff()))')
@@ -459,8 +496,8 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('create trigger trg_audit_tournament_deletion')
     expect(sql).toContain('after delete on public.tournaments')
     for (const fn of [
-      'write_approval_audit()', 'require_deletion_approval()',
-      'cleanup_tournament_dependencies()', 'write_delete_audit()',
+      'keep_approval_inserts_pending()', 'write_approval_audit()',
+      'require_deletion_approval()', 'cleanup_tournament_dependencies()', 'write_delete_audit()',
     ]) {
       expect(sql, fn).toContain(`revoke all on function private.${fn} from public, anon, authenticated;`)
     }
@@ -526,5 +563,80 @@ describe('Supabase migration chain', () => {
     expect(refereeGuard).toContain('before insert or update of referee_id on public.matches')
     expect(refereeGuard).toContain('revoke all on function private.validate_referee_assignment() from public, anon, authenticated;')
     expect(sql).not.toMatch(/grant\s+[^\n]*to\s+anon/i)
+  })
+})
+
+describe('Task 8 review regressions', () => {
+  it('keeps a single live message region on the approvals screen', async () => {
+    localStorage.clear()
+    const auth = { playerId: 'p_owner', role: 'owner', handle: 'Owner' }
+    localStorage.setItem('tretmax:auth:v1', JSON.stringify(auth))
+    useAuth.setState({
+      playerId: 'p_owner', email: 'owner@tretmax.local', role: 'owner', handle: 'Owner',
+    })
+    const request = await mockRepository.createApprovalRequest({
+      action: 'role-grant', targetRef: 'p_temp', detail: 'Grant referee', requestedBy: 'p_you',
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(createElement(
+      QueryClientProvider,
+      { client },
+      createElement(ApprovalsScreen),
+    ))
+
+    const row = await waitFor(() => {
+      const cell = screen.getByText(new RegExp(request.id))
+      return cell.closest('tr') as HTMLTableRowElement
+    })
+    fireEvent.click(within(row).getByRole('button', { name: 'Approve' }))
+
+    await waitFor(() => expect(screen.getByTestId('approval-status')).toHaveTextContent(`${request.id} approved.`))
+    expect(screen.getAllByText(`${request.id} approved.`)).toHaveLength(1)
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+
+  it('inserts Supabase approval requests without privileged decision or timestamp columns', async () => {
+    const inserts: Array<{ table: string; values: Record<string, unknown> }> = []
+    const client = {
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        }),
+        insert: (values: Record<string, unknown>) => {
+          inserts.push({ table, values })
+          return {
+            select: async () => ({
+              data: [{ ...values, created_at: '2026-11-24T10:00:00Z' }],
+              error: null,
+            }),
+          }
+        },
+      }),
+      auth: { getUser: async () => ({ data: { id: 'user-1' }, error: null }) },
+    } as unknown as RepositoryClient
+    const repository = createSupabaseRepository(client)
+
+    const request = await repository.createApprovalRequest({
+      action: 'tournament-deletion', targetRef: 't_kraken', detail: 'Kraken', requestedBy: 'p_you',
+    })
+
+    expect(inserts).toHaveLength(1)
+    expect(inserts[0].table).toBe('approval_requests')
+    expect(inserts[0].values).toEqual({
+      id: expect.stringMatching(/^apr_/),
+      action: 'tournament-deletion',
+      target_ref: 't_kraken',
+      detail: 'Kraken',
+      requested_by: 'user-1',
+    })
+    expect(request.createdAt).toBe('2026-11-24T10:00:00Z')
+  })
+
+  it('rejects a non-finite expiry clock with a descriptive error', async () => {
+    localStorage.clear()
+
+    await expect(mockRepository.revokeExpiredStaffAssignments('not-a-date'))
+      .rejects.toThrow('Invalid expiry clock: not-a-date')
   })
 })

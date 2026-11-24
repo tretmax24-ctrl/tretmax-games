@@ -931,6 +931,7 @@ export const mockRepository: Repository = {
     await sleep(LATENCY / 3)
     const state = loadState()
     const now = Date.parse(nowIso ?? new Date().toISOString())
+    if (!Number.isFinite(now)) throw new Error(`Invalid expiry clock: ${nowIso ?? 'undefined'}`)
     const due = state.staffAssignments.filter((item) =>
       item.expiresAt !== undefined && Date.parse(item.expiresAt) <= now)
     if (!due.length) return []
