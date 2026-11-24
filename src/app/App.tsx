@@ -9,6 +9,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { useAuth } from '@/store/useAuth'
 import { RequireAuth } from './RequireAuth'
 import { RequireAdmin } from './RequireAdmin'
+import { ErrorBoundary } from './ErrorBoundary'
 
 /* Route-level code splitting: each screen ships as its own chunk so the
    initial bundle does not carry charts, admin tables or detail-page logic. */
@@ -124,7 +125,9 @@ export function App() {
           reduced-motion preference. */}
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
-          <AppRoutes />
+          <ErrorBoundary>
+            <AppRoutes />
+          </ErrorBoundary>
         </BrowserRouter>
       </MotionConfig>
     </QueryClientProvider>
