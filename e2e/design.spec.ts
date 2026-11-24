@@ -187,29 +187,41 @@ test.describe('Demo payment surfaces', () => {
     expect(stored.transactions).toHaveLength(0)
   })
 
-  test('registers a zero-balance player at the venue without debiting the demo wallet', async ({ page }) => {
+  test('prompts for a demo Airtel deposit before registering a short-balance player', async ({ page }) => {
     await seed(page, player, 0)
 
     await page.goto('/tournaments/t_inferno')
-    const venue = page.getByRole('button', { name: 'Register and pay at venue (demo)' })
-    await expect(venue).toBeVisible()
-    await venue.click()
+    await expect(page.getByRole('button', { name: 'Register and pay at venue (demo)' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Deposit UGX 8,000 with MTN (demo)' })).toBeVisible()
+    await page.getByRole('button', { name: 'Deposit UGX 8,000 with Airtel (demo)' }).click()
 
-    await expect(page.getByText('Registration confirmed. Entry fee is due at venue (demo).')).toBeVisible()
+    await expect(page.getByText(/Demo deposit via Airtel Money recorded \(demo\)/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Deposit UGX 8,000 with MTN (demo)' })).toHaveCount(0)
+    await expect(page.getByText('You are registered')).toHaveCount(0)
+
+    const pay = page.getByRole('button', { name: 'Pay entry fee (demo)' })
+    await expect(pay).toBeEnabled()
+    await pay.click()
+
+    await expect(page.getByText('Entry fee recorded (demo). Registration confirmed.')).toBeVisible()
     await expect(page.getByText('You are registered')).toBeVisible()
     const stored = await page.evaluate(
       (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
       walletKey(player),
     )
     expect(stored.balance).toBe(0)
-    expect(stored.transactions).toHaveLength(1)
+    expect(stored.transactions).toHaveLength(2)
     expect(stored.transactions[0]).toMatchObject({
-      type: 'entry_fee',
+      type: 'deposit',
       amount: 8000,
-      settlement: 'on_spot',
+      label: 'Demo deposit via Airtel Money',
       playerId: player.playerId,
     })
-    expect(stored.transactions[0].label).toContain('Inferno Solo Series')
+    expect(stored.transactions[1]).toMatchObject({
+      type: 'entry_fee',
+      amount: 8000,
+      playerId: player.playerId,
+    })
   })
 
   test('shows the demo ledger in finance without implying live money', async ({ page }) => {

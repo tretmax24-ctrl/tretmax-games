@@ -44,7 +44,7 @@ import { BracketFlow } from '@/components/motion/BracketFlow'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { MatchCard } from '@/components/matches/MatchCard'
 import { useAuth } from '@/store/useAuth'
-import { simulateTransaction } from '@/lib/demoPayments'
+import { getDemoWallet, simulateTransaction } from '@/lib/demoPayments'
 import type { BracketMatch, Match, Standing, TournamentStatus } from '@/types'
 
 const statuses: Array<{ value: TournamentStatus | 'all'; label: string }> = [
@@ -226,6 +226,8 @@ export function TournamentDetailPage() {
   const [linkStatus, setLinkStatus] = useState('')
   const [receiptStatus, setReceiptStatus] = useState('')
   const [entryFeeStatus, setEntryFeeStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [depositStatus, setDepositStatus] = useState('')
+  const [, refreshWallet] = useState(0)
 
   const { data: tournament, isLoading, isError } = useQuery({
     queryKey: queryKeys.tournament(tournamentId),
@@ -283,41 +285,44 @@ export function TournamentDetailPage() {
   })
 
   const payEntryFee = useMutation({
-    mutationFn: async ({ settlement }: { settlement: 'prepaid' | 'on_spot' }) => {
+    mutationFn: async () => {
       const ledgerPlayerId = playerId ?? 'p_you'
-      const label = settlement === 'on_spot'
-        ? `Entry fee due at venue — ${tournament!.title}`
-        : `Entry fee — ${tournament!.title}`
-      if (settlement === 'on_spot') {
-        const registration = await repository.registerForTournament(tournamentId, playerId!)
-        await simulateTransaction({
-          type: 'entry_fee',
-          amount: tournament!.entryFee,
-          label,
-          settlement: 'on_spot',
-        }, ledgerPlayerId)
-        return registration
-      }
       await simulateTransaction({
         type: 'entry_fee',
         amount: tournament!.entryFee,
-        label,
-        settlement: 'prepaid',
+        label: `Entry fee — ${tournament!.title}`,
       }, ledgerPlayerId)
       return repository.registerForTournament(tournamentId, playerId!)
     },
-    onSuccess: (_registration, { settlement }) => {
+    onSuccess: () => {
       setEntryFeeStatus({
         type: 'success',
-        text: settlement === 'on_spot'
-          ? 'Registration confirmed. Entry fee is due at venue (demo).'
-          : 'Entry fee recorded (demo). Registration confirmed.',
+        text: 'Entry fee recorded (demo). Registration confirmed.',
       })
+      setDepositStatus('')
+      refreshWallet((version) => version + 1)
       queryClient.invalidateQueries({ queryKey: queryKeys.tournament(tournamentId) })
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       queryClient.invalidateQueries({ queryKey: queryKeys.tournaments({}) })
     },
     onError: (error: Error) => setEntryFeeStatus({ type: 'error', text: error.message }),
+  })
+
+  const depositShortfall = useMutation({
+    mutationFn: async (provider: 'mtn' | 'airtel') => {
+      const ledgerPlayerId = playerId!
+      const shortfall = tournament!.entryFee - getDemoWallet(ledgerPlayerId).balance
+      const providerName = provider === 'mtn' ? 'MTN Mobile Money' : 'Airtel Money'
+      const label = `Demo deposit via ${providerName}`
+      await simulateTransaction({ type: 'deposit', amount: shortfall, label }, ledgerPlayerId)
+      return { label, wallet: getDemoWallet(ledgerPlayerId) }
+    },
+    onSuccess: ({ label, wallet }) => {
+      setEntryFeeStatus(null)
+      setDepositStatus(`${label} recorded (demo). Demo balance: ${formatCurrency(wallet.balance)}. Pay entry fee (demo) to register.`)
+      refreshWallet((version) => version + 1)
+    },
+    onError: (error: Error) => setDepositStatus(error.message),
   })
 
   const checkIn = useMutation({
@@ -345,6 +350,8 @@ export function TournamentDetailPage() {
   const registered = playerId ? tournament.registeredPlayerIds.includes(playerId) : false
   const checkedIn = playerId ? tournament.checkedInPlayerIds.includes(playerId) : false
   const slotsLeft = tournament.maxParticipants - tournament.currentParticipants
+  const walletBalance = playerId ? getDemoWallet(playerId).balance : 0
+  const entryShortfall = Math.max(tournament.entryFee - walletBalance, 0)
   const allMatches: Array<Match | BracketMatch> = generatedMatches?.length
     ? [...generatedMatches].sort((a, b) => a.round - b.round || a.position - b.position)
     : tournament.bracket
@@ -703,19 +710,53 @@ export function TournamentDetailPage() {
                           className="w-full"
                           size="lg"
                           loading={payEntryFee.isPending}
-                          onClick={() => payEntryFee.mutate({ settlement: 'prepaid' })}
+                          onClick={() => payEntryFee.mutate()}
                         >
                           Pay entry fee (demo)
                         </Button>
-                        <Button
-                          className="w-full"
-                          variant="secondary"
-                          size="lg"
-                          loading={payEntryFee.isPending}
-                          onClick={() => payEntryFee.mutate({ settlement: 'on_spot' })}
-                        >
-                          Register and pay at venue (demo)
-                        </Button>
+                        {entryShortfall > 0 && (
+                          <div
+                            data-deposit-prompt
+                            role="status"
+                            aria-live="polite"
+                            className="border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-warning"
+                          >
+                            <p className="font-semibold">
+                              Demo balance is short by {formatCurrency(entryShortfall, tournament.currency)}.
+                            </p>
+                            <p className="mt-1 text-muted">
+                              Deposit the shortfall with MTN Mobile Money or Airtel Money in this demo, then return to Pay entry fee (demo) to register. No payment provider is connected.
+                            </p>
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={depositShortfall.isPending}
+                                onClick={() => depositShortfall.mutate('mtn')}
+                              >
+                                Deposit {formatCurrency(entryShortfall, tournament.currency)} with MTN (demo)
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={depositShortfall.isPending}
+                                onClick={() => depositShortfall.mutate('airtel')}
+                              >
+                                Deposit {formatCurrency(entryShortfall, tournament.currency)} with Airtel (demo)
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                        {depositStatus && (
+                          <p
+                            data-deposit-status
+                            role="status"
+                            aria-live="polite"
+                            className="border border-success/40 bg-success/10 px-4 py-3 text-xs leading-relaxed text-success"
+                          >
+                            {depositStatus}
+                          </p>
+                        )}
                         <Link
                           to="/wallet"
                           className="block text-center text-xs text-accent transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
@@ -740,7 +781,7 @@ export function TournamentDetailPage() {
                   )}
                   <p className="text-center text-[11px] leading-relaxed text-muted">
                     {tournament.entryType === 'paid' && tournament.entryFee > 0
-                      ? 'Pay now uses your demo balance. Pay at venue records a due entry only; no real charge is made on either path.'
+                      ? 'Pay entry fee (demo) uses your demo wallet. Demo deposits are simulated locally. No real charge is made and no payment provider is connected.'
                       : tournament.entryType === 'paid'
                         ? 'Entry fees are recorded against the event. No charges are made in this workspace.'
                         : 'Free event. No payment required.'}

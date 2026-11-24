@@ -141,55 +141,113 @@ describe('tournament demo entry fee', () => {
     expect(screen.queryByText('You are registered')).not.toBeInTheDocument()
   })
 
-  it('registers a zero-balance player at the venue without debiting the demo balance', async () => {
+  it('shows both demo deposit providers and no venue control when the wallet is short', async () => {
+    signIn(PLAYER)
+    await simulateTransaction({ type: 'deposit', amount: 3000, label: 'Demo deposit' }, PLAYER)
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Deposit UGX 5,000 with MTN (demo)' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Deposit UGX 5,000 with Airtel (demo)' })).toBeEnabled()
+    expect(screen.getByText(/MTN Mobile Money/)).toBeInTheDocument()
+    expect(screen.getByText(/Airtel Money/)).toBeInTheDocument()
+    expect(screen.getByText(/short by UGX 5,000/)).toBeInTheDocument()
+    expect(screen.getByText(/short by UGX 5,000/).closest('[aria-live="polite"]')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /venue/i })).not.toBeInTheDocument()
+    expect(repository.registerForTournament).not.toHaveBeenCalled()
+  })
+
+  it('credits only the MTN shortfall without registering the player', async () => {
+    signIn(PLAYER)
+    await simulateTransaction({ type: 'deposit', amount: 3000, label: 'Demo deposit' }, PLAYER)
+
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Deposit UGX 5,000 with MTN (demo)' }))
+
+    expect(await screen.findByText(/Demo deposit via MTN Mobile Money recorded \(demo\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Demo balance: UGX 8,000/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Deposit UGX .* with (MTN|Airtel) \(demo\)/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pay entry fee (demo)' })).toBeEnabled()
+    expect(repository.registerForTournament).not.toHaveBeenCalled()
+    const wallet = getDemoWallet(PLAYER)
+    expect(wallet.balance).toBe(8000)
+    expect(wallet.transactions.map((transaction) => transaction.type)).toEqual(['deposit', 'deposit'])
+    expect(wallet.transactions[1]).toMatchObject({
+      type: 'deposit',
+      amount: 5000,
+      label: 'Demo deposit via MTN Mobile Money',
+      playerId: PLAYER,
+    })
+    expect(screen.queryByText('You are registered')).not.toBeInTheDocument()
+  })
+
+  it('credits only the Airtel shortfall and leaves registration pending', async () => {
     signIn(PLAYER)
 
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Register and pay at venue (demo)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Deposit UGX 8,000 with Airtel (demo)' }))
 
-    expect(await screen.findByText('Registration confirmed. Entry fee is due at venue (demo).')).toBeInTheDocument()
-    expect(repository.registerForTournament).toHaveBeenCalledWith(paid.id, PLAYER)
+    expect(await screen.findByText(/Demo deposit via Airtel Money recorded \(demo\)/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Deposit UGX .* with (MTN|Airtel) \(demo\)/ })).not.toBeInTheDocument()
+    expect(repository.registerForTournament).not.toHaveBeenCalled()
     const wallet = getDemoWallet(PLAYER)
-    expect(wallet.balance).toBe(0)
+    expect(wallet.balance).toBe(8000)
     expect(wallet.transactions).toHaveLength(1)
     expect(wallet.transactions[0]).toMatchObject({
-      type: 'entry_fee',
+      type: 'deposit',
       amount: 8000,
-      settlement: 'on_spot',
+      label: 'Demo deposit via Airtel Money',
       playerId: PLAYER,
-      label: expect.stringContaining('Inferno Solo Series'),
     })
+    expect(screen.queryByText('You are registered')).not.toBeInTheDocument()
+  })
+
+  it('registers with the pay control after a demo deposit', async () => {
+    signIn(PLAYER)
+
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Deposit UGX 8,000 with Airtel (demo)' }))
+    expect(await screen.findByText(/Demo deposit via Airtel Money recorded \(demo\)/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pay entry fee (demo)' }))
+
+    expect(await screen.findByText('Entry fee recorded (demo). Registration confirmed.')).toBeInTheDocument()
+    expect(repository.registerForTournament).toHaveBeenCalledWith(paid.id, PLAYER)
+    expect(getDemoWallet(PLAYER).balance).toBe(0)
     expect(await screen.findByText('You are registered')).toBeInTheDocument()
   })
 
-  it('leaves no demo ledger row when venue registration fails', async () => {
+  it('reports a registration failure after the demo entry fee has been debited', async () => {
     signIn(PLAYER)
+    await simulateTransaction({ type: 'deposit', amount: 8000, label: 'Demo deposit' }, PLAYER)
     vi.spyOn(repository, 'registerForTournament').mockRejectedValue(new Error('Registration could not be completed.'))
 
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Register and pay at venue (demo)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay entry fee (demo)' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Registration could not be completed.')
-    expect(document.querySelector('[data-entry-fee-status]')).not.toHaveTextContent('Registration confirmed')
-    expect(getDemoWallet(PLAYER).balance).toBe(0)
-    expect(getDemoWallet(PLAYER).transactions).toHaveLength(0)
     expect(screen.queryByText('You are registered')).not.toBeInTheDocument()
+    const wallet = getDemoWallet(PLAYER)
+    expect(wallet.balance).toBe(0)
+    expect(wallet.transactions.map((transaction) => transaction.type)).toEqual(['deposit', 'entry_fee'])
   })
 
-  it('links the paid entry panel to the demo wallet and explains both demo options', async () => {
+  it('links the paid entry panel to the demo wallet and explains the demo-only flow', async () => {
     signIn(PLAYER)
 
     renderDetail()
 
     expect(await screen.findByRole('link', { name: 'View demo wallet' })).toHaveAttribute('href', '/wallet')
-    expect(screen.getByText(/Pay now uses your demo balance/)).toBeInTheDocument()
-    expect(screen.getByText(/Pay at venue records a due entry only/)).toBeInTheDocument()
-    expect(screen.getByText(/no real charge/)).toBeInTheDocument()
+    expect(screen.getByText(/Pay entry fee \(demo\) uses your demo wallet/)).toBeInTheDocument()
+    expect(screen.getByText(/No real charge is made/)).toBeInTheDocument()
+    expect(screen.getByText(/Pay entry fee \(demo\) uses your demo wallet.*no payment provider is connected/i)).toBeInTheDocument()
   })
 
-  it('hides the pay control for a player who is already registered', async () => {
+  it('hides the pay and deposit controls for a player who is already registered', async () => {
     currentTournament = registered
     signIn('p_you')
 
@@ -197,10 +255,10 @@ describe('tournament demo entry fee', () => {
 
     expect(await screen.findByText('You are registered')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pay entry fee (demo)' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Register and pay at venue (demo)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Deposit UGX .* \(demo\)/ })).not.toBeInTheDocument()
   })
 
-  it('keeps the free registration flow and hides the pay control when there is no fee', async () => {
+  it('keeps the free registration flow and hides the pay and deposit controls when there is no fee', async () => {
     currentTournament = free
     signIn(PLAYER)
 
@@ -208,16 +266,16 @@ describe('tournament demo entry fee', () => {
 
     expect(await screen.findByRole('button', { name: 'Register now' })).toBeEnabled()
     expect(screen.queryByRole('button', { name: 'Pay entry fee (demo)' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Register and pay at venue (demo)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Deposit UGX .* \(demo\)/ })).not.toBeInTheDocument()
   })
 
-  it('offers sign-in instead of a pay control to a visitor', async () => {
+  it('offers sign-in instead of pay or deposit controls to a visitor', async () => {
     useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
 
     renderDetail()
 
     expect(await screen.findByRole('link', { name: 'Sign in to register' })).toHaveAttribute('href', '/auth')
     expect(screen.queryByRole('button', { name: 'Pay entry fee (demo)' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Register and pay at venue (demo)' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Deposit UGX .* \(demo\)/ })).not.toBeInTheDocument()
   })
 })
