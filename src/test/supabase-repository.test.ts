@@ -218,6 +218,32 @@ const gameRow = (overrides: Row = {}): Row => ({
   ...overrides,
 })
 
+const testTournamentRow = (overrides: Row = {}): Row => ({
+  id: 't_kraken',
+  game_id: 'codm',
+  title: 'Kraken',
+  description: 'Desc',
+  format: 'single-elimination',
+  scope: 'solo',
+  entry_type: 'free',
+  entry_fee: 0,
+  prize_pool: 100,
+  currency: 'UGX',
+  region: 'Uganda',
+  max_participants: 8,
+  registration_deadline: '2026-12-01T00:00:00Z',
+  start_date: '2026-12-02T00:00:00Z',
+  end_date: '2026-12-03T00:00:00Z',
+  status: 'registering',
+  check_in_required: true,
+  featured: false,
+  rules: [],
+  eligibility: [],
+  gradient: 'gradient',
+  cover_pattern: 'grid',
+  ...overrides,
+})
+
 describe('Supabase repository mapping', () => {
   it('maps catalogue rows using view-derived counters', () => {
     const game = mapGame(gameRow({ active_tournaments: 4, total_players: 27 }))
@@ -888,6 +914,92 @@ describe('Supabase repository mapping', () => {
 
     expect(records.map((row) => row.status)).toEqual(['registered', 'waitlisted'])
     expect(records[1]).toMatchObject({ id: 'rr_2', playerId: 'p_8' })
+  })
+
+  it('shows self-registered players in the admin registration list', async () => {
+    const tables: Tables = { tournaments: [testTournamentRow()] }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await repository.registerForTournament('t_kraken', 'p_self')
+    const records = await repository.getRegistrations('t_kraken')
+
+    const registeredAt = tables.tournament_registrations[0].registered_at
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      id: 'legacy:t_kraken:p_self',
+      tournamentId: 't_kraken',
+      playerId: 'p_self',
+      status: 'registered',
+      createdAt: registeredAt,
+      updatedAt: registeredAt,
+    })
+  })
+
+  it('blocks an admin add when the player already self-registered in the legacy table', async () => {
+    const tables: Tables = {
+      tournaments: [testTournamentRow()],
+      tournament_registrations: [
+        { tournament_id: 't_kraken', player_id: 'p_self', registered_at: '2026-11-20T10:00:00Z' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await expect(repository.adminAddRegistration('t_kraken', 'p_self', undefined))
+      .rejects.toThrow('already registered or waitlisted')
+  })
+
+  it('deletes the legacy self-registration row when an admin removes the player', async () => {
+    const tables: Tables = {
+      tournaments: [testTournamentRow()],
+      tournament_registration_records: [{
+        id: 'rr_1', tournament_id: 't_kraken', player_id: 'p_self', status: 'registered',
+        created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z',
+      }],
+      tournament_registrations: [
+        { tournament_id: 't_kraken', player_id: 'p_self', registered_at: '2026-11-20T10:00:00Z' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    await repository.adminRemoveRegistration('t_kraken', 'p_self', 'Conduct')
+
+    expect(tables.tournament_registration_records[0].status).toBe('removed')
+    expect(tables.tournament_registrations).toEqual([])
+  })
+
+  it('does not resurrect a removed player from a lingering legacy row', async () => {
+    const tables: Tables = {
+      tournament_registration_records: [{
+        id: 'rr_1', tournament_id: 't_kraken', player_id: 'p_gone', status: 'removed', reason: 'Conduct',
+        created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-21T10:00:00Z',
+      }],
+      tournament_registrations: [
+        { tournament_id: 't_kraken', player_id: 'p_gone', registered_at: '2026-11-20T10:00:00Z' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const records = await repository.getRegistrations('t_kraken')
+
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({ id: 'rr_1', playerId: 'p_gone', status: 'removed' })
+  })
+
+  it('orders combined registration sources by creation time', async () => {
+    const tables: Tables = {
+      tournament_registration_records: [{
+        id: 'rr_1', tournament_id: 't_kraken', player_id: 'p_record', status: 'registered',
+        created_at: '2026-11-22T10:00:00Z', updated_at: '2026-11-22T10:00:00Z',
+      }],
+      tournament_registrations: [
+        { tournament_id: 't_kraken', player_id: 'p_legacy', registered_at: '2026-11-20T10:00:00Z' },
+      ],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+
+    const records = await repository.getRegistrations('t_kraken')
+
+    expect(records.map((row) => row.playerId)).toEqual(['p_legacy', 'p_record'])
   })
 
   it('surfaces publication RPC errors verbatim', async () => {

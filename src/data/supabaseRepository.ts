@@ -598,6 +598,16 @@ export const mapRegistrationRecord = (row: Row): RegistrationRecord => ({
   ...(row.promoted_at ? { promotedAt: row.promoted_at } : {}),
 })
 
+/** Synthesise a RegistrationRecord for a self-registration in the legacy table. */
+const mapLegacyRegistration = (row: Row): RegistrationRecord => ({
+  id: `legacy:${row.tournament_id}:${row.player_id}`,
+  tournamentId: row.tournament_id,
+  playerId: row.player_id,
+  status: 'registered',
+  createdAt: row.registered_at,
+  updatedAt: row.registered_at,
+})
+
 export const mapSchedulingConflict = (row: Row): SchedulingConflict => ({
   id: row.id,
   kind: row.kind === 'match' ? 'match' : 'tournament',
@@ -1539,12 +1549,23 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     },
 
     async getRegistrations(tournamentId: string) {
-      const rows = requireRows(await client
-        .from('tournament_registration_records')
-        .select('*')
-        .eq('tournament_id', tournamentId)
-        .order('created_at', { ascending: true }))
-      return rows.map(mapRegistrationRecord)
+      const [rows, legacyRows] = await Promise.all([
+        requireRows(await client
+          .from('tournament_registration_records')
+          .select('*')
+          .eq('tournament_id', tournamentId)
+          .order('created_at', { ascending: true })),
+        requireRows(await client
+          .from('tournament_registrations')
+          .select('*')
+          .eq('tournament_id', tournamentId)),
+      ])
+      const records = rows.map(mapRegistrationRecord)
+      const playersWithRecord = new Set(records.map((row) => String(row.playerId)))
+      const legacyRecords = legacyRows
+        .filter((row) => !playersWithRecord.has(String(row.player_id)))
+        .map(mapLegacyRegistration)
+      return sortedBy([...records, ...legacyRecords], (a, b) => a.createdAt.localeCompare(b.createdAt))
     },
 
     async adminAddRegistration(tournamentId: string, playerId: string, options) {
@@ -1574,6 +1595,9 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         created_at: now,
         updated_at: now,
       }))
+      // Converge a lingering self-registration into the authoritative table.
+      requireMutation(await client.from('tournament_registrations')
+        .delete().eq('tournament_id', tournamentId).eq('player_id', playerId))
       await notify({
         playerId,
         type: 'registration',
@@ -1597,6 +1621,8 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         status: 'removed', reason: reason.trim(), updated_at: now,
       }).eq('id', record.id))
       requireMutation(await client.from('tournament_check_ins')
+        .delete().eq('tournament_id', tournamentId).eq('player_id', playerId))
+      requireMutation(await client.from('tournament_registrations')
         .delete().eq('tournament_id', tournamentId).eq('player_id', playerId))
       const registeredCount = records.filter((row) => row.status === 'registered').length
       const promoted = registeredCount - 1 < tournament.maxParticipants
