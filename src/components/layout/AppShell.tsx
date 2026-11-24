@@ -49,7 +49,7 @@ function useEscape(open: boolean, onClose: () => void) {
 function Logo() {
   return (
     <Link to="/" className="group flex items-center gap-2.5" aria-label="TRETMAX Games home">
-      <span className="grid h-9 w-9 place-items-center rounded-md border border-accent bg-accent text-accent-ink">
+      <span className="grid h-9 w-9 place-items-center rounded-r4 border border-accent bg-accent text-accent-ink">
         <Swords className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </span>
       <span className="leading-tight">
@@ -95,7 +95,7 @@ function NotificationBell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="menu-panel absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden" role="dialog" aria-label="Notifications">
+          <div className="menu-panel absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-2rem))] overflow-hidden border-line bg-elevated shadow-dialog" role="dialog" aria-label="Notifications">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-text">Notifications</span>
@@ -207,7 +207,7 @@ function UserMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
-          <div className="menu-panel absolute right-0 z-50 mt-3 w-60 overflow-hidden p-2" role="menu">
+          <div className="menu-panel absolute right-0 z-50 mt-3 w-60 overflow-hidden border-line bg-elevated p-2 shadow-dialog" role="menu">
             <div className="px-3 py-2">
               <div className="flex items-center gap-2">
                 <p className="truncate text-sm font-semibold text-text">@{handle}</p>
@@ -286,10 +286,10 @@ function Header() {
   }, [location.pathname])
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-canvas">
+    <header data-shell-header className="sticky top-0 z-50 border-b border-line bg-panel">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
         <Logo />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
+        <nav data-shell-nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
           {navItems.map(({ to, label }) => (
             <NavLink
               key={to}
@@ -297,8 +297,8 @@ function Header() {
               end={to === '/'}
               className={({ isActive }) =>
                 cn(
-                  'rounded-md px-3 py-2 text-sm font-medium transition-opacity',
-                  isActive ? 'bg-surface-raised text-accent' : 'text-muted hover:text-text',
+                  'rounded-md px-3 py-2 text-sm font-normal transition-opacity',
+                  isActive ? 'bg-accent-dim text-text' : 'text-muted hover:text-text',
                 )
               }
             >
@@ -310,8 +310,8 @@ function Header() {
               to="/admin/overview"
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-opacity',
-                  isActive ? 'bg-surface-raised text-accent' : 'text-muted hover:text-text',
+                  'flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-normal transition-opacity',
+                  isActive ? 'bg-accent-dim text-text' : 'text-muted hover:text-text',
                 )
               }
             >
@@ -344,7 +344,7 @@ function Header() {
         </div>
       </div>
       {mobileOpen && (
-        <nav className="overflow-hidden border-t border-line bg-surface md:hidden" aria-label="Mobile navigation">
+        <nav data-mobile-nav className="overflow-hidden border-t border-line bg-panel md:hidden" aria-label="Mobile navigation">
           <div className="space-y-1 px-4 py-4">
             {navItems.map(({ to, label, icon: Icon }) => (
               <NavLink
@@ -354,8 +354,8 @@ function Header() {
                 onClick={() => setMobileOpen(false)}
                 className={({ isActive }) =>
                   cn(
-                    'flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium transition-opacity',
-                    isActive ? 'bg-surface-raised text-accent' : 'text-muted hover:text-text',
+                    'flex min-h-11 items-center gap-3 rounded-md px-4 py-3 text-sm font-normal transition-opacity',
+                    isActive ? 'bg-accent-dim text-text' : 'text-muted hover:text-text',
                   )
                 }
               >
@@ -366,7 +366,7 @@ function Header() {
             <Link
               to="/dashboard"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-3 rounded-md px-4 py-3 text-sm font-medium text-muted transition-opacity hover:text-text"
+              className="flex min-h-11 items-center gap-3 rounded-md px-4 py-3 text-sm font-normal text-muted transition-opacity hover:text-text"
             >
               <CircleUserRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Dashboard
@@ -375,7 +375,7 @@ function Header() {
               <Link
                 to="/admin/overview"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-md bg-surface-raised px-4 py-3 text-sm font-medium text-accent"
+                className="flex min-h-11 items-center gap-3 rounded-md bg-accent-dim px-4 py-3 text-sm font-normal text-text"
               >
                 <Shield className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Admin dashboard
