@@ -141,4 +141,27 @@ describe('Supabase migration chain', () => {
     expect(captainTransfer).toContain('Only the current captain can transfer captaincy')
     expect(captainTransfer).toContain('The new captain must be a member of the team')
   })
+
+  it('delivers other-player notifications through trusted paths in 0009', () => {
+    expect(migrationFiles).toContain('0009_notification_delivery.sql')
+    const sql = readMigration('0009_notification_delivery.sql')
+
+    expect(sql).toContain('alter table public.notifications add column if not exists player_id')
+    expect(sql).toContain("'invitation'")
+    expect(sql).toContain("'dispute'")
+    expect(sql).toContain('create policy "Users create own notifications"')
+    expect(sql).toContain('player_id = (select current_player_id())')
+    expect(sql).toContain(
+      'create index if not exists idx_notifications_player_created on public.notifications (player_id, created_at desc)',
+    )
+    expect(sql).toContain('create or replace function private.notify_player')
+    expect(sql).toContain('create or replace function private.notify_organisers')
+    expect(sql).toContain('create trigger trg_notify_registration_organiser')
+    expect(sql).toContain('create trigger trg_notify_check_in_recipient')
+    expect(sql).toContain('create trigger trg_notify_result_review')
+    expect(sql).toContain('create trigger trg_notify_dispute_recipient')
+    expect(sql).toContain('create trigger trg_notify_match_review_recipient')
+    expect(sql).toContain('create trigger trg_audit_notifications')
+    expect(sql).not.toMatch(/grant\s+insert[^\n]*to\s+anon/i)
+  })
 })

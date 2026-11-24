@@ -55,6 +55,12 @@ export interface Repository {
 
   getLeaderboards(gameId?: string): Promise<LeaderboardEntry[]>
   getNotifications(): Promise<AppNotification[]>
+  createNotification(input: {
+    playerId: string
+    type: AppNotification['type']
+    title: string
+    body: string
+  }): Promise<AppNotification>
   markNotificationRead(id: string): Promise<void>
   markAllNotificationsRead(): Promise<void>
   getActivity(): Promise<ActivityItem[]>

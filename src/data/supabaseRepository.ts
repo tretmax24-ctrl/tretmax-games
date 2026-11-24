@@ -358,6 +358,16 @@ export const mapPlayer = (row: Row, context: PlayerContext): Player => {
   }
 }
 
+export const mapNotification = (row: Row): AppNotification => ({
+  id: row.id,
+  type: row.type,
+  title: row.title,
+  body: row.body,
+  createdAt: row.created_at,
+  read: Boolean(row.read),
+  ...(row.invitation_id ? { invitationId: row.invitation_id } : {}),
+})
+
 export const mapTeamInvitation = (row: Row): TeamInvitation => ({
   id: row.id,
   teamId: row.team_id,
@@ -495,6 +505,74 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     return String(profile.player_id)
   }
 
+  /** Insert through RLS: only the signed-in player's own profile is visible. */
+  const insertNotification = async (input: {
+    playerId: string
+    type: AppNotification['type']
+    title: string
+    body: string
+  }): Promise<AppNotification> => {
+    const profile = requireOne(
+      await client.from('profiles').select('user_id').eq('player_id', input.playerId).maybeSingle(),
+    )
+    if (!profile?.user_id) throw new Error('Notification recipient is not available')
+    const id = uid('n')
+    requireMutation(await client.from('notifications').insert({
+      id,
+      user_id: profile.user_id,
+      player_id: input.playerId,
+      type: input.type,
+      title: input.title,
+      body: input.body,
+      created_at: new Date().toISOString(),
+      read: false,
+    }))
+    const row = requireOne(await client.from('notifications').select('*').eq('id', id).maybeSingle())
+    if (!row) throw new Error('Notification not found')
+    return mapNotification(row)
+  }
+
+  const currentPlayerIdOrUndefined = async (): Promise<string | undefined> => {
+    try {
+      return await actingPlayerId()
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Best-effort recipient delivery. Cross-player rows are rejected by RLS;
+   * trusted database triggers in 0009 remain the authoritative delivery path.
+   */
+  const notify = async (input: {
+    playerId: string
+    type: AppNotification['type']
+    title: string
+    body: string
+  }) => {
+    try {
+      if (await currentPlayerIdOrUndefined() === input.playerId) return
+      await insertNotification(input)
+    } catch {
+      // RLS denial is expected for other players; never weaken the policy.
+    }
+  }
+
+  const notifyHandle = async (
+    handle: string | undefined,
+    input: Omit<Parameters<typeof notify>[0], 'playerId'>,
+  ) => {
+    if (!handle) return
+    try {
+      const player = requireOne(
+        await client.from('players').select('id').eq('handle', handle).maybeSingle(),
+      )
+      if (player?.id) await notify({ ...input, playerId: String(player.id) })
+    } catch {
+      // A handle without a linked profile has no in-app recipient.
+    }
+  }
+
   const loadTeam = async (id: string): Promise<Team> => {
     const [teams, members] = await Promise.all([
       client.from('teams').select('*').eq('id', id).maybeSingle(),
@@ -503,6 +581,15 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
     const row = requireOne(teams)
     if (!row) throw new Error('Team not found')
     return mapTeam(row, requireRows(members))
+  }
+
+  /** Notifications are best-effort; missing team context must not fail the mutation. */
+  const loadTeamForNotification = async (id: string): Promise<Team | undefined> => {
+    try {
+      return await loadTeam(id)
+    } catch {
+      return undefined
+    }
   }
 
   const loadInvitation = async (id: string): Promise<Row> => {
@@ -679,6 +766,12 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       )
       const created = (await this.getTeams()).find((team) => team.id === id)
       if (!created) throw new Error('Team not found')
+      await notify({
+        playerId: input.captainId,
+        type: 'team',
+        title: 'Team created for you',
+        body: `You are the captain of ${created.name}.`,
+      })
       return created
     },
 
@@ -702,7 +795,17 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         expires_at: new Date(new Date(createdAt).getTime() + INVITATION_LIFETIME_MS).toISOString(),
         responded_at: null,
       }))
-      return mapTeamInvitation(await loadInvitation(id))
+      const invitation = mapTeamInvitation(await loadInvitation(id))
+      const team = await loadTeamForNotification(teamId)
+      if (team) {
+        await notify({
+          playerId: inviteeId,
+          type: 'team',
+          title: 'Team invitation for you',
+          body: `You were invited to ${team.name}. Respond within seven days.`,
+        })
+      }
+      return invitation
     },
 
     async respondToInvitation(id, accept) {
@@ -713,7 +816,17 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         status: accept ? 'accepted' : 'declined',
         responded_at: new Date().toISOString(),
       }).eq('id', id).select('id'), 'You cannot respond to this invitation')
-      return mapTeamInvitation(await loadInvitation(id))
+      const responded = mapTeamInvitation(await loadInvitation(id))
+      const team = await loadTeamForNotification(responded.teamId)
+      if (team) {
+        await notify({
+          playerId: team.captainId,
+          type: 'team',
+          title: 'Invitation response',
+          body: `Your invitation to ${team.name} was ${accept ? 'accepted' : 'declined'}.`,
+        })
+      }
+      return responded
     },
 
     async revokeInvitation(id) {
@@ -748,7 +861,14 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         await client.from('teams').update({ captain_id: newCaptainId }).eq('id', teamId).select('id'),
         'You cannot transfer this team',
       )
-      return loadTeam(teamId)
+      const team = await loadTeam(teamId)
+      await notify({
+        playerId: newCaptainId,
+        type: 'team',
+        title: 'Captaincy transferred to you',
+        body: `You are now captain of ${team.name}.`,
+      })
+      return team
     },
 
     async getTeamStats(teamId): Promise<TeamStats> {
@@ -806,16 +926,11 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const rows = requireRows(
         await client.from('notifications').select('*').order('created_at', { ascending: false }),
       )
-      return rows.map(
-        (row): AppNotification => ({
-          id: row.id,
-          type: row.type,
-          title: row.title,
-          body: row.body,
-          createdAt: row.created_at,
-          read: Boolean(row.read),
-        }),
-      )
+      return rows.map(mapNotification)
+    },
+
+    async createNotification(input) {
+      return insertNotification(input)
     },
 
     async markNotificationRead(id) {
@@ -926,6 +1041,11 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       ])
       const found = requireOne(row)
       if (!found) throw new Error('Result submission not found')
+      await notifyHandle(found.submitted_by, {
+        type: 'result',
+        title: 'Result reviewed',
+        body: `Your result for ${tournaments.get(String(found.tournament_id))?.title ?? found.tournament_id} was ${decision}.`,
+      })
       return mapSubmission(found, tournaments)
     },
 
@@ -950,6 +1070,13 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       ])
       const found = requireOne(row)
       if (!found) throw new Error('Dispute not found')
+      if (status === 'resolved' || status === 'dismissed') {
+        await notifyHandle(found.opened_by, {
+          type: 'dispute',
+          title: status === 'resolved' ? 'Dispute resolved' : 'Dispute dismissed',
+          body: `Your dispute for ${tournaments.get(String(found.tournament_id))?.title ?? found.tournament_id} was ${status}.`,
+        })
+      }
       return mapDispute(found, tournaments)
     },
 
@@ -995,7 +1122,14 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
           .from('tournament_check_ins')
           .insert({ tournament_id: tournamentId, player_id: playerId }),
       )
-      return hydratedTournament(tournamentId)
+      const tournament = await hydratedTournament(tournamentId)
+      await notify({
+        playerId,
+        type: 'checkin',
+        title: 'Organiser check-in recorded',
+        body: `Your spot at ${tournament.title} was confirmed by an organiser.`,
+      })
+      return tournament
     },
 
     /* Matchups and contextual roles. Row-level policies in 0007 are the real
@@ -1099,6 +1233,8 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         throw new Error('A tied result cannot be approved; escalate it instead')
       }
 
+      const submittedBy = match.submittedBy
+      const assignedReferee = match.refereeId ?? reviewerId
       match.refereeId = reviewerId
       match.resultNote = note.trim()
       if (decision === 'rejected') {
@@ -1116,6 +1252,22 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         if (JSON.stringify(before) !== JSON.stringify(item)) await writeMatch(item)
       }
       await syncBrackets(nextMatches)
+      if (submittedBy) {
+        await notify({
+          playerId: submittedBy,
+          type: 'result',
+          title: 'Result reviewed',
+          body: `Your result for ${match.tournamentTitle} was ${decision}.`,
+        })
+      }
+      if (assignedReferee && assignedReferee !== submittedBy) {
+        await notify({
+          playerId: assignedReferee,
+          type: 'result',
+          title: 'Result review recorded',
+          body: `A result for ${match.tournamentTitle} was ${decision}.`,
+        })
+      }
       return match
     },
 

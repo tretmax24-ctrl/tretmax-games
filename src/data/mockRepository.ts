@@ -38,6 +38,9 @@ import type {
 const STORAGE_KEY = 'tretmax:demo-state:v1'
 const AUTH_STORAGE_KEY = 'tretmax:auth:v1'
 
+/** Seeded admin/owner from fixtures; used as the local tournament organiser. */
+const ORGANISER_PLAYER_ID = currentPlayerId
+
 /** A demo invitation that makes the seeded invitation notification actionable. */
 const seededInvitation: TeamInvitation = {
   id: 'inv_fixture',
@@ -160,6 +163,25 @@ function pushNotification(state: PersistedState, notification: Omit<AppNotificat
   })
 }
 
+/**
+ * Deliver a notification for somebody other than the acting player. Local
+ * notifications are workspace-global, so the actor's own row (written by the
+ * mutation itself) is left untouched and cross-player rows are appended here.
+ */
+function notify(playerId: string, type: AppNotification['type'], title: string, body: string) {
+  if (playerId === currentActorId()) return
+  const state = loadState()
+  pushNotification(state, { type, title, body })
+  saveState(state)
+}
+
+/** Resolve stored player ids and the handle-based labels used by admin fixtures. */
+function resolvePlayerId(state: PersistedState, value?: string): string | undefined {
+  if (!value) return undefined
+  const players = hydratePlayers(state)
+  return (players.find((item) => item.id === value) ?? players.find((item) => item.handle === value))?.id
+}
+
 function pushAudit(
   state: PersistedState,
   entry: Pick<AuditEntry, 'action' | 'target' | 'detail' | 'tone'>,
@@ -278,6 +300,13 @@ export const mockRepository: Repository = {
       body: `You are in for ${tournament.title}. Watch your check-in deadline.`,
     })
     saveState(state)
+    const registrant = hydratePlayers(state).find((item) => item.id === playerId)
+    notify(
+      ORGANISER_PLAYER_ID,
+      'registration',
+      'New registration',
+      `${registrant?.handle ?? playerId} registered for ${tournament.title}.`,
+    )
     return hydrateTournaments(state).find((item) => item.id === id)!
   },
 
@@ -299,6 +328,13 @@ export const mockRepository: Repository = {
       body: `Your spot at ${tournament.title} is confirmed.`,
     })
     saveState(state)
+    const checkedInPlayer = hydratePlayers(state).find((item) => item.id === playerId)
+    notify(
+      ORGANISER_PLAYER_ID,
+      'checkin',
+      'Player checked in',
+      `${checkedInPlayer?.handle ?? playerId} checked in for ${tournament.title}.`,
+    )
     return hydrateTournaments(state).find((item) => item.id === id)!
   },
 
@@ -363,6 +399,7 @@ export const mockRepository: Repository = {
       body: `${team.name} is ready. Invite your teammates to get started.`,
     })
     saveState(state)
+    notify(input.captainId, 'team', 'Team created for you', `You are the captain of ${team.name}.`)
     return team
   },
 
@@ -400,6 +437,13 @@ export const mockRepository: Repository = {
       body: `${invitee.handle} was invited to ${team.name}. They have seven days to respond.`,
     })
     saveState(state)
+    const inviter = hydratePlayers(state).find((item) => item.id === team.captainId)
+    notify(
+      inviteeId,
+      'team',
+      'Team invitation for you',
+      `You were invited to ${team.name} by ${inviter?.handle ?? team.captainId}.`,
+    )
     return clone(invitation)
   },
 
@@ -429,6 +473,12 @@ export const mockRepository: Repository = {
       body: `${invitee.handle} ${accept ? 'accepted' : 'declined'} your invitation to ${team.name}.`,
     })
     saveState(state)
+    notify(
+      team.captainId,
+      'team',
+      'Invitation response',
+      `${invitee.handle} ${accept ? 'accepted' : 'declined'} your invitation to ${team.name}.`,
+    )
     return clone(invitation)
   },
 
@@ -492,6 +542,7 @@ export const mockRepository: Repository = {
       body: `${player.handle} is now captain of ${team.name}.`,
     })
     saveState(state)
+    notify(newCaptainId, 'team', 'Captaincy transferred to you', `You are now captain of ${team.name}.`)
     return clone(team)
   },
 
@@ -526,6 +577,17 @@ export const mockRepository: Repository = {
   async getNotifications() {
     await sleep(LATENCY / 2)
     return clone(loadState().notifications)
+  },
+
+  async createNotification(input) {
+    const state = loadState()
+    pushNotification(state, {
+      type: input.type,
+      title: input.title,
+      body: input.body,
+    })
+    saveState(state)
+    return clone(state.notifications[0])
   },
 
   async markNotificationRead(id) {
@@ -599,6 +661,15 @@ export const mockRepository: Repository = {
       tone: decision === 'approved' ? 'volt' : 'ember',
     })
     saveState(state)
+    const submitterId = resolvePlayerId(state, submission.submittedBy)
+    if (submitterId) {
+      notify(
+        submitterId,
+        'result',
+        'Result reviewed',
+        `${submission.submittedBy}, your result for ${submission.tournamentTitle} was ${decision}.`,
+      )
+    }
     return clone(submission)
   },
 
@@ -632,6 +703,17 @@ export const mockRepository: Repository = {
       tone: status === 'resolved' ? 'volt' : status === 'dismissed' ? 'neutral' : 'ember',
     })
     saveState(state)
+    if (status === 'resolved' || status === 'dismissed') {
+      const disputerId = resolvePlayerId(state, dispute.openedBy)
+      if (disputerId) {
+        notify(
+          disputerId,
+          'dispute',
+          status === 'resolved' ? 'Dispute resolved' : 'Dispute dismissed',
+          `${dispute.openedBy}, your dispute for ${dispute.tournamentTitle} was ${status}.`,
+        )
+      }
+    }
     return clone(dispute)
   },
 
@@ -721,6 +803,12 @@ export const mockRepository: Repository = {
       body: `Your spot at ${tournament.title} is confirmed.`,
     })
     saveState(state)
+    notify(
+      playerId,
+      'checkin',
+      'Organiser check-in recorded',
+      `${player?.handle ?? playerId}, your spot at ${tournament.title} was confirmed by an organiser.`,
+    )
     return hydrateTournaments(state).find((item) => item.id === tournamentId)!
   },
 
@@ -857,6 +945,8 @@ export const mockRepository: Repository = {
       throw new Error('A tied result cannot be approved; escalate it instead')
     }
 
+    const submittedBy = match.submittedBy
+    const assignedReferee = match.refereeId ?? reviewerId
     match.refereeId = reviewerId
     match.resultNote = note.trim()
     match.updatedAt = new Date().toISOString()
@@ -877,6 +967,27 @@ export const mockRepository: Repository = {
       tone: decision === 'approved' ? 'volt' : 'ember',
     })
     saveState(state)
+    const players = hydratePlayers(state)
+    const submitterId = resolvePlayerId(state, submittedBy)
+    const refereeId = resolvePlayerId(state, assignedReferee)
+    const submitterLabel = players.find((item) => item.id === submitterId)?.handle ?? submittedBy ?? 'The submitter'
+    const refereeLabel = players.find((item) => item.id === refereeId)?.handle ?? assignedReferee ?? 'The referee'
+    if (submitterId) {
+      notify(
+        submitterId,
+        'result',
+        'Result reviewed',
+        `${submitterLabel}, your result for ${match.tournamentTitle} was ${decision}.`,
+      )
+    }
+    if (refereeId && refereeId !== submitterId) {
+      notify(
+        refereeId,
+        'result',
+        'Result review recorded',
+        `${refereeLabel}, a result for ${match.tournamentTitle} was ${decision}.`,
+      )
+    }
     return clone(match)
   },
 

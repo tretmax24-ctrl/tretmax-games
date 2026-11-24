@@ -255,6 +255,7 @@ export type NotificationType =
   | 'result'
   | 'team'
   | 'invitation'
+  | 'dispute'
   | 'announcement'
 
 export interface AppNotification {
