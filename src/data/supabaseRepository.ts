@@ -1294,8 +1294,14 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         requested_by: requestedBy,
       }
       const inserted = requireRows(await client.from('approval_requests').insert(request).select('*'))
-      if (!inserted.length) throw new Error('Approval request not created')
-      return mapApprovalRequest(inserted[0])
+      // The insert already succeeded; an empty SELECT result means the requester
+      // cannot read the row back. Retrying would hit the pending unique index.
+      const row = inserted[0] ?? {
+        ...request,
+        created_at: new Date().toISOString(),
+        status: 'pending',
+      }
+      return mapApprovalRequest(row)
     },
 
     async decideApprovalRequest(id, decision, note, ownerId) {

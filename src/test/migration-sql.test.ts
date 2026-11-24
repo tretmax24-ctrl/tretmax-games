@@ -412,6 +412,7 @@ describe('Supabase migration chain', () => {
     expect(approvals).toContain('id            text primary key')
     expect(approvals).toMatch(/action\s+text not null check \(action in \('tournament-deletion', 'role-grant', 'payout-config'\)\)/)
     expect(approvals).toMatch(/status\s+text not null default 'pending' check \(status in \('pending', 'approved', 'rejected'\)\)/)
+    expect(sql).toContain("alter table public.approval_requests alter column status set default 'pending';")
     expect(approvals).toContain('requested_by  text not null')
     expect(approvals).toContain('decided_by    text')
     expect(sql).toContain('create unique index if not exists idx_approval_requests_pending_action_target')
@@ -419,6 +420,12 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('create index if not exists idx_approval_requests_status_created')
     expect(sql).toContain('alter table public.approval_requests enable row level security')
     expect(sql).toContain('create policy "Owners read approval requests"')
+    const readPolicy = sql.slice(
+      sql.indexOf('create policy "Owners read approval requests"'),
+      sql.indexOf('drop policy if exists "Authenticated users request approvals"'),
+    )
+    expect(readPolicy).toContain('requested_by = (select public.current_player_id())::text')
+    expect(readPolicy).toContain('or requested_by = (select auth.uid())::text')
     expect(sql).toContain('create policy "Authenticated users request approvals"')
     expect(sql).toContain('create policy "Owners decide approval requests"')
 
@@ -442,7 +449,7 @@ describe('Supabase migration chain', () => {
     expect(decisionPolicy).toContain('decided_at is not null')
 
     expect(sql).toContain('grant select on public.approval_requests to authenticated;')
-    expect(sql).toContain('grant insert (id, action, target_ref, detail, requested_by) on public.approval_requests to authenticated;')
+    expect(sql).toMatch(/revoke insert on public\.approval_requests from authenticated;\s*grant insert \(id, action, target_ref, detail, requested_by\) on public\.approval_requests to authenticated;/)
     expect(sql).not.toContain('grant select, insert on public.approval_requests to authenticated;')
     expect(sql).toContain('grant update (status, decided_by, decided_at, decision_note) on public.approval_requests to authenticated;')
     expect(sql).not.toMatch(/grant\s+[^\n]*approval_requests[^\n]*to\s+anon/i)
@@ -593,6 +600,37 @@ describe('Task 8 review regressions', () => {
 
     await waitFor(() => expect(screen.getByTestId('approval-status')).toHaveTextContent(`${request.id} approved.`))
     expect(screen.getAllByText(`${request.id} approved.`)).toHaveLength(1)
+    expect(screen.getByTestId('approval-status')).toHaveClass('text-volt')
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+
+  it('uses an ember tone for approval errors without adding a live region', async () => {
+    localStorage.clear()
+    const auth = { playerId: 'p_owner', role: 'owner', handle: 'Owner' }
+    localStorage.setItem('tretmax:auth:v1', JSON.stringify(auth))
+    useAuth.setState({
+      playerId: 'p_owner', email: 'owner@tretmax.local', role: 'owner', handle: 'Owner',
+    })
+    const request = await mockRepository.createApprovalRequest({
+      action: 'role-grant', targetRef: 'p_temp', detail: 'Grant referee', requestedBy: 'p_you',
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(createElement(
+      QueryClientProvider,
+      { client },
+      createElement(ApprovalsScreen),
+    ))
+
+    const row = await waitFor(() => {
+      const cell = screen.getByText(new RegExp(request.id))
+      return cell.closest('tr') as HTMLTableRowElement
+    })
+    fireEvent.click(within(row).getByRole('button', { name: 'Reject' }))
+
+    await waitFor(() => expect(screen.getByTestId('approval-status'))
+      .toHaveTextContent('Add a decision note before rejecting'))
+    expect(screen.getByTestId('approval-status')).toHaveClass('text-ember')
     expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 
@@ -631,6 +669,35 @@ describe('Task 8 review regressions', () => {
       requested_by: 'user-1',
     })
     expect(request.createdAt).toBe('2026-11-24T10:00:00Z')
+  })
+
+  it('returns a pending approval when an auth-only requester cannot read back the insert', async () => {
+    const inserts: Array<{ table: string; values: Record<string, unknown> }> = []
+    const client = {
+      from: (table: string) => ({
+        insert: (values: Record<string, unknown>) => {
+          inserts.push({ table, values })
+          return {
+            select: async () => ({ data: [], error: null }),
+          }
+        },
+      }),
+      auth: { getUser: async () => ({ data: { id: 'user-1' }, error: null }) },
+    } as unknown as RepositoryClient
+    const repository = createSupabaseRepository(client)
+
+    const request = await repository.createApprovalRequest({
+      action: 'tournament-deletion', targetRef: 't_kraken', detail: 'Kraken', requestedBy: 'p_you',
+    })
+
+    expect(inserts).toHaveLength(1)
+    expect(request).toMatchObject({
+      action: 'tournament-deletion',
+      targetRef: 't_kraken',
+      requestedBy: 'user-1',
+      status: 'pending',
+      createdAt: expect.any(String),
+    })
   })
 
   it('rejects a non-finite expiry clock with a descriptive error', async () => {

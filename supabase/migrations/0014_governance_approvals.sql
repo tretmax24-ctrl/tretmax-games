@@ -21,6 +21,9 @@ create table if not exists public.approval_requests (
          or status in ('approved', 'rejected'))
 );
 
+-- Retrofit the default for databases that applied an earlier revision of 0014.
+alter table public.approval_requests alter column status set default 'pending';
+
 create unique index if not exists idx_approval_requests_pending_action_target
   on public.approval_requests (action, target_ref) where status = 'pending';
 create index if not exists idx_approval_requests_status_created
@@ -31,7 +34,11 @@ alter table public.approval_requests enable row level security;
 -- Owners decide every request; a requester can follow their own submission.
 drop policy if exists "Owners read approval requests" on public.approval_requests;
 create policy "Owners read approval requests" on public.approval_requests for select to authenticated
-  using ((select private.can_manage_staff()) or requested_by = (select public.current_player_id())::text);
+  using (
+    (select private.can_manage_staff())
+    or requested_by = (select public.current_player_id())::text
+    or requested_by = (select auth.uid())::text
+  );
 
 drop policy if exists "Authenticated users request approvals" on public.approval_requests;
 create policy "Authenticated users request approvals" on public.approval_requests for insert to authenticated
@@ -60,9 +67,12 @@ create policy "Owners decide approval requests" on public.approval_requests for 
   );
 
 -- Column-level grants stop clients changing identity/timestamp fields even if a
--- future policy is broadened; the service role retains full maintenance access.
+-- future policy is broadened; revoke table-wide INSERT first because column
+-- privileges are additive on databases that applied an earlier revision.
+-- The service role retains full maintenance access.
 revoke all on public.approval_requests from anon;
 grant select on public.approval_requests to authenticated;
+revoke insert on public.approval_requests from authenticated;
 grant insert (id, action, target_ref, detail, requested_by) on public.approval_requests to authenticated;
 grant update (status, decided_by, decided_at, decision_note) on public.approval_requests to authenticated;
 grant all on public.approval_requests to service_role;

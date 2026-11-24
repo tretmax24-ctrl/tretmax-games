@@ -4,7 +4,7 @@ import { ShieldCheck } from 'lucide-react'
 import { repository } from '@/data'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
-import { formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime } from '@/lib/utils'
 import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
@@ -93,7 +93,19 @@ export function ApprovalsScreen() {
           </label>
         </div>
         <div className="mt-4">
-          <p data-testid="approval-status" role="status" aria-live="polite" className="text-xs text-white/50">
+          <p
+            data-testid="approval-status"
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'text-xs',
+              error
+                ? 'rounded-lg border border-ember/30 bg-ember/10 px-3 py-2 text-ember'
+                : message
+                  ? 'rounded-lg border border-volt/30 bg-volt/10 px-3 py-2 text-volt'
+                  : 'text-white/50',
+            )}
+          >
             {message ?? error ?? ''}
           </p>
         </div>
