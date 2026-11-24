@@ -156,8 +156,9 @@ function NotificationBell() {
 }
 
 function UserMenu() {
-  const { playerId, email, handle, role, signOut } = useAuth()
+  const { playerId, email, handle, signOut } = useAuth()
   const access = useAccess()
+  const canViewAdmin = Boolean(playerId) && hasPermission(access, 'admin.view')
   const category = primaryRole(access)
   const meta = roleMeta[category]
   const [open, setOpen] = useState(false)
@@ -230,7 +231,7 @@ function UserMenu() {
               </Link>
             ))}
             <div className="my-1 divider-gradient" />
-            {(role === 'admin' || role === 'owner') && (
+            {canViewAdmin && (
               <Link
                 to="/admin/overview"
                 onClick={() => setOpen(false)}
@@ -238,7 +239,7 @@ function UserMenu() {
                 className="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-xs text-info transition-opacity hover:opacity-80"
               >
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Operations console
+                Admin dashboard
               </Link>
             )}
             <div className="my-1 divider-gradient" />
@@ -270,8 +271,9 @@ function UserMenu() {
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
+  const { playerId } = useAuth()
   const access = useAccess()
-  const canViewAdmin = hasPermission(access, 'admin.view')
+  const canViewAdmin = Boolean(playerId) && hasPermission(access, 'admin.view')
 
   useEffect(() => {
     setMobileOpen(false)
@@ -308,7 +310,7 @@ function Header() {
               }
             >
               <Shield className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Command center
+              Admin dashboard
             </NavLink>
           )}
         </nav>
@@ -370,7 +372,7 @@ function Header() {
                 className="flex items-center gap-3 rounded-md bg-surface-raised px-4 py-3 text-sm font-medium text-accent"
               >
                 <Shield className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                Command center
+                Admin dashboard
               </Link>
             )}
           </div>

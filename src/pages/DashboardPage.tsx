@@ -12,7 +12,9 @@ import {
 } from 'lucide-react'
 import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
+import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
+import { hasPermission } from '@/lib/rbac'
 import { rankTier } from '@/lib/ranking'
 import { cn, formatCurrency, formatNumber, timeUntil } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
@@ -31,6 +33,8 @@ import { OnboardingChecklist } from '@/components/onboarding/OnboardingChecklist
 
 export function DashboardPage() {
   const { playerId, handle } = useAuth()
+  const access = useAccess()
+  const canViewAdmin = Boolean(playerId) && hasPermission(access, 'admin.view')
   const { data: player } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
   const { data: tournaments = [] } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
   const { data: teams = [] } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
@@ -199,6 +203,13 @@ export function DashboardPage() {
                   meta={<span className="text-[11px] text-muted">{kpi.hint}</span>}
                 />
               ))
+            )}
+            {canViewAdmin && (
+              <div className="border-t border-line pt-3">
+                <Link to="/admin/overview" className="text-xs font-semibold text-accent hover:underline">
+                  Open admin dashboard
+                </Link>
+              </div>
             )}
           </Panel>
         </div>

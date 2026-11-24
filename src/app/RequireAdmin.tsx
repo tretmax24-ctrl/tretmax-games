@@ -63,7 +63,7 @@ export function RequireAdmin({ children }: { children: React.ReactNode }) {
       <div className="mx-auto max-w-3xl px-4 py-24">
         <EmptyState
           title="Operations access required"
-          description="Your account does not have an admin or staff assignment. In Supabase mode permissions are enforced by the server."
+          description="Your account does not have an admin or staff assignment. Local sessions reset to player after sign-out, and Supabase roles are server-assigned; there is no escalation path in the app."
           icon={<ShieldAlert className="h-6 w-6" />}
         />
       </div>

@@ -144,7 +144,7 @@ export function AuthPage() {
             <p className="mt-1.5 text-[11px] leading-relaxed text-muted">
               {isSupabaseMode
                 ? 'Use your registered account. Operations access is assigned by an administrator on the server.'
-                : 'This browser stores your session and competition records. Use any valid email and a password of at least 6 characters.'}
+                : 'This browser stores your session and competition records. Use any valid email and a password of at least 6 characters. Signing out resets operations access to player access.'}
             </p>
           </div>
 

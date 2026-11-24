@@ -97,7 +97,7 @@ export const helpTopics: HelpTopic[] = [
       {
         question: 'How do I get access to the operations console?',
         answer:
-          'The operations console is at /admin/overview. Local workspace admin access requires an admin/owner session role; there is no in-app promotion. Supabase roles are server-assigned.',
+          `The operations console is at /admin/overview. Local workspace admin access requires an admin/owner session role, but signing out resets the session role to player. To restore an owner session for local testing, set localStorage['tretmax:auth:v1'] to {"playerId":"p_you","email":"you@example.com","role":"owner","handle":"Operator"} and reload. Supabase roles are server-assigned; there is no in-app promotion.`,
       },
     ],
   },
