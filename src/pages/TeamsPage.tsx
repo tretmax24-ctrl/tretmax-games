@@ -4,7 +4,7 @@ import { Crown, Plus, Users, X } from 'lucide-react'
 import { repository } from '@/data'
 import { gameById, games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
-import { formatDate, formatNumber } from '@/lib/utils'
+import { cn, formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
 import { Avatar, Badge, Button, CardSkeleton, EmptyState, Panel, ProgressBar } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
@@ -18,7 +18,10 @@ export function TeamsPage() {
   const [form, setForm] = useState({ name: '', tag: '', gameId: 'codm' as GameId, region: '' })
   const [error, setError] = useState('')
   const [created, setCreated] = useState(false)
+  const [pendingResponseIds, setPendingResponseIds] = useState<string[]>([])
+  const [pendingRevokeIds, setPendingRevokeIds] = useState<string[]>([])
   const [invitationStatus, setInvitationStatus] = useState('')
+  const [invitationError, setInvitationError] = useState('')
 
   const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
@@ -37,19 +40,31 @@ export function TeamsPage() {
 
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => repository.respondToInvitation(id, accept),
+    onMutate: ({ id }) => setPendingResponseIds((ids) => [...ids, id]),
     onSuccess: (invitation) => {
       invalidateTeamData()
       setInvitationStatus(invitation.status === 'accepted' ? 'Invitation accepted.' : 'Invitation declined.')
+      setInvitationError('')
     },
-    onError: (caught: Error) => setInvitationStatus(`Unable to respond: ${caught.message}`),
+    onError: (caught: Error) => {
+      setInvitationError(`Unable to respond: ${caught.message}`)
+      setInvitationStatus('')
+    },
+    onSettled: (_data, _error, { id }) => setPendingResponseIds((ids) => ids.filter((pendingId) => pendingId !== id)),
   })
   const revoke = useMutation({
     mutationFn: (id: string) => repository.revokeInvitation(id),
+    onMutate: (id) => setPendingRevokeIds((ids) => [...ids, id]),
     onSuccess: () => {
       invalidateTeamData()
       setInvitationStatus('Invitation revoked.')
+      setInvitationError('')
     },
-    onError: (caught: Error) => setInvitationStatus(`Unable to revoke: ${caught.message}`),
+    onError: (caught: Error) => {
+      setInvitationError(`Unable to revoke: ${caught.message}`)
+      setInvitationStatus('')
+    },
+    onSettled: (_data, _error, id) => setPendingRevokeIds((ids) => ids.filter((pendingId) => pendingId !== id)),
   })
 
   const teamById = (id: string) => teams?.find((team) => team.id === id)
@@ -105,9 +120,17 @@ export function TeamsPage() {
         {!!playerId && (
           <section aria-labelledby="team-invitations-heading" className="mb-12">
             <h2 id="team-invitations-heading" className="mb-5 font-display text-lg font-semibold text-text">Invitations</h2>
-            {invitationStatus && (
-              <p role="status" aria-live="polite" className="data-row mb-4 text-xs text-[color:var(--status-live)]">{invitationStatus}</p>
-            )}
+            <p
+              role="status"
+              aria-live="polite"
+              className={cn(
+                'text-xs',
+                (invitationError || invitationStatus) && 'data-row mb-4',
+                invitationError ? 'text-ember' : 'text-[color:var(--status-live)]',
+              )}
+            >
+              {invitationError || invitationStatus}
+            </p>
             {invitationsLoading ? (
               <p className="text-sm text-muted" role="status">Loading invitations…</p>
             ) : incoming.length || outgoing.length ? (
@@ -120,8 +143,8 @@ export function TeamsPage() {
                       <p className="numeric mt-1 text-[10px] text-muted">Expires {formatDate(invitation.expiresAt)}</p>
                     </div>
                     <div className="flex gap-2">
-                      <Button size="sm" loading={respond.isPending} onClick={() => respond.mutate({ id: invitation.id, accept: true })}>Accept</Button>
-                      <Button size="sm" variant="secondary" loading={respond.isPending} onClick={() => respond.mutate({ id: invitation.id, accept: false })}>Decline</Button>
+                      <Button size="sm" loading={pendingResponseIds.includes(invitation.id)} onClick={() => respond.mutate({ id: invitation.id, accept: true })}>Accept</Button>
+                      <Button size="sm" variant="secondary" loading={pendingResponseIds.includes(invitation.id)} onClick={() => respond.mutate({ id: invitation.id, accept: false })}>Decline</Button>
                     </div>
                   </Panel>
                 ))}
@@ -132,7 +155,7 @@ export function TeamsPage() {
                       <p className="mt-1 text-xs text-muted">Invited <span className="text-text">{handleOf(invitation.inviteeId)}</span></p>
                       <p className="numeric mt-1 text-[10px] text-muted">Expires {formatDate(invitation.expiresAt)}</p>
                     </div>
-                    <Button size="sm" variant="danger" loading={revoke.isPending} onClick={() => revoke.mutate(invitation.id)}>Revoke</Button>
+                    <Button size="sm" variant="danger" loading={pendingRevokeIds.includes(invitation.id)} onClick={() => revoke.mutate(invitation.id)}>Revoke</Button>
                   </Panel>
                 ))}
               </div>
@@ -216,6 +239,7 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
   const [invitee, setInvitee] = useState('')
   const [transferTo, setTransferTo] = useState('')
   const [rosterStatus, setRosterStatus] = useState('')
+  const [rosterError, setRosterError] = useState('')
   const { data: stats, isLoading: statsLoading, isError: statsError } = useQuery({
     queryKey: queryKeys.teamStats(team.id),
     queryFn: () => repository.getTeamStats(team.id),
@@ -237,16 +261,24 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
       invalidateRoster()
       setInvitee('')
       setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} invited to ${team.name}.`)
+      setRosterError('')
     },
-    onError: (caught: Error) => setRosterStatus(`Unable to invite: ${caught.message}`),
+    onError: (caught: Error) => {
+      setRosterError(`Unable to invite: ${caught.message}`)
+      setRosterStatus('')
+    },
   })
   const remove = useMutation({
     mutationFn: (playerId: string) => repository.removeTeamMember(team.id, playerId),
     onSuccess: (_team, playerId) => {
       invalidateRoster()
       setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} removed from ${team.name}.`)
+      setRosterError('')
     },
-    onError: (caught: Error) => setRosterStatus(`Unable to remove: ${caught.message}`),
+    onError: (caught: Error) => {
+      setRosterError(`Unable to remove: ${caught.message}`)
+      setRosterStatus('')
+    },
   })
   const transfer = useMutation({
     mutationFn: (playerId: string) => repository.transferCaptaincy(team.id, playerId),
@@ -254,8 +286,12 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
       invalidateRoster()
       setTransferTo('')
       setRosterStatus(`${players?.find((player) => player.id === playerId)?.handle ?? 'Player'} is now captain of ${team.name}.`)
+      setRosterError('')
     },
-    onError: (caught: Error) => setRosterStatus(`Unable to transfer captaincy: ${caught.message}`),
+    onError: (caught: Error) => {
+      setRosterError(`Unable to transfer captaincy: ${caught.message}`)
+      setRosterStatus('')
+    },
   })
 
   const requestTransfer = () => {
@@ -372,9 +408,17 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
                   Transfer captaincy
                 </Button>
               </div>
-              {rosterStatus && (
-                <p role="status" aria-live="polite" className="data-row text-xs text-[color:var(--status-live)]">{rosterStatus}</p>
-              )}
+              <p
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  'text-xs',
+                  (rosterError || rosterStatus) && 'data-row',
+                  rosterError ? 'text-ember' : 'text-[color:var(--status-live)]',
+                )}
+              >
+                {rosterError || rosterStatus}
+              </p>
             </div>
           )}
         </div>

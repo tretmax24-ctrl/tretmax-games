@@ -16,7 +16,9 @@ export function NotificationsPage() {
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const [confirmed, setConfirmed] = useState(false)
   const [responded, setResponded] = useState<string[]>([])
+  const [pendingResponseIds, setPendingResponseIds] = useState<string[]>([])
   const [invitationStatus, setInvitationStatus] = useState('')
+  const [invitationError, setInvitationError] = useState('')
   const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
   const { data: invitations } = useQuery({
     queryKey: queryKeys.teamInvitations,
@@ -29,6 +31,7 @@ export function NotificationsPage() {
 
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => repository.respondToInvitation(id, accept),
+    onMutate: ({ id }) => setPendingResponseIds((ids) => [...ids, id]),
     onSuccess: (invitation) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications })
       queryClient.invalidateQueries({ queryKey: queryKeys.teams })
@@ -36,11 +39,14 @@ export function NotificationsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.teamInvitations })
       setResponded((ids) => [...ids, invitation.id])
       setInvitationStatus(invitation.status === 'accepted' ? 'Invitation accepted.' : 'Invitation declined.')
+      setInvitationError('')
     },
-    onError: (caught: Error, variables) => {
-      setResponded((ids) => [...ids, variables.id])
-      setInvitationStatus(`Unable to respond: ${caught.message}`)
+    onError: (caught: Error) => {
+      // A failed response must stay retryable; only success settles the invitation.
+      setInvitationError(`Unable to respond: ${caught.message}`)
+      setInvitationStatus('')
     },
+    onSettled: (_data, _error, { id }) => setPendingResponseIds((ids) => ids.filter((pendingId) => pendingId !== id)),
   })
 
   const settle = () => {
@@ -93,9 +99,17 @@ export function NotificationsPage() {
           </div>
         )}
 
-        {invitationStatus && (
-          <p role="status" aria-live="polite" className="data-row mb-5 text-xs text-[color:var(--status-live)]">{invitationStatus}</p>
-        )}
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn(
+            'text-xs',
+            (invitationError || invitationStatus) && 'data-row mb-5',
+            invitationError ? 'text-ember' : 'text-[color:var(--status-live)]',
+          )}
+        >
+          {invitationError || invitationStatus}
+        </p>
 
         {isLoading ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
@@ -133,14 +147,22 @@ export function NotificationsPage() {
                     <span className="numeric mt-2 block text-[10px] text-muted">{formatDateTime(item.createdAt)}</span>
                   </span>
                 </button>
-                {!item.read && <span className="mt-1 shrink-0 text-[10px] font-semibold text-accent">Mark read</span>}
+                {!item.read && (
+                  <button
+                    type="button"
+                    onClick={() => markOne.mutate(item.id)}
+                    className="mt-1 shrink-0 text-[10px] font-semibold text-accent"
+                  >
+                    Mark read
+                  </button>
+                )}
                 {item.type === 'invitation' && item.invitationId &&
                   (actionableInvitationIds.has(item.invitationId) || responded.includes(item.invitationId)) && (
                   <div className="flex w-full gap-2 sm:w-auto">
                     <Button
                       size="sm"
                       disabled={responded.includes(item.invitationId)}
-                      loading={respond.isPending}
+                      loading={pendingResponseIds.includes(item.invitationId)}
                       onClick={() => respond.mutate({ id: item.invitationId!, accept: true })}
                     >
                       Accept
@@ -149,7 +171,7 @@ export function NotificationsPage() {
                       size="sm"
                       variant="secondary"
                       disabled={responded.includes(item.invitationId)}
-                      loading={respond.isPending}
+                      loading={pendingResponseIds.includes(item.invitationId)}
                       onClick={() => respond.mutate({ id: item.invitationId!, accept: false })}
                     >
                       Decline

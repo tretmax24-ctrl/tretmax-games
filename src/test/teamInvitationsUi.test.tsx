@@ -3,8 +3,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { repository } from '@/data'
 import { loadState, saveState, demoPlayerId } from '@/data/mockRepository'
-import type { Match } from '@/types'
+import type { AppNotification, Match } from '@/types'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { TeamsPage } from '@/pages/TeamsPage'
 import { useAuth } from '@/store/useAuth'
@@ -23,6 +24,28 @@ function seedInvitations(invitations: TeamInvitation[]) {
   const state = loadState()
   state.teamInvitations = invitations
   saveState(state)
+}
+
+function seedNotifications(notifications: AppNotification[]) {
+  const state = loadState()
+  state.notifications = notifications
+  saveState(state)
+}
+
+function invitationNotification(id: string, invitationId: string, title: string): AppNotification {
+  return {
+    id,
+    type: 'invitation',
+    title,
+    body: 'A team needs your response.',
+    invitationId,
+    createdAt: '2026-11-21T09:00:00Z',
+    read: false,
+  }
+}
+
+function politeLiveStatus(container: ParentNode) {
+  return container.querySelector('p[role="status"][aria-live="polite"]')
 }
 
 const incoming: TeamInvitation = {
@@ -127,6 +150,69 @@ describe('TeamsPage invitations', () => {
 
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Invitations' })).toBeNull())
   })
+
+  it('renders invitation errors with the danger token', async () => {
+    seedInvitations([incoming])
+    vi.spyOn(repository, 'respondToInvitation').mockRejectedValueOnce(new Error('network down'))
+
+    renderPage(<TeamsPage />)
+    const section = await screen.findByRole('region', { name: 'Invitations' })
+    await fireEvent.click(await within(section).findByRole('button', { name: 'Accept' }))
+
+    expect(await screen.findByText('Unable to respond: network down')).toHaveClass('text-ember')
+  })
+
+  it('keeps a polite live region mounted before any invitation status is set', async () => {
+    seedInvitations([incoming])
+
+    renderPage(<TeamsPage />)
+    const section = await screen.findByRole('region', { name: 'Invitations' })
+
+    expect(politeLiveStatus(section)).not.toBeNull()
+    expect(politeLiveStatus(section)?.textContent).toBe('')
+    expect(politeLiveStatus(section)).not.toHaveClass('data-row')
+  })
+
+  it('disables only the pending invitation response, not other invitations', async () => {
+    seedInvitations([{ ...incoming, id: 'inv_slow' }, { ...incoming, id: 'inv_fast' }])
+    const respond = repository.respondToInvitation.bind(repository)
+    vi.spyOn(repository, 'respondToInvitation').mockImplementation((id, accept) =>
+      id === 'inv_slow' ? new Promise<TeamInvitation>(() => {}) : respond(id, accept))
+
+    renderPage(<TeamsPage />)
+    const section = await screen.findByRole('region', { name: 'Invitations' })
+    await within(section).findAllByText('Vortex Gaming')
+    const slowRow = section.querySelector('[data-invitation-id="inv_slow"]') as HTMLElement
+    const fastRow = section.querySelector('[data-invitation-id="inv_fast"]') as HTMLElement
+    const slowAccept = await within(slowRow).findByRole('button', { name: 'Accept' })
+
+    await fireEvent.click(slowAccept)
+
+    await waitFor(() => expect(slowAccept).toBeDisabled())
+    expect(within(fastRow).getByRole('button', { name: 'Accept' })).toBeEnabled()
+  })
+
+  it('disables only the pending revocation, not other outgoing invitations', async () => {
+    seedInvitations([
+      { ...outgoing, id: 'inv_out_slow' },
+      { ...outgoing, id: 'inv_out_fast', inviteeId: 'p_8' },
+    ])
+    const revoke = repository.revokeInvitation.bind(repository)
+    vi.spyOn(repository, 'revokeInvitation').mockImplementation((id) =>
+      id === 'inv_out_slow' ? new Promise<TeamInvitation>(() => {}) : revoke(id))
+
+    renderPage(<TeamsPage />)
+    const section = await screen.findByRole('region', { name: 'Invitations' })
+    await within(section).findByText('VoidStriker')
+    const slowRow = section.querySelector('[data-invitation-id="inv_out_slow"]') as HTMLElement
+    const fastRow = section.querySelector('[data-invitation-id="inv_out_fast"]') as HTMLElement
+    const slowRevoke = await within(slowRow).findByRole('button', { name: 'Revoke' })
+
+    await fireEvent.click(slowRevoke)
+
+    await waitFor(() => expect(slowRevoke).toBeDisabled())
+    expect(within(fastRow).getByRole('button', { name: 'Revoke' })).toBeEnabled()
+  })
 })
 
 async function captainedCard(teamName: string) {
@@ -167,6 +253,31 @@ describe('TeamsPage roster management', () => {
     expect(await within(section).findByText('GoalMachine')).toBeInTheDocument()
     expect(within(section).getByRole('button', { name: 'Revoke' })).toBeInTheDocument()
     expect(within(card).queryByRole('button', { name: 'Remove GoalMachine' })).toBeNull()
+  })
+
+  it('renders roster invitation errors with the danger token', async () => {
+    seedInvitations([])
+    vi.spyOn(repository, 'createTeamInvitation').mockRejectedValueOnce(new Error('network down'))
+
+    renderPage(<TeamsPage />)
+    const card = await captainedCard('Phantom Squad')
+    await fireEvent.click(within(card).getByRole('button', { name: 'Manage roster' }))
+    await fireEvent.change(within(card).getByLabelText('Invite player'), { target: { value: 'p_8' } })
+    await fireEvent.click(within(card).getByRole('button', { name: 'Invite' }))
+
+    expect(await screen.findByText('Unable to invite: network down')).toHaveClass('text-ember')
+  })
+
+  it('keeps a polite live region mounted in the open roster before any status is set', async () => {
+    seedInvitations([])
+
+    renderPage(<TeamsPage />)
+    const card = await captainedCard('Phantom Squad')
+    await fireEvent.click(within(card).getByRole('button', { name: 'Manage roster' }))
+
+    expect(politeLiveStatus(card)).not.toBeNull()
+    expect(politeLiveStatus(card)?.textContent).toBe('')
+    expect(politeLiveStatus(card)).not.toHaveClass('data-row')
   })
 
   it('lets a newly invited player accept from their own session and join the roster', async () => {
@@ -305,6 +416,79 @@ describe('NotificationsPage invitation actions', () => {
     expect(within(invitation).getByRole('button', { name: 'Decline' })).toBeDisabled()
     await fireEvent.click(screen.getByRole('button', { name: /unread/ }))
     expect(screen.getByRole('button', { name: 'all' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('marks a notification read when the Mark read hint is clicked', async () => {
+    seedNotifications([{ ...invitationNotification('n_hint', 'inv_fixture', 'Hint target'), type: 'match' }])
+
+    renderPage(<NotificationsPage />)
+    await screen.findByText('Hint target')
+    await fireEvent.click(screen.getByText('Mark read'))
+
+    await waitFor(() => expect(loadState().notifications.find((item) => item.id === 'n_hint')?.read).toBe(true))
+    await waitFor(() => expect(screen.queryByText('Mark read')).toBeNull())
+  })
+
+  it('renders invitation response errors with the danger token', async () => {
+    seedInvitations([fixtureInvitation])
+    vi.spyOn(repository, 'respondToInvitation').mockRejectedValueOnce(new Error('network down'))
+
+    renderPage(<NotificationsPage />)
+    const invitation = await notificationFor('Team invitation awaiting response')
+    await fireEvent.click(await within(invitation).findByRole('button', { name: 'Accept' }))
+
+    expect(await screen.findByText('Unable to respond: network down')).toHaveClass('text-ember')
+  })
+
+  it('allows a failed invitation response to be retried', async () => {
+    seedInvitations([fixtureInvitation])
+    vi.spyOn(repository, 'respondToInvitation').mockRejectedValueOnce(new Error('temporary failure'))
+
+    renderPage(<NotificationsPage />)
+    const invitation = await notificationFor('Team invitation awaiting response')
+    const accept = await within(invitation).findByRole('button', { name: 'Accept' })
+    await fireEvent.click(accept)
+    expect(await screen.findByText('Unable to respond: temporary failure')).toBeInTheDocument()
+    expect(accept).toBeEnabled()
+
+    await fireEvent.click(accept)
+
+    expect(await screen.findByText('Invitation accepted.')).toBeInTheDocument()
+  })
+
+  it('keeps a polite live region mounted before any invitation status is set', async () => {
+    seedInvitations([fixtureInvitation])
+
+    renderPage(<NotificationsPage />)
+    await screen.findByText('Team invitation awaiting response')
+
+    expect(politeLiveStatus(document.body)).not.toBeNull()
+    expect(politeLiveStatus(document.body)?.textContent).toBe('')
+    expect(politeLiveStatus(document.body)).not.toHaveClass('data-row')
+  })
+
+  it('disables only the pending invitation response, not other invitations', async () => {
+    seedNotifications([
+      invitationNotification('n_slow', 'inv_slow', 'Slow invitation'),
+      invitationNotification('n_fast', 'inv_fast', 'Fast invitation'),
+    ])
+    seedInvitations([
+      { ...fixtureInvitation, id: 'inv_slow' },
+      { ...fixtureInvitation, id: 'inv_fast' },
+    ])
+    const respond = repository.respondToInvitation.bind(repository)
+    vi.spyOn(repository, 'respondToInvitation').mockImplementation((id, accept) =>
+      id === 'inv_slow' ? new Promise<TeamInvitation>(() => {}) : respond(id, accept))
+
+    renderPage(<NotificationsPage />)
+    const slow = await notificationFor('Slow invitation')
+    const fast = await notificationFor('Fast invitation')
+    const slowAccept = await within(slow).findByRole('button', { name: 'Accept' })
+
+    await fireEvent.click(slowAccept)
+
+    await waitFor(() => expect(slowAccept).toBeDisabled())
+    expect(within(fast).getByRole('button', { name: 'Accept' })).toBeEnabled()
   })
 })
 
