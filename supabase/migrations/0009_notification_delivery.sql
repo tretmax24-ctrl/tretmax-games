@@ -105,7 +105,8 @@ create or replace function private.notify_player(
 ) returns void
 language plpgsql security definer set search_path = pg_catalog, private, public as $$
 begin
-  if p_player_id is null then
+  -- Mirror the client's notify() helper: a write never notifies its own actor.
+  if p_player_id is null or p_player_id = (select current_player_id()) then
     return;
   end if;
 
@@ -225,7 +226,9 @@ create trigger trg_notify_result_review
 after update of status on public.result_submissions
 for each row execute function private.notify_result_review();
 
--- Match reviews notify the submitter and the assigned referee.
+-- Match reviews notify the submitter and the referee assigned before review.
+-- The repository records the reviewer as the new referee, so trigger delivery
+-- must read old.referee_id to reach the previously assigned referee.
 create or replace function private.notify_match_review_recipient() returns trigger
 language plpgsql security definer set search_path = pg_catalog, private, public as $$
 begin
@@ -239,9 +242,9 @@ begin
           || ' was ' || case when new.status = 'completed' then 'approved' else 'rejected' end || '.'
       );
     end if;
-    if new.referee_id is not null and new.referee_id <> new.submitted_by then
+    if old.referee_id is not null and old.referee_id <> new.submitted_by then
       perform private.notify_player(
-        new.referee_id,
+        old.referee_id,
         'result',
         'Result review recorded',
         'A result for ' || coalesce(new.tournament_title, new.tournament_id)

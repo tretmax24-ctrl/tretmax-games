@@ -164,4 +164,40 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('create trigger trg_audit_notifications')
     expect(sql).not.toMatch(/grant\s+insert[^\n]*to\s+anon/i)
   })
+
+  it('notifies the previously assigned referee and skips the actor in 0009', () => {
+    const sql = readMigration('0009_notification_delivery.sql')
+    const bodyBetween = (start: string, end: string) => {
+      const from = sql.indexOf(start)
+      const to = sql.indexOf(end, from)
+      expect(from, start).toBeGreaterThanOrEqual(0)
+      expect(to, end).toBeGreaterThan(from)
+      return sql.slice(from, to)
+    }
+    const notifyPlayer = bodyBetween(
+      'create or replace function private.notify_player(',
+      'create or replace function private.notify_organisers(',
+    )
+    const matchReview = bodyBetween(
+      'create or replace function private.notify_match_review_recipient()',
+      'drop trigger if exists trg_notify_match_review_recipient',
+    )
+
+    // The repository overwrites referee_id with the reviewer before the status
+    // update, so the trigger must read the referee assigned beforehand.
+    expect(matchReview).toContain('old.referee_id')
+    expect(matchReview).not.toContain('new.referee_id')
+    expect(matchReview).toContain('old.referee_id <> new.submitted_by')
+
+    // Mirror the client's notify() actor guard in the trusted DB delivery path.
+    expect(notifyPlayer).toContain('p_player_id = (select current_player_id())')
+    expect(notifyPlayer).toMatch(
+      /if\s+p_player_id is null or p_player_id = \(select current_player_id\(\)\) then\s+return;/,
+    )
+
+    // Legitimate submitter and referee delivery remains in place.
+    expect(matchReview).toContain("'Result reviewed'")
+    expect(matchReview).toContain("'Result review recorded'")
+    expect(sql).toContain('drop trigger if exists trg_notify_match_review_recipient')
+  })
 })
