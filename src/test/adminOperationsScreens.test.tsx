@@ -159,14 +159,35 @@ describe('admin operations screens', () => {
     expect(screenRoot).toHaveTextContent('Demo deposit')
     expect(screenRoot).toHaveTextContent('Demo prize')
     expect(screen.queryByText('There are no wallets, transactions or payouts in this release.')).not.toBeInTheDocument()
+    const entries = Array.from(document.querySelectorAll('[data-demo-ledger-entry]'))
+    const prizeRow = entries.find((entry) => entry.textContent?.includes('Demo prize'))
+    const depositRow = entries.find((entry) => entry.textContent?.includes('Demo deposit'))
+    expect(prizeRow?.textContent).toMatch(/\+\s*UGX 250/)
+    expect(depositRow?.textContent).toMatch(/\+\s*UGX 1,000/)
   })
 
-  it('aggregates all local demo wallets and shows venue dues neutrally', async () => {
+  it('aggregates all local demo wallets and shows a legacy venue row as a signed debit', async () => {
     await simulateTransaction({ type: 'deposit', amount: 1000, label: 'Alice deposit' }, 'p_alice')
     await simulateTransaction({ type: 'deposit', amount: 250, label: 'Bob deposit' }, 'p_bob')
-    await simulateTransaction(
-      { type: 'entry_fee', amount: 400, label: 'Bob venue fee', settlement: 'on_spot' },
-      'p_bob',
+    localStorage.setItem(
+      demoWalletKey('p_bob'),
+      JSON.stringify({
+        playerId: 'p_bob',
+        balance: 250,
+        transactions: [
+          ...getDemoWallet('p_bob').transactions,
+          {
+            id: 'legacy-bob-fee',
+            type: 'entry_fee',
+            amount: 400,
+            status: 'completed',
+            createdAt: '2026-01-02T00:00:00.000Z',
+            label: 'Bob venue fee',
+            settlement: 'on_spot',
+            playerId: 'p_bob',
+          },
+        ],
+      }),
     )
     expect(getAllDemoWallets()).toHaveLength(2)
 
@@ -178,13 +199,13 @@ describe('admin operations screens', () => {
     expect(screenRoot).toHaveTextContent('Bob venue fee')
     expect(screenRoot).toHaveTextContent('Demo — no money moves')
     expect(screenRoot).toHaveTextContent('Read-only in this release')
-    const due = screen.getByText('Due at venue')
-    expect(due.className).toContain('info')
-    const dueRow = Array.from(document.querySelectorAll('[data-demo-ledger-entry]')).find((entry) =>
+    expect(screen.queryByText('Due at venue')).not.toBeInTheDocument()
+    const feeRow = Array.from(document.querySelectorAll('[data-demo-ledger-entry]')).find((entry) =>
       entry.textContent?.includes('Bob venue fee'),
     )
-    expect(dueRow).toBeDefined()
-    expect(dueRow!.textContent).not.toMatch(/[+\-\u2212]\s*UGX 400/)
+    expect(feeRow).toBeDefined()
+    expect(feeRow!.textContent).toMatch(/[-+\u2212]\s*UGX 400/)
+    expect(feeRow!.querySelector('[class*="info"]')).toBeNull()
   })
 
   it('flattens wallet transactions newest first and keeps the six-row slice', () => {

@@ -148,15 +148,12 @@ export function WalletPage() {
               <ul>
                 {[...wallet.transactions].reverse().map((transaction) => {
                   const isCredit = transaction.type === 'deposit' || transaction.type === 'prize'
-                  const isVenueDue = transaction.settlement === 'on_spot'
                   return (
                     <li key={transaction.id} className="data-row">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-text">{transaction.label}</p>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
-                          <Badge tone={isVenueDue ? 'info' : isCredit ? 'success' : 'warning'}>
-                            {isVenueDue ? 'Due at venue' : transaction.type}
-                          </Badge>
+                          <Badge tone={isCredit ? 'success' : 'warning'}>{transaction.type}</Badge>
                           <Badge tone={transaction.status === 'completed' ? 'neutral' : 'info'}>{transaction.status}</Badge>
                           <time dateTime={transaction.createdAt} className="text-xs text-muted">
                             {formatDateTime(transaction.createdAt)}
@@ -164,7 +161,7 @@ export function WalletPage() {
                         </div>
                       </div>
                       <span className={`numeric shrink-0 text-sm font-semibold ${isCredit ? 'text-success' : 'text-text'}`}>
-                        {!isVenueDue && (isCredit ? '+' : '-')}
+                        {isCredit ? '+' : '-'}
                         {formatCurrency(transaction.amount)}
                       </span>
                     </li>

@@ -6,7 +6,10 @@ export function demoWalletKey(playerId: string): string {
   return `${DEMO_WALLET_STORAGE_KEY}:${playerId}`
 }
 
-export type DemoTransactionSettlement = 'prepaid' | 'on_spot'
+export type DemoTransactionSettlement = 'prepaid'
+
+/** @deprecated Retained only for the venue caller removed in the next task; rejected at runtime. */
+type RejectedLegacySettlement = 'on_spot'
 
 export interface DemoTransaction {
   id: string
@@ -96,7 +99,7 @@ function normalizeWallet(wallet: StoredWallet, playerId: string): DemoWallet {
       status: transaction.status,
       createdAt: transaction.createdAt,
       label: transaction.label,
-      settlement: transaction.settlement === 'on_spot' ? 'on_spot' : 'prepaid',
+      settlement: 'prepaid',
       playerId,
     })),
   }
@@ -212,7 +215,7 @@ export async function simulateTransaction(
     type: DemoTransaction['type']
     amount: number
     label: string
-    settlement?: DemoTransactionSettlement
+    settlement?: DemoTransactionSettlement | RejectedLegacySettlement
   },
   playerId: string = DEFAULT_PLAYER,
 ): Promise<DemoTransaction> {
@@ -229,18 +232,15 @@ export async function simulateTransaction(
     throw new Error('Amount must be a positive integer number of UGX.')
   }
 
-  if (input.settlement !== undefined && input.settlement !== 'prepaid' && input.settlement !== 'on_spot') {
+  if (input.settlement !== undefined && input.settlement !== 'prepaid') {
     throw new Error('Unsupported settlement type.')
   }
 
-  const settlement: DemoTransactionSettlement = input.settlement ?? 'prepaid'
-  if (settlement === 'on_spot' && input.type !== 'entry_fee') {
-    throw new Error('On-spot settlement is only valid for entry fees.')
-  }
+  const settlement: DemoTransactionSettlement = 'prepaid'
 
   const wallet = readWallet(playerId)
   const isCredit = input.type === 'deposit' || input.type === 'prize'
-  const isDebit = input.type === 'withdrawal' || (input.type === 'entry_fee' && settlement === 'prepaid')
+  const isDebit = input.type === 'withdrawal' || input.type === 'entry_fee'
   if (isDebit && wallet.balance < input.amount) {
     throw new Error('Insufficient demo balance.')
   }

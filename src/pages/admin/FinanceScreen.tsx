@@ -90,32 +90,20 @@ export function FinanceScreen() {
           <p className="text-xs text-white/50">No demo transactions yet.</p>
         ) : (
           <ul className="divide-y divide-white/[0.05]" data-demo-ledger>
-            {demoTransactions.slice(0, 6).map((transaction) => {
-              const isVenueDue = transaction.settlement === 'on_spot'
-              return (
-                <li key={transaction.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs" data-demo-ledger-entry>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-white">{transaction.label}</p>
-                    {isVenueDue ? (
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <Badge tone="info">Due at venue</Badge>
-                        <span className="text-[10px] uppercase tracking-wider text-white/40">
-                          {formatDateTime(transaction.createdAt)}
-                        </span>
-                      </div>
-                    ) : (
-                      <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/40">
-                        {transaction.type} · {formatDateTime(transaction.createdAt)}
-                      </p>
-                    )}
-                  </div>
-                  <p className="numeric tabular-nums text-white/70">
-                    {isVenueDue ? '' : transaction.type === 'deposit' || transaction.type === 'prize' ? '+' : '−'}UGX{' '}
-                    {formatNumber(transaction.amount)}
+            {demoTransactions.slice(0, 6).map((transaction) => (
+              <li key={transaction.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs" data-demo-ledger-entry>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-white">{transaction.label}</p>
+                  <p className="mt-0.5 text-[10px] uppercase tracking-wider text-white/40">
+                    {transaction.type} · {formatDateTime(transaction.createdAt)}
                   </p>
-                </li>
-              )
-            })}
+                </div>
+                <p className="numeric tabular-nums text-white/70">
+                  {transaction.type === 'deposit' || transaction.type === 'prize' ? '+' : '−'}UGX{' '}
+                  {formatNumber(transaction.amount)}
+                </p>
+              </li>
+            ))}
           </ul>
         )}
       </AdminPanel>

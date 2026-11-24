@@ -30,6 +30,18 @@ function legacyWallet() {
   }
 }
 
+function legacyOnSpotTransaction() {
+  return {
+    id: 'legacy_due_1',
+    type: 'entry_fee',
+    amount: 8000,
+    status: 'completed',
+    createdAt: '2026-01-02T00:00:00.000Z',
+    label: 'Legacy venue fee',
+    settlement: 'on_spot',
+  }
+}
+
 function walletPairs(wallets: Array<{ playerId: string; balance: number }>) {
   return wallets
     .map((wallet) => [wallet.playerId, wallet.balance] as const)
@@ -306,48 +318,65 @@ describe('player-scoped demo wallets', () => {
   })
 })
 
-describe('on-spot demo settlement', () => {
-  it('records an entry-fee due without debiting a zero-balance player', async () => {
-    const transaction = await simulateTransaction(
-      { type: 'entry_fee', amount: 8000, label: 'Inferno Solo Series', settlement: 'on_spot' },
-      'p_c',
-    )
-
-    expect(transaction).toMatchObject({
+describe('on-spot settlement removal', () => {
+  it('rejects an on-spot entry fee without debiting a zero-balance player', async () => {
+    const before = getDemoWallet('p_c')
+    const onSpotInput = {
       type: 'entry_fee',
       amount: 8000,
       label: 'Inferno Solo Series',
       settlement: 'on_spot',
-      playerId: 'p_c',
-      status: 'completed',
-    })
-    expect(getDemoWallet('p_c').balance).toBe(0)
-    expect(getDemoWallet('p_c').transactions).toEqual([transaction])
+    } as unknown as Parameters<typeof simulateTransaction>[0]
+
+    await expect(simulateTransaction(onSpotInput, 'p_c')).rejects.toThrow('Unsupported settlement type.')
+
+    expect(getDemoWallet('p_c')).toEqual(before)
   })
 
-  it('leaves an existing balance unchanged when recording a due', async () => {
-    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo deposit' }, 'p_c')
-
-    await simulateTransaction({ type: 'entry_fee', amount: 8000, label: 'Due at venue', settlement: 'on_spot' }, 'p_c')
-
-    expect(getDemoWallet('p_c').balance).toBe(500)
-    expect(getDemoWallet('p_c').transactions.map((transaction) => transaction.settlement)).toEqual([
-      'prepaid',
-      'on_spot',
-    ])
-  })
-
-  it('rejects on-spot settlement for every non-entry-fee type', async () => {
+  it('rejects on-spot settlement for every transaction type', async () => {
     await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo deposit' }, 'p_c')
     const before = getDemoWallet('p_c')
 
-    for (const type of ['deposit', 'withdrawal', 'prize'] as const) {
-      await expect(
-        simulateTransaction({ type, amount: 100, label: 'Bad settlement', settlement: 'on_spot' }, 'p_c'),
-      ).rejects.toThrow('On-spot settlement is only valid for entry fees.')
+    for (const type of ['deposit', 'withdrawal', 'entry_fee', 'prize'] as const) {
+      const onSpotInput = {
+        type,
+        amount: 100,
+        label: 'Bad settlement',
+        settlement: 'on_spot',
+      } as unknown as Parameters<typeof simulateTransaction>[0]
+
+      await expect(simulateTransaction(onSpotInput, 'p_c')).rejects.toThrow('Unsupported settlement type.')
     }
 
     expect(getDemoWallet('p_c')).toEqual(before)
+  })
+
+  it('debits every entry-fee transaction even when a legacy on-spot row is stored', async () => {
+    localStorage.setItem(
+      demoWalletKey('p_c'),
+      JSON.stringify({ balance: 500, transactions: [legacyOnSpotTransaction()] }),
+    )
+
+    const transaction = await simulateTransaction({ type: 'entry_fee', amount: 400, label: 'Prepaid entry fee' }, 'p_c')
+    const wallet = getDemoWallet('p_c')
+
+    expect(transaction).toMatchObject({ type: 'entry_fee', amount: 400, settlement: 'prepaid' })
+    expect(wallet.balance).toBe(100)
+    expect(wallet.transactions.map((stored) => stored.settlement)).toEqual(['prepaid', 'prepaid'])
+    expect(JSON.parse(localStorage.getItem(demoWalletKey('p_c'))!).transactions[0].settlement).toBe('prepaid')
+  })
+
+  it('normalises a stored on-spot row to prepaid when the wallet is read', () => {
+    localStorage.setItem(
+      demoWalletKey('p_c'),
+      JSON.stringify({ balance: 500, transactions: [legacyOnSpotTransaction()] }),
+    )
+
+    expect(getDemoWallet('p_c').transactions[0]).toMatchObject({
+      ...legacyOnSpotTransaction(),
+      settlement: 'prepaid',
+      playerId: 'p_c',
+    })
   })
 })
 
@@ -376,6 +405,18 @@ describe('legacy demo wallet migration', () => {
 
     localStorage.setItem(demoWalletKey(DEFAULT_PLAYER), JSON.stringify({ ...legacyWallet(), balance: 1, transactions: [] }))
     expect(getDemoWallet().balance).toBe(1)
+  })
+
+  it('normalises on-spot rows while migrating a legacy wallet', () => {
+    localStorage.setItem(
+      DEMO_WALLET_STORAGE_KEY,
+      JSON.stringify({ ...legacyWallet(), transactions: [legacyOnSpotTransaction()] }),
+    )
+
+    const wallet = getDemoWallet()
+
+    expect(wallet.transactions[0]).toMatchObject({ settlement: 'prepaid', playerId: DEFAULT_PLAYER })
+    expect(localStorage.getItem(DEMO_WALLET_STORAGE_KEY)).toBeNull()
   })
 
   it('does not overwrite a scoped wallet with the legacy wallet', () => {

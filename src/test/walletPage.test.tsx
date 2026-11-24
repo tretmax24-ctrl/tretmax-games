@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { PAYMENTS_ENABLED, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
+import { demoWalletKey, PAYMENTS_ENABLED, resetDemoWallet, simulateTransaction } from '@/lib/demoPayments'
 import { WalletPage } from '@/pages/WalletPage'
 import { useAuth } from '@/store/useAuth'
 
@@ -142,23 +142,47 @@ describe('WalletPage demo shell', () => {
     expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 100')
   })
 
-  it('renders an on-spot entry fee as a neutral venue due without prize status', async () => {
-    await simulateTransaction(
-      { type: 'entry_fee', amount: 700, label: 'Venue entry fee', settlement: 'on_spot' },
-      'p_you',
+  it('renders a legacy on-spot entry fee as a signed debit with no venue-due copy', () => {
+    localStorage.setItem(
+      demoWalletKey('p_you'),
+      JSON.stringify({
+        balance: 0,
+        transactions: [
+          {
+            id: 'legacy-due',
+            type: 'entry_fee',
+            amount: 700,
+            status: 'completed',
+            createdAt: '2026-01-02T00:00:00.000Z',
+            label: 'Venue entry fee',
+            settlement: 'on_spot',
+          },
+        ],
+      }),
     )
 
     render(<WalletPage />)
 
-    const due = screen.getByText('Due at venue')
-    expect(due.className).toContain('info')
+    expect(screen.queryByText('Due at venue')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 0')
     const row = screen.getAllByRole('listitem')[0]
     expect(row).toHaveTextContent('Venue entry fee')
     expect(row).toHaveTextContent('UGX 700')
-    expect(row.textContent).not.toMatch(/[+\-\u2212]\s*UGX 700/)
+    expect(row.textContent).toMatch(/[-+\u2212]\s*UGX 700/)
     expect(screen.queryByText('Prize credited (demo)')).not.toBeInTheDocument()
     expect(document.querySelector('[data-demo-prize-status]')).toBeNull()
+  })
+
+  it('renders credits and debits with their signs', async () => {
+    await simulateTransaction({ type: 'deposit', amount: 500, label: 'Demo deposit' }, 'p_you')
+    await simulateTransaction({ type: 'withdrawal', amount: 200, label: 'Demo withdrawal' }, 'p_you')
+
+    render(<WalletPage />)
+
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(rows[0].textContent).toMatch(/[-+\u2212]\s*UGX 200/)
+    expect(rows[1].textContent).toMatch(/\+\s*UGX 500/)
   })
 
   it('names planned providers as display-only placeholders', () => {
