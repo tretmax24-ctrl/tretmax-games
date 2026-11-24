@@ -488,6 +488,7 @@ test.describe('Event operations', () => {
 
     await page.getByLabel('Select p_you for check-in').check()
     await page.getByRole('button', { name: 'Check in selected' }).click()
+    await page.getByRole('button', { name: 'Confirm check-in for selected players' }).click()
     await expect(page.getByText('Selected players checked in.', { exact: true }).first()).toBeVisible()
 
     const downloadPromise = page.waitForEvent('download')
