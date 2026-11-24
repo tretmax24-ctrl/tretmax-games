@@ -5,7 +5,7 @@ import { repository } from '@/data'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { ActionMessage, ControlNote } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import { useAdminInvalidate } from './useAdminInvalidate'
 import type { RegistrationRecord } from '@/types'
 
@@ -33,7 +33,7 @@ export function RegistrationsScreen() {
 
   const selected = tournaments?.find((item) => item.id === selectedId) ?? tournaments?.[0]
   const playerMap = Object.fromEntries((players ?? []).map((player) => [player.id, player]))
-  const { data: records } = useQuery({
+  const { data: records, isError, refetch } = useQuery({
     queryKey: queryKeys.registrations(selected?.id ?? ''),
     queryFn: () => repository.getRegistrations(selected!.id),
     enabled: Boolean(selected),
@@ -88,6 +88,14 @@ export function RegistrationsScreen() {
     return (
       <div data-admin-screen="registrations">
         <EmptyState title="No tournaments yet" description="Create one from the Tournaments tab to manage registrations." />
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div data-admin-screen="registrations">
+        <ErrorState message="Registrations could not be loaded." onRetry={() => void refetch()} />
       </div>
     )
   }

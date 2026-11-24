@@ -5,7 +5,7 @@ import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
 import { reminderLabels } from '@/lib/reminders'
 import { cn, formatDateTime } from '@/lib/utils'
-import { Badge, Button, CardSkeleton, EmptyState, Panel, StatusChip } from '@/components/ui/primitives'
+import { Badge, Button, CardSkeleton, EmptyState, ErrorState, Panel, StatusChip } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import { notificationIcons, notificationTones } from '@/components/ui/notificationIcons'
@@ -25,7 +25,7 @@ export function NotificationsPage() {
   const [invitationError, setInvitationError] = useState('')
   const [reminderDraft, setReminderDraft] = useState<Partial<Record<ReminderType, boolean>>>({})
   const [reminderStatus, setReminderStatus] = useState('')
-  const { data: notifications, isLoading } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
+  const { data: notifications, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.notifications, queryFn: repository.getNotifications })
   const { data: invitations } = useQuery({
     queryKey: queryKeys.teamInvitations,
     queryFn: () => repository.getTeamInvitations(),
@@ -84,6 +84,14 @@ export function NotificationsPage() {
 
   const visible = (notifications ?? []).filter((item) => filter === 'all' || !item.read)
   const unread = (notifications ?? []).filter((item) => !item.read).length
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
+        <ErrorState message="Notifications could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <PageTransition>

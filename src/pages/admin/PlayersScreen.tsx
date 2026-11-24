@@ -6,14 +6,14 @@ import { queryKeys } from '@/lib/query'
 import { formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
 import { AdminPanel, ActionMessage } from '@/components/admin/AdminPrimitives'
-import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import { Badge, Button, EmptyState, ErrorState } from '@/components/ui/primitives'
 import type { VerificationStatus } from '@/types'
 
 /** Player management view: identity, ranking read-only, with verification review. */
 export function PlayersScreen() {
   const { playerId } = useAuth()
   const queryClient = useQueryClient()
-  const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: players, isError, refetch } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
   const { data: requests = [] } = useQuery({
     queryKey: queryKeys.verificationRequests('pending'),
     queryFn: () => repository.getVerificationRequests('pending'),
@@ -34,6 +34,14 @@ export function PlayersScreen() {
       queryClient.invalidateQueries({ queryKey: queryKeys.players })
     },
   })
+
+  if (isError) {
+    return (
+      <div data-admin-screen="players">
+        <ErrorState message="Players could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6" data-admin-screen="players">

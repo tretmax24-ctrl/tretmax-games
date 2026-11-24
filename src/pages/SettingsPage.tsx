@@ -13,7 +13,7 @@ import {
 import { queryKeys } from '@/lib/query'
 import { formatDate } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
-import { Badge, Button, CardSkeleton, Panel, StatusChip } from '@/components/ui/primitives'
+import { Badge, Button, CardSkeleton, ErrorState, Panel, StatusChip } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import type { PrivacySettings, SocialLink, VerificationRequest } from '@/types'
 
@@ -51,7 +51,7 @@ export function SettingsPage() {
   const [proofNote, setProofNote] = useState('')
   const [confirmation, setConfirmation] = useState('')
 
-  const { data: player, isLoading } = useQuery({
+  const { data: player, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.player(playerId!),
     queryFn: () => repository.getPlayer(playerId!),
     enabled: Boolean(playerId),
@@ -68,6 +68,14 @@ export function SettingsPage() {
     setGameIdentifiers(Object.fromEntries(player.gameIds.map((item) => [item.gameId, item.identifier])))
     setSocialLinks(player.socialLinks ?? [])
   }, [player])
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-16">
+        <ErrorState message="Account settings could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   if (isLoading || !player) {
     return <div className="mx-auto max-w-5xl px-4 py-16"><CardSkeleton /></div>

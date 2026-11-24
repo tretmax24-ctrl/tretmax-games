@@ -6,7 +6,7 @@ import { gameById, games } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDate, formatNumber } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
-import { Avatar, Badge, Button, CardSkeleton, EmptyState, Panel, ProgressBar } from '@/components/ui/primitives'
+import { Avatar, Badge, Button, CardSkeleton, EmptyState, ErrorState, Panel, ProgressBar } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import { SuccessSignal } from '@/components/motion/SuccessSignal'
 import type { GameId } from '@/types'
@@ -23,7 +23,7 @@ export function TeamsPage() {
   const [invitationStatus, setInvitationStatus] = useState('')
   const [invitationError, setInvitationError] = useState('')
 
-  const { data: teams, isLoading } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
+  const { data: teams, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.teams, queryFn: repository.getTeams })
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
   const { data: invitations, isLoading: invitationsLoading } = useQuery({
     queryKey: queryKeys.teamInvitations,
@@ -97,6 +97,14 @@ export function TeamsPage() {
   }
 
   const myTeams = teams?.filter((team) => playerId && team.memberIds.includes(playerId)) ?? []
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <ErrorState message="Teams could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   return (
     <PageTransition>

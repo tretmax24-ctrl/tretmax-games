@@ -17,6 +17,7 @@ import {
   Button,
   CardSkeleton,
   DataRow,
+  ErrorState,
   Panel,
   ProgressBar,
   StatusChip,
@@ -40,7 +41,7 @@ export function ProfilePage() {
   const [pictureBusy, setPictureBusy] = useState(false)
   const [pictureError, setPictureError] = useState('')
 
-  const { data: player, isLoading } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
+  const { data: player, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
   const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
 
   const update = useMutation({
@@ -61,6 +62,14 @@ export function ProfilePage() {
       setTimeout(() => setSaved(false), 2500)
     },
   })
+
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16">
+        <ErrorState message="Profile could not be loaded." onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   if (isLoading || !player) return <div className="mx-auto max-w-7xl px-4 py-16"><CardSkeleton /></div>
 

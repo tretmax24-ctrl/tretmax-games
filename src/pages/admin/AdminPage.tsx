@@ -7,7 +7,7 @@ import { queryKeys } from '@/lib/query'
 import { adminModulesFor, primaryRole, roleMeta, type AdminModule } from '@/lib/rbac'
 import { formatDateTime } from '@/lib/utils'
 import { AdminRail } from '@/components/admin/AdminRail'
-import { Badge, Button } from '@/components/ui/primitives'
+import { Badge, Button, ErrorState } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
 import { ApprovalsScreen } from './ApprovalsScreen'
 import { AuditScreen } from './AuditScreen'
@@ -42,12 +42,19 @@ function OwnerRoute({ owner, children }: { owner: boolean; children: React.React
 }
 
 export function AdminPage() {
-  const { data: metrics, dataUpdatedAt } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
+  const { data: metrics, dataUpdatedAt, isError, refetch } = useQuery({ queryKey: queryKeys.adminMetrics, queryFn: repository.getAdminMetrics })
   const access = useAccess()
   if (access.loading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
         Checking your access…
+      </div>
+    )
+  }
+  if (isError) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-24">
+        <ErrorState message="Admin metrics could not be loaded." onRetry={() => void refetch()} />
       </div>
     )
   }
