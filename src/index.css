@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+@import './styles/design-tokens.css';
+
 @font-face {
   font-family: Inter;
   src: url('/fonts/InterVariable.woff2') format('woff2-variations');
@@ -16,67 +18,6 @@
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;
-}
-
-:root {
-  /* Restrained esports palette. */
-  --canvas: #070a0f;
-  --surface: #0d131c;
-  --surface-raised: #121a25;
-  --border: #202a38;
-  --text: #edf1f6;
-  --muted: #9aa6b8;
-  --accent: #d8c3a0;
-  --accent-strong: #e9d8b8;
-  --accent-ink: #15120d;
-  --success: #5fd1a1;
-  --warning: #e5b567;
-  --danger: #f0777b;
-  --info: #7bafd4;
-
-  /* Competition-control semantic layer. */
-  --display: 'Oxanium', 'Inter', system-ui, sans-serif;
-  --font-ui: 'Inter', system-ui, sans-serif;
-  --raised: #131b26;
-  --line: #202a38;
-  --status-live: var(--success);
-  --status-pending: var(--warning);
-  --status-blocked: var(--danger);
-  --status-info: var(--info);
-
-  /* Legacy aliases retained so unmigrated call sites render in the new system. */
-  --obsidian: var(--canvas);
-  --deep: var(--surface);
-  --glass: rgba(13, 19, 28, 0.96);
-  --ice: var(--info);
-  --champagne: var(--accent);
-  --platinum: var(--text);
-  --ink-950: var(--canvas);
-  --ink-900: var(--surface);
-  --ink-800: var(--surface-raised);
-  --ink-700: var(--border);
-  --ink-600: var(--muted);
-  --volt: var(--accent);
-  --aqua: var(--info);
-  --ember: var(--danger);
-  --violet: var(--muted);
-  --magenta: var(--danger);
-  --text-strong: var(--text);
-  --text-muted: var(--muted);
-
-  /* Flat compatibility values for arbitrary utility call sites. */
-  --aurora: var(--accent);
-  --aurora-soft: rgba(216, 195, 160, 0.12);
-  --ember-grad: var(--danger);
-  --ice-grad: var(--info);
-  --mint-grad: var(--accent-strong);
-  --surface-1: var(--surface-raised);
-  --surface-2: var(--surface);
-  --glass-border: var(--border);
-  --glass-border-soft: var(--border);
-  --border-hairline: var(--border);
-  --shadow-panel: none;
-  --shadow-dialog: 0 18px 48px -28px rgba(0, 0, 0, 0.8);
 }
 
 * {
@@ -103,7 +44,7 @@ body {
 }
 
 ::selection {
-  background: rgba(216, 195, 160, 0.28);
+  background: var(--accent-dim);
   color: var(--text);
 }
 
@@ -115,12 +56,12 @@ body {
   background: var(--canvas);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--line);
   border-radius: 999px;
   border: 2px solid var(--canvas);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-600);
+  background: var(--muted);
 }
 
 @layer components {
@@ -245,8 +186,8 @@ body {
     color: var(--muted);
   }
   .status-chip[data-tone='accent'] {
-    border-color: rgba(216, 195, 160, 0.35);
-    background: rgba(216, 195, 160, 0.08);
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
     color: var(--accent);
   }
   .status-chip[data-tone='success'] {
@@ -260,8 +201,8 @@ body {
     color: var(--status-pending);
   }
   .status-chip[data-tone='danger'] {
-    border-color: rgba(240, 119, 123, 0.35);
-    background: rgba(240, 119, 123, 0.08);
+    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
     color: var(--status-blocked);
   }
   .status-chip[data-tone='info'] {
