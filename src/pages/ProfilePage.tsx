@@ -1,4 +1,4 @@
-import { type ChangeEvent, useState } from 'react'
+import { type ChangeEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Award, Check, Edit3, Gamepad2, ImagePlus, MapPin, Save, ShieldCheck, Trophy, X } from 'lucide-react'
@@ -40,6 +40,15 @@ export function ProfilePage() {
   const [picture, setPicture] = useState<string | undefined>(undefined)
   const [pictureBusy, setPictureBusy] = useState(false)
   const [pictureError, setPictureError] = useState('')
+
+  useEffect(() => {
+    if (!editing) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setEditing(false)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [editing])
 
   const { data: player, isLoading, isError, refetch } = useQuery({ queryKey: queryKeys.player(playerId!), queryFn: () => repository.getPlayer(playerId!) })
   const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
@@ -288,10 +297,22 @@ export function ProfilePage() {
       {editing && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
             <div className="absolute inset-0 bg-black/80" onClick={() => setEditing(false)} />
-            <div className="panel relative w-full max-w-lg p-6">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-profile-title"
+              className="panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto p-6"
+            >
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold text-white">Edit profile</h2>
-                <button onClick={() => setEditing(false)} className="text-white/40 hover:text-white"><X className="h-5 w-5" /></button>
+                <h2 id="edit-profile-title" className="font-display text-xl font-bold text-white">Edit profile</h2>
+                <button
+                  type="button"
+                  aria-label="Close edit profile"
+                  onClick={() => setEditing(false)}
+                  className="text-white/40 hover:text-white"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
               </div>
               <div className="space-y-4">
                 <div data-profile-picture-editor>

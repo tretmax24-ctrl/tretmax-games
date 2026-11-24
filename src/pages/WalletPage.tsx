@@ -6,7 +6,9 @@ import { useAuth } from '@/store/useAuth'
 
 type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
 
+const AMOUNT_HINT_ID = 'demo-wallet-amount-hint'
 const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
+const AMOUNT_HINT = 'Whole UGX amounts only.'
 const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
 
 function readWallet(playerId: string): DemoWallet | null {
@@ -94,7 +96,7 @@ export function WalletPage() {
           <Panel className="p-5">
             <p className="text-xs font-medium text-muted">Balance</p>
             <p aria-label="Demo wallet balance" className="numeric mt-2 font-display text-3xl font-semibold text-text">
-              {wallet.balance === 0 ? 'UGX 0' : formatCurrency(wallet.balance)}
+              {formatCurrency(wallet.balance)}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-muted">Display-only UGX in this local demo wallet.</p>
             {hasPrizeCredit && (
@@ -109,6 +111,7 @@ export function WalletPage() {
             <label htmlFor="demo-wallet-amount" className="mt-4 block text-xs font-medium text-muted">
               Amount (UGX)
             </label>
+            <p id={AMOUNT_HINT_ID} className="mt-1.5 text-xs text-muted">{AMOUNT_HINT}</p>
             <input
               id="demo-wallet-amount"
               type="number"
@@ -122,7 +125,7 @@ export function WalletPage() {
                 if (error) setError('')
               }}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? AMOUNT_ERROR_ID : undefined}
+              aria-describedby={error ? `${AMOUNT_HINT_ID} ${AMOUNT_ERROR_ID}` : AMOUNT_HINT_ID}
             />
             {error && (
               <p id={AMOUNT_ERROR_ID} role="alert" className="mt-2 text-xs text-danger">

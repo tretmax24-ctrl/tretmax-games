@@ -39,7 +39,7 @@ describe('WalletPage demo shell', () => {
 
     expect(screen.getByRole('heading', { name: 'Wallet (demo)' })).toBeInTheDocument()
     expect(screen.getByText(BANNER)).toBeInTheDocument()
-    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 0')
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('Free')
     expect(screen.getByText('No transactions yet')).toBeInTheDocument()
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
@@ -50,6 +50,14 @@ describe('WalletPage demo shell', () => {
     expect(screen.getByRole('button', { name: 'Simulate deposit' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Simulate withdrawal' })).toBeEnabled()
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('shows the whole-UGX amount hint before any simulation is submitted', () => {
+    render(<WalletPage />)
+
+    expect(screen.getByText('Whole UGX amounts only.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Amount (UGX)')).toHaveAccessibleDescription('Whole UGX amounts only.')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows only the signed-in player\'s balance and transactions', async () => {
@@ -164,7 +172,7 @@ describe('WalletPage demo shell', () => {
     render(<WalletPage />)
 
     expect(screen.queryByText('Due at venue')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('UGX 0')
+    expect(screen.getByLabelText('Demo wallet balance')).toHaveTextContent('Free')
     const row = screen.getAllByRole('listitem')[0]
     expect(row).toHaveTextContent('Venue entry fee')
     expect(row).toHaveTextContent('UGX 700')
