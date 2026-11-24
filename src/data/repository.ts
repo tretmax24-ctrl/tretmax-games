@@ -3,7 +3,10 @@ import type {
   AdminMetrics,
   AdminTrendPoint,
   AppNotification,
+  ApprovalRequest,
+  ApprovalStatus,
   AuditEntry,
+  AuditFilter,
   CheckInReceipt,
   CreateTournamentInput,
   Dispute,
@@ -11,6 +14,7 @@ import type {
   Game,
   JoinDetails,
   RegistrationRecord,
+  RefereeConflict,
   SchedulingConflict,
   StandingSnapshot,
   LeaderboardEntry,
@@ -80,6 +84,19 @@ export interface Repository {
   getAdminMetrics(): Promise<AdminMetrics>
   getAdminTrend(): Promise<AdminTrendPoint[]>
   getAdminAudit(): Promise<AuditEntry[]>
+  /* Governance: exports are read-only; approvals gate destructive actions. */
+  getAuditExport(filter: AuditFilter, format: 'csv' | 'json'): Promise<string>
+  getApprovalRequests(status?: ApprovalStatus): Promise<ApprovalRequest[]>
+  createApprovalRequest(input: Pick<ApprovalRequest, 'action' | 'targetRef' | 'detail' | 'requestedBy'>): Promise<ApprovalRequest>
+  decideApprovalRequest(
+    id: string,
+    decision: 'approved' | 'rejected',
+    note: string,
+    ownerId: string,
+  ): Promise<ApprovalRequest>
+  deleteTournamentAsOwner(tournamentId: string, approvalId: string): Promise<void>
+  revokeExpiredStaffAssignments(nowIso?: string): Promise<StaffAssignment[]>
+  findRefereeConflicts(matchId: string, refereeId: string): Promise<RefereeConflict[]>
   getResultSubmissions(): Promise<ResultSubmission[]>
   reviewResultSubmission(id: string, decision: 'approved' | 'rejected', reviewNote: string): Promise<ResultSubmission>
   getDisputes(): Promise<Dispute[]>

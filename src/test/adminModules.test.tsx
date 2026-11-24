@@ -48,8 +48,9 @@ describe('role-aware admin modules', () => {
     for (const label of ['Overview', 'Tournaments', 'Players', 'Matches', 'Finance', 'Content', 'Staff', 'Settings']) {
       expect(screen.getByRole('link', { name: label })).toBeInTheDocument()
     }
-    expect(document.querySelectorAll('[data-admin-rail] a')).toHaveLength(12)
+    expect(document.querySelectorAll('[data-admin-rail] a')).toHaveLength(13)
     expect(screen.getByRole('link', { name: 'Activity log' })).toHaveAttribute('href', '/admin/audit')
+    expect(screen.getByRole('link', { name: 'Owner approvals' })).toHaveAttribute('href', '/admin/approvals')
   })
 
   it('limits a referee to overview and matches and blocks direct staff access', async () => {
@@ -59,6 +60,7 @@ describe('role-aware admin modules', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Matches' })).toBeInTheDocument())
     expect(screen.queryByRole('link', { name: 'Staff' })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Activity log' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Owner approvals' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Matches' })).toBeInTheDocument()
   })
 
@@ -108,7 +110,7 @@ describe('role-aware admin modules', () => {
     expect(rail).not.toBeNull()
 
     const links = within(rail as HTMLElement).getAllByRole('link')
-    expect(links).toHaveLength(12)
+    expect(links).toHaveLength(13)
     for (const link of links) {
       expect(link.getAttribute('href')).toMatch(/^\/admin\//)
       expect(link).not.toHaveAttribute('tabindex', '-1')

@@ -34,6 +34,7 @@ export const legacyAdminTabs = [
   { to: 'results', label: 'Result review', icon: FileCheck2 },
   { to: 'disputes', label: 'Disputes', icon: Flag },
   { to: 'audit', label: 'Activity log', icon: ListChecks },
+  { to: 'approvals', label: 'Owner approvals', icon: ShieldCheck },
 ] as const
 
 export const adminTabs = [...adminModules, ...legacyAdminTabs]

@@ -107,4 +107,31 @@ describe('repository seam', () => {
     expect(client).toContain('VITE_SUPABASE_PUBLISHABLE_KEY')
     expect(client).not.toMatch(/SERVICE_ROLE|serviceRole/i)
   })
+
+  it('defines the governance seam in both repositories', () => {
+    const contract = readFileSync(path.join(srcRoot, 'data/repository.ts'), 'utf8')
+    const mock = readFileSync(path.join(srcRoot, 'data/mockRepository.ts'), 'utf8')
+    const supabase = readFileSync(path.join(srcRoot, 'data/supabaseRepository.ts'), 'utf8')
+    const methods = [
+      'getAuditExport',
+      'getApprovalRequests',
+      'createApprovalRequest',
+      'decideApprovalRequest',
+      'deleteTournamentAsOwner',
+      'revokeExpiredStaffAssignments',
+      'findRefereeConflicts',
+    ]
+
+    for (const method of methods) {
+      expect(contract, `${method} must be on Repository`).toContain(`${method}(`)
+      expect(mock, `${method} must be implemented locally`).toContain(`async ${method}(`)
+      expect(supabase, `${method} must be implemented remotely`).toContain(`async ${method}(`)
+    }
+    for (const mapper of ['mapApprovalRequest', 'mapRefereeConflict']) {
+      expect(supabase, `${mapper} must be exported`).toContain(`export const ${mapper}`)
+    }
+    expect(supabase).toContain("client.rpc<Row[] | null>('revoke_expired_staff_assignments'")
+    expect(supabase).not.toContain('client.rpc<Row[] | null>(\'revoke_expired_staff\'')
+    expect(supabase).not.toContain("from('audit_entries').insert")
+  })
 })

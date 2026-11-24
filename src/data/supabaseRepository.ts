@@ -1,5 +1,7 @@
 import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
+import { auditToCsv, auditToJson, filterAudit } from '@/lib/auditExport'
+import { findRefereeConflicts as checkRefereeConflicts } from '@/lib/conflicts'
 import { getLocalAvatar, setLocalAvatar } from '@/lib/localAvatar'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
 import {
@@ -16,7 +18,10 @@ import type {
   AdminMetrics,
   AdminTrendPoint,
   AppNotification,
+  ApprovalRequest,
+  ApprovalStatus,
   AuditEntry,
+  AuditFilter,
   BracketMatch,
   CheckInReceipt,
   CreateTournamentInput,
@@ -30,6 +35,7 @@ import type {
   MatchStatus,
   Player,
   PlayerStats,
+  RefereeConflict,
   RegistrationRecord,
   ReminderPreference,
   ReminderType,
@@ -318,8 +324,28 @@ const PUBLIC_MATCH_COLUMNS = [
 export const mapStaffAssignment = (row: Row): StaffAssignment => ({
   userId: row.user_id,
   role: row.role,
-  ...(row.tournament_id ? { tournamentId: row.tournament_id } : {}),
+  ...(row.tournament_id && row.tournament_id !== '*' ? { tournamentId: row.tournament_id } : {}),
+  ...(row.expires_at ? { expiresAt: row.expires_at } : {}),
   createdAt: row.created_at,
+})
+
+export const mapApprovalRequest = (row: Row): ApprovalRequest => ({
+  id: row.id,
+  action: row.action,
+  targetRef: row.target_ref,
+  detail: row.detail,
+  requestedBy: row.requested_by,
+  createdAt: row.created_at,
+  status: row.status,
+  ...(row.decided_by ? { decidedBy: row.decided_by } : {}),
+  ...(row.decided_at ? { decidedAt: row.decided_at } : {}),
+  ...(row.decision_note ? { decisionNote: row.decision_note } : {}),
+})
+
+export const mapRefereeConflict = (row: Row): RefereeConflict => ({
+  matchId: row.match_id,
+  refereeId: row.referee_id,
+  reason: row.reason,
 })
 
 export const mapRoomAssignment = (row: Row): RoomAssignment => ({
@@ -1240,6 +1266,91 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       )
     },
 
+    async getAuditExport(filter: AuditFilter, format: 'csv' | 'json') {
+      const rows = filterAudit(await this.getAdminAudit(), filter)
+      return format === 'csv' ? auditToCsv(rows) : auditToJson(rows)
+    },
+
+    async getApprovalRequests(status?: ApprovalStatus) {
+      let query = client.from('approval_requests').select('*')
+      if (status) query = query.eq('status', status)
+      const rows = requireRows(await query.order('created_at', { ascending: false }))
+      return rows.map(mapApprovalRequest)
+    },
+
+    async createApprovalRequest(input) {
+      // The requester comes from the session, never from caller-supplied input.
+      let requestedBy: string
+      try {
+        requestedBy = await actingPlayerId()
+      } catch {
+        requestedBy = await authUserId()
+      }
+      const request: Row = {
+        id: uid('apr'),
+        action: input.action,
+        target_ref: input.targetRef,
+        detail: input.detail,
+        requested_by: requestedBy,
+        created_at: new Date().toISOString(),
+        status: 'pending',
+      }
+      requireMutation(await client.from('approval_requests').insert(request))
+      return mapApprovalRequest(request)
+    },
+
+    async decideApprovalRequest(id, decision, note, ownerId) {
+      if (decision === 'rejected' && !note.trim()) throw new Error('Add a decision note before rejecting')
+      requireAffectedRows(await client.from('approval_requests').update({
+        status: decision,
+        decided_by: ownerId,
+        decided_at: new Date().toISOString(),
+        decision_note: note.trim(),
+      }).eq('id', id).eq('status', 'pending').select('id'), 'Approval request not found or already decided')
+      const row = requireOne(
+        await client.from('approval_requests').select('*').eq('id', id).maybeSingle(),
+      )
+      if (!row) throw new Error('Approval request not found')
+      return mapApprovalRequest(row)
+    },
+
+    /** The 0014 before-delete trigger enforces the approval; its error is surfaced verbatim. */
+    async deleteTournamentAsOwner(tournamentId, approvalId) {
+      void approvalId
+      requireMutation(await client.from('tournaments').delete().eq('id', tournamentId))
+    },
+
+    async revokeExpiredStaffAssignments(nowIso) {
+      if (!client.rpc) throw new Error('Trusted revoke RPC is unavailable')
+      const result = await client.rpc<Row[] | null>('revoke_expired_staff_assignments', {
+        p_now: nowIso ?? new Date().toISOString(),
+      })
+      throwIfError(result.error)
+      return (result.data ?? []).map(mapStaffAssignment)
+    },
+
+    async findRefereeConflicts(matchId, refereeId) {
+      const match = await this.getMatch(matchId)
+      if (!match) throw new Error('Match not found')
+      const [matches, teams, memberships] = await Promise.all([
+        this.getMatches(),
+        client.from('teams').select('*'),
+        client.from('team_members').select('*'),
+      ])
+      const teamMembers = group(requireRows(memberships), (row) => String(row.team_id))
+      return checkRefereeConflicts({
+        match,
+        refereeId,
+        matches,
+        teams: requireRows(teams).map((row) => mapTeam(row, teamMembers.get(String(row.id)) ?? [])),
+        teamMemberships: requireRows(memberships).map((row) => ({
+          teamId: String(row.team_id),
+          playerId: String(row.player_id),
+          role: 'member' as const,
+        })),
+      })
+    },
+
     async getResultSubmissions() {
       const [rows, tournaments] = await Promise.all([
         client.from('result_submissions').select('*').order('submitted_at', { ascending: false }),
@@ -1779,6 +1890,11 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const match = await this.getMatch(matchId)
       if (!match) throw new Error('Match not found')
       if (!refereeId.trim()) throw new Error('Select a referee before assigning')
+      const conflicts = await this.findRefereeConflicts(matchId, refereeId)
+      const reason = conflicts[0]?.reason
+      if (reason === 'same-participant') throw new Error('Referee is a participant in this match')
+      if (reason === 'same-team') throw new Error('Referee is a member of a competing team')
+      if (reason === 'same-tournament-participant') throw new Error('Referee is a participant in this tournament')
       match.refereeId = refereeId
       return writeMatch(match)
     },
@@ -1810,6 +1926,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       if (existing.length === 1) {
         requireMutation(await client.from('staff_assignments').update({
           created_at: assignment.createdAt,
+          expires_at: assignment.expiresAt ?? null,
         }).eq('id', existing[0].id))
         return assignment
       }
@@ -1820,6 +1937,7 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
         role: assignment.role,
         tournament_id: tournamentId,
         created_at: assignment.createdAt,
+        expires_at: assignment.expiresAt ?? null,
       }))
       for (const row of existing) {
         requireMutation(await client.from('staff_assignments').delete().eq('id', row.id))

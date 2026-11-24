@@ -5,9 +5,9 @@ import { repository } from '@/data'
 import { hasPermission, primaryRole, roleMeta, type StaffAssignment, type StaffRole } from '@/lib/rbac'
 import { useAccess } from '@/lib/access'
 import { queryKeys } from '@/lib/query'
-import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
+import { AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { Badge, Button, EmptyState } from '@/components/ui/primitives'
-import { formatDateTime } from '@/lib/utils'
+import { formatDate, formatDateTime } from '@/lib/utils'
 import { useAdminInvalidate } from './useAdminInvalidate'
 
 const staffRoles: StaffRole[] = ['tournament_manager', 'match_referee', 'finance_officer']
@@ -18,20 +18,24 @@ export function StaffScreen() {
   const access = useAccess()
   const { data: assignments } = useQuery({
     queryKey: queryKeys.staffAssignments,
-    queryFn: repository.getStaffAssignments,
+    queryFn: () => repository.getStaffAssignments(),
   })
   const [userId, setUserId] = useState('')
   const [role, setRole] = useState<StaffRole>('match_referee')
   const [tournamentId, setTournamentId] = useState('')
+  const [expiresAt, setExpiresAt] = useState('')
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const canManage = hasPermission(access, 'admin.staff.manage')
+  const isExpired = (assignment: StaffAssignment) =>
+    Boolean(assignment.expiresAt && Date.parse(assignment.expiresAt) <= Date.now())
 
   const assignMutation = useMutation({
     mutationFn: () => repository.setStaffAssignment({
       userId: userId.trim(),
       role,
       ...(tournamentId.trim() ? { tournamentId: tournamentId.trim() } : {}),
+      ...(expiresAt ? { expiresAt: new Date(expiresAt).toISOString() } : {}),
     }),
     onSuccess: () => {
       invalidate()
@@ -39,6 +43,30 @@ export function StaffScreen() {
       setMessage('Staff assignment saved.')
       setUserId('')
       setTournamentId('')
+      setExpiresAt('')
+    },
+    onError: (err: Error) => setError(err.message),
+  })
+  const revokeMutation = useMutation({
+    mutationFn: () => repository.revokeExpiredStaffAssignments(),
+    onSuccess: (revoked) => {
+      invalidate()
+      setError(null)
+      setMessage(revoked.length ? `Removed ${revoked.length} expired staff role${revoked.length === 1 ? '' : 's'}.` : 'No expired roles to remove.')
+    },
+    onError: (err: Error) => setError(err.message),
+  })
+  const approvalMutation = useMutation({
+    mutationFn: () => repository.createApprovalRequest({
+      action: 'role-grant',
+      targetRef: userId.trim() || 'staff-assignment',
+      detail: `${role} for ${userId.trim() || 'unassigned'}`,
+      requestedBy: access.playerId ?? 'owner',
+    }),
+    onSuccess: (request) => {
+      invalidate()
+      setError(null)
+      setMessage(`${request.id} · role-grant approval requested.`)
     },
     onError: (err: Error) => setError(err.message),
   })
@@ -79,10 +107,24 @@ export function StaffScreen() {
                     <p className="text-xs font-semibold text-white">{assignment.userId}</p>
                     <p className="text-[10px] text-white/40">{assignment.tournamentId ? `Scoped to ${assignment.tournamentId}` : 'Global assignment'}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone="violet">{assignment.role.replace('_', ' ')}</Badge>
+                    {assignment.expiresAt && (
+                      <Badge tone={isExpired(assignment) ? 'ember' : 'aqua'}>
+                        {isExpired(assignment) ? 'Expired' : `Expires ${formatDate(assignment.expiresAt)}`}
+                      </Badge>
+                    )}
                     <span className="text-[10px] text-white/35">{formatDateTime(assignment.createdAt)}</span>
-                    {canManage && (
+                    {canManage && isExpired(assignment) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Remove expired role for ${assignment.userId}`}
+                        loading={revokeMutation.isPending}
+                        onClick={() => revokeMutation.mutate()}
+                      >Remove</Button>
+                    )}
+                    {canManage && !isExpired(assignment) && (
                       <Button
                         size="sm"
                         variant="ghost"
@@ -101,7 +143,6 @@ export function StaffScreen() {
 
       {canManage && (
         <AdminPanel title="Assign a staff role" subtitle="Owner-only: overwrite an existing assignment for the same scope" action={<UserPlus aria-hidden="true" className="h-4 w-4 text-white/40" />}>
-          <ActionMessage message={message} error={error} />
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label htmlFor="staff-user-id" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">User ID</label>
@@ -134,8 +175,20 @@ export function StaffScreen() {
                 placeholder="Blank = global"
               />
             </div>
+            <div>
+              <label htmlFor="staff-expires-at" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Expires at</label>
+              <input
+                id="staff-expires-at"
+                className="field mt-1.5"
+                type="datetime-local"
+                aria-label="Expires at"
+                value={expiresAt}
+                onChange={(event) => setExpiresAt(event.target.value)}
+              />
+              <p className="mt-1 text-[10px] text-white/35">Blank = permanent</p>
+            </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               loading={assignMutation.isPending}
@@ -151,6 +204,20 @@ export function StaffScreen() {
             >
               <UserPlus className="h-3.5 w-3.5" /> Assign role
             </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={approvalMutation.isPending}
+              onClick={() => {
+                setMessage(null)
+                approvalMutation.mutate()
+              }}
+            >
+              Request owner approval
+            </Button>
+            <p data-testid="staff-governance-status" role="status" aria-live="polite" className="text-xs text-white/50">
+              {message ?? error ?? ''}
+            </p>
           </div>
         </AdminPanel>
       )}

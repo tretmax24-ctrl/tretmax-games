@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/utils'
 import { AdminRail } from '@/components/admin/AdminRail'
 import { Badge, Button } from '@/components/ui/primitives'
 import { PageTransition } from '@/components/motion/Motion'
+import { ApprovalsScreen } from './ApprovalsScreen'
 import { AuditScreen } from './AuditScreen'
 import { ContentScreen } from './ContentScreen'
 import { DisputesScreen } from './DisputesScreen'
@@ -103,6 +104,7 @@ export function AdminPage() {
             <Route path="results" element={<OwnerRoute owner={isOwner}><ResultsScreen /></OwnerRoute>} />
             <Route path="disputes" element={<OwnerRoute owner={isOwner}><DisputesScreen /></OwnerRoute>} />
             <Route path="audit" element={<OwnerRoute owner={isOwner}><AuditScreen /></OwnerRoute>} />
+            <Route path="approvals" element={<OwnerRoute owner={isOwner}><ApprovalsScreen /></OwnerRoute>} />
             <Route path="*" element={<Navigate to="/admin/overview" replace />} />
           </Routes>
         </div>

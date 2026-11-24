@@ -3,9 +3,11 @@ import {
   asClient,
   createSupabaseRepository,
   mapCheckInReceipt,
+  mapApprovalRequest,
   mapGame,
   mapJoinDetails,
   mapPlayer,
+  mapRefereeConflict,
   mapRegistrationRecord,
   mapReminderPreference,
   mapRoomAssignment,
@@ -139,8 +141,9 @@ class FakeQuery {
 
   private result() {
     if (this.mode === 'update' && this.pendingUpdate) {
-      for (const row of this.matchingRows()) Object.assign(row, this.pendingUpdate)
-      return { data: null, error: null }
+      const matched = this.matchingRows()
+      for (const row of matched) Object.assign(row, this.pendingUpdate)
+      return { data: this.returnRows ? matched : null, error: null }
     }
     if (this.mode === 'delete') {
       const doomed = new Set(this.matchingRows())
@@ -938,5 +941,75 @@ describe('Supabase repository mapping', () => {
 
     expect(await repository.exportRegistrationsCsv('t_empty'))
       .toBe('playerId,handle,status,registeredAt,checkedIn,reason\r\n')
+  })
+
+  it('only decides Supabase approval requests that are still pending', async () => {
+    const tables: Tables = {
+      approval_requests: [{
+        id: 'apr_decided', action: 'tournament-deletion', target_ref: 't_kraken',
+        detail: 'Already decided', requested_by: 'p_you', created_at: '2026-11-24T08:00:00Z',
+        status: 'approved', decided_by: 'p_owner', decided_at: '2026-11-24T09:00:00Z', decision_note: 'Done',
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables))
+    const log: Operation[] = []
+    const logged = createSupabaseRepository(fakeClient(tables, { log }))
+
+    await expect(repository.decideApprovalRequest('apr_decided', 'rejected', 'Retry', 'p_owner'))
+      .rejects.toThrow('Approval request not found or already decided')
+    await expect(logged.decideApprovalRequest('apr_decided', 'rejected', 'Retry', 'p_owner'))
+      .rejects.toThrow('Approval request not found or already decided')
+    expect(log.some((entry) => entry.op === 'update' && entry.table === 'approval_requests')).toBe(true)
+  })
+
+  it('maps governance approval and referee-conflict rows from snake_case', () => {
+    expect(mapApprovalRequest({
+      id: 'apr_1', action: 'tournament-deletion', target_ref: 't_kraken', detail: 'Volt Kraken Clash',
+      requested_by: 'p_you', created_at: '2026-11-24T08:00:00Z', status: 'approved',
+      decided_by: 'p_owner', decided_at: '2026-11-24T09:00:00Z', decision_note: 'Confirmed',
+    })).toEqual({
+      id: 'apr_1', action: 'tournament-deletion', targetRef: 't_kraken', detail: 'Volt Kraken Clash',
+      requestedBy: 'p_you', createdAt: '2026-11-24T08:00:00Z', status: 'approved',
+      decidedBy: 'p_owner', decidedAt: '2026-11-24T09:00:00Z', decisionNote: 'Confirmed',
+    })
+    expect(mapRefereeConflict({
+      match_id: 'm_gov', referee_id: 'p_you', reason: 'same-participant',
+    })).toEqual({ matchId: 'm_gov', refereeId: 'p_you', reason: 'same-participant' })
+  })
+
+  it('revokes expired roles through the granted RPC and surfaces RPC failures', async () => {
+    const rpcLog: RpcCall[] = []
+    const revokedRow: Row = {
+      id: 'sa_1', user_id: 'p_temp', role: 'match_referee',
+      expires_at: '2020-01-01T00:00:00Z', created_at: '2019-01-01T00:00:00Z',
+    }
+    const tables: Tables = { staff_assignments: [{ ...revokedRow }] }
+    const repository = createSupabaseRepository(fakeClient(tables, {
+      rpcLog,
+      rpc: (name, args) => {
+        if (name !== 'revoke_expired_staff_assignments') throw new Error(`unexpected RPC: ${name}`)
+        tables.staff_assignments = tables.staff_assignments.filter(
+          (row) => Date.parse(String(row.expires_at)) > Date.parse(String(args?.p_now)),
+        )
+        return { data: [revokedRow] }
+      },
+    }))
+
+    const revoked = await repository.revokeExpiredStaffAssignments('2026-11-24T00:00:00Z')
+
+    expect(rpcLog).toEqual([{
+      name: 'revoke_expired_staff_assignments',
+      args: { p_now: '2026-11-24T00:00:00Z' },
+    }])
+    expect(revoked).toMatchObject([{
+      userId: 'p_temp', role: 'match_referee', expiresAt: '2020-01-01T00:00:00Z',
+    }])
+    expect(tables.staff_assignments).toHaveLength(0)
+
+    const failing = createSupabaseRepository(fakeClient({}, {
+      rpc: () => ({ data: null, error: { message: 'permission denied for schema private' } }),
+    }))
+    await expect(failing.revokeExpiredStaffAssignments())
+      .rejects.toThrow('permission denied for schema private')
   })
 })

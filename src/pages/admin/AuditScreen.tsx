@@ -1,18 +1,51 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Clock3, Gamepad2, ListChecks } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Clock3, Download, Gamepad2, ListChecks } from 'lucide-react'
 import { repository } from '@/data'
 import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
+import { filterAudit } from '@/lib/auditExport'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { cn, formatDateTime } from '@/lib/utils'
 import { AdminDistribution, AdminPanel, ControlNote, MetricText } from '@/components/admin/AdminPrimitives'
-import { EmptyState } from '@/components/ui/primitives'
+import { Button, EmptyState } from '@/components/ui/primitives'
+import type { AuditFilter } from '@/types'
 
 export function AuditScreen() {
   const { data: audit } = useQuery({ queryKey: queryKeys.adminAudit, queryFn: repository.getAdminAudit })
   const [actorFilter, setActorFilter] = useState('all')
   const [actionFilter, setActionFilter] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [exportStatus, setExportStatus] = useState('')
+
+  const exportFilter: AuditFilter = {
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(actorFilter === 'all' ? {} : { actor: actorFilter }),
+    ...(actionFilter === 'all' ? {} : { action: actionFilter }),
+  }
+  const exportMutation = useMutation({
+    mutationFn: ({ format }: { format: 'csv' | 'json' }) => repository.getAuditExport(exportFilter, format),
+    onSuccess: (content, { format }) => {
+      if (filterAudit(audit ?? [], exportFilter).length === 0) {
+        setExportStatus('No entries match these filters')
+        return
+      }
+      const url = URL.createObjectURL(new Blob([content], {
+        type: format === 'csv' ? 'text/csv;charset=utf-8' : 'application/json',
+      }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `audit-${from || 'all'}-${to || 'all'}.${format}`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+      setExportStatus('Export ready')
+    },
+    onError: (err: Error) => setExportStatus(err.message),
+  })
 
   const analytics = deriveAdminAnalytics({ audit })
   const actors = [...new Set((audit ?? []).map((item) => item.actor))].sort()
@@ -32,36 +65,74 @@ export function AuditScreen() {
       </ControlNote>
 
       <AdminPanel
+        title="Export audit"
+        subtitle="Download the filtered, read-only trail. Audit entries cannot be edited."
+        action={<Download aria-hidden="true" className="h-4 w-4 text-white/40" />}
+      >
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="block">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">From</span>
+            <input
+              className="field mt-1"
+              type="date"
+              aria-label="From"
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">To</span>
+            <input
+              className="field mt-1"
+              type="date"
+              aria-label="To"
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by actor</span>
+            <select
+              className="field mt-1"
+              data-admin-filter
+              aria-label="Filter activity by actor"
+              value={actorFilter}
+              onChange={(event) => setActorFilter(event.target.value)}
+            >
+              <option value="all">All actors</option>
+              {actors.map((actor) => <option key={actor} value={actor}>{actor}</option>)}
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by action</span>
+            <select
+              className="field mt-1"
+              data-admin-filter
+              aria-label="Filter activity by action"
+              value={actionFilter}
+              onChange={(event) => setActionFilter(event.target.value)}
+            >
+              <option value="all">All actions</option>
+              {actions.map((action) => <option key={action} value={action}>{action}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Button size="sm" loading={exportMutation.isPending} onClick={() => exportMutation.mutate({ format: 'csv' })}>
+            Export CSV
+          </Button>
+          <Button size="sm" variant="secondary" loading={exportMutation.isPending} onClick={() => exportMutation.mutate({ format: 'json' })}>
+            Export JSON
+          </Button>
+          <p data-testid="audit-export-status" role="status" aria-live="polite" className="text-xs text-white/50">
+            {exportStatus}
+          </p>
+        </div>
+      </AdminPanel>
+
+      <AdminPanel
         title="Activity log"
-        subtitle="Every recorded moderation and organiser action, newest first."
-        action={
-          <div className="flex flex-wrap gap-2">
-            <label className="block">
-              <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by actor</span>
-              <select
-                className="field min-w-[150px] py-1.5 text-[11px]"
-                data-admin-filter
-                value={actorFilter}
-                onChange={(event) => setActorFilter(event.target.value)}
-              >
-                <option value="all">All actors</option>
-                {actors.map((actor) => <option key={actor} value={actor}>{actor}</option>)}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by action</span>
-              <select
-                className="field min-w-[170px] py-1.5 text-[11px]"
-                data-admin-filter
-                value={actionFilter}
-                onChange={(event) => setActionFilter(event.target.value)}
-              >
-                <option value="all">All actions</option>
-                {actions.map((action) => <option key={action} value={action}>{action}</option>)}
-              </select>
-            </label>
-          </div>
-        }
+        subtitle="Every recorded moderation and organiser action, newest first; shares the export filters above."
       >
         <div className="grid gap-6 xl:grid-cols-12">
           <div className="min-w-0 xl:col-span-9">

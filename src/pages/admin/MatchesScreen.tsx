@@ -7,7 +7,7 @@ import { canTransition, parseScoreInput } from '@/lib/matchup'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { hasPermission, primaryRole, tournamentsInScope } from '@/lib/rbac'
-import type { Match, MatchStatus, RoomScope } from '@/types'
+import type { Match, MatchStatus, Player, RoomScope } from '@/types'
 import { ActionMessage, AdminPanel, ControlNote } from '@/components/admin/AdminPrimitives'
 import { MatchCard } from '@/components/matches/MatchCard'
 import { Button, EmptyState } from '@/components/ui/primitives'
@@ -92,6 +92,61 @@ function MatchScheduleControl({ match, value, saving, onChange, onSave }: MatchS
         <p role="status" className="w-full text-[11px] text-ember">
           Scheduling conflict: {conflict.label} overlaps this time.
         </p>
+      )}
+    </div>
+  )
+}
+
+/** Referee selection with a blocking conflict check; participants are never overridable. */
+function RefereeAssignmentControl({
+  match,
+  players,
+  value,
+  assigning,
+  onChange,
+  onAssign,
+}: {
+  match: Match
+  players: Player[]
+  value: string
+  assigning: boolean
+  onChange: (value: string) => void
+  onAssign: () => void
+}) {
+  const selectedId = value || match.refereeId || ''
+  const { data: conflicts } = useQuery({
+    queryKey: queryKeys.refereeConflicts(match.id, selectedId || undefined),
+    queryFn: () => repository.findRefereeConflicts(match.id, selectedId),
+    enabled: Boolean(selectedId),
+  })
+  const reason = conflicts?.[0]?.reason
+
+  return (
+    <div className="flex w-full flex-wrap items-end gap-2">
+      <div>
+        <label htmlFor={`referee-${match.id}`} className="block text-[10px] uppercase tracking-wider text-white/40">Referee</label>
+        <select
+          id={`referee-${match.id}`}
+          aria-label={`Referee for ${match.id}`}
+          className="field mt-1"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          <option value="">Select referee</option>
+          {players.map((player) => <option key={player.id} value={player.id}>{player.handle}</option>)}
+          <option value={staffRefereeId}>Referee ({staffRefereeId})</option>
+        </select>
+      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={`Assign referee for ${match.id}`}
+        loading={assigning}
+        disabled={Boolean(reason)}
+        onClick={onAssign}
+      >Assign referee</Button>
+      {reason && (
+        <p role="alert" className="w-full text-[11px] text-ember">Referee conflict: {reason}</p>
       )}
     </div>
   )
@@ -486,36 +541,21 @@ export function MatchesScreen() {
                 )}
 
                 {canManage && (
-                  <div className="flex w-full flex-wrap items-end gap-2">
-                    <div>
-                      <label htmlFor={`referee-${match.id}`} className="block text-[10px] uppercase tracking-wider text-white/40">Referee</label>
-                      <select
-                        id={`referee-${match.id}`}
-                        aria-label={`Referee for ${match.id}`}
-                        className="field mt-1"
-                        value={refereeDraft[match.id] ?? match.refereeId ?? ''}
-                        onChange={(event) => setRefereeDraft({ ...refereeDraft, [match.id]: event.target.value })}
-                      >
-                        <option value="">Select referee</option>
-                        {players?.map((player) => <option key={player.id} value={player.id}>{player.handle}</option>)}
-                        <option value={staffRefereeId}>Referee ({staffRefereeId})</option>
-                      </select>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Assign referee for ${match.id}`}
-                      loading={refereeMutation.isPending}
-                      onClick={() => {
-                        const refereeId = refereeDraft[match.id] ?? match.refereeId
-                        if (!refereeId) {
-                          setError('Select a referee before assigning.')
-                          return
-                        }
-                        refereeMutation.mutate({ id: match.id, refereeId })
-                      }}
-                    >Assign referee</Button>
-                  </div>
+                  <RefereeAssignmentControl
+                    match={match}
+                    players={players ?? []}
+                    value={refereeDraft[match.id] ?? match.refereeId ?? ''}
+                    assigning={refereeMutation.isPending}
+                    onChange={(value) => setRefereeDraft({ ...refereeDraft, [match.id]: value })}
+                    onAssign={() => {
+                      const refereeId = refereeDraft[match.id] ?? match.refereeId
+                      if (!refereeId) {
+                        setError('Select a referee before assigning.')
+                        return
+                      }
+                      refereeMutation.mutate({ id: match.id, refereeId })
+                    }}
+                  />
                 )}
 
                 {canReferee && canTransition(match, { type: 'review' }) && (

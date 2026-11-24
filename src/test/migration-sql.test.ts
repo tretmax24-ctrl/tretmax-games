@@ -393,4 +393,138 @@ describe('Supabase migration chain', () => {
     expect(sql).toContain('after insert on public.standings_snapshots')
     expect(sql).toContain('execute function private.write_audit()')
   })
+
+  it('gates tournament deletion behind approvals and cleans dependants in 0014', () => {
+    expect(migrationFiles).toContain('0014_governance_approvals.sql')
+    const sql = readMigration('0014_governance_approvals.sql')
+    const approvals = sql.slice(
+      sql.indexOf('create table if not exists public.approval_requests'),
+      sql.indexOf('alter table public.approval_requests enable row level security'),
+    )
+
+    expect(approvals).toContain('id            text primary key')
+    expect(approvals).toMatch(/action\s+text not null check \(action in \('tournament-deletion', 'role-grant', 'payout-config'\)\)/)
+    expect(approvals).toMatch(/status\s+text not null check \(status in \('pending', 'approved', 'rejected'\)\)/)
+    expect(approvals).toContain('requested_by  text not null')
+    expect(approvals).toContain('decided_by    text')
+    expect(sql).toContain('create unique index if not exists idx_approval_requests_pending_action_target')
+    expect(sql).toContain("on public.approval_requests (action, target_ref) where status = 'pending'")
+    expect(sql).toContain('create index if not exists idx_approval_requests_status_created')
+    expect(sql).toContain('alter table public.approval_requests enable row level security')
+    expect(sql).toContain('create policy "Owners read approval requests"')
+    expect(sql).toContain('create policy "Authenticated users request approvals"')
+    expect(sql).toContain('create policy "Owners decide approval requests"')
+    const decisionPolicy = sql.slice(
+      sql.indexOf('create policy "Owners decide approval requests"'),
+      sql.indexOf('-- Column-level grants'),
+    )
+    expect(decisionPolicy).toContain("and status = 'pending'")
+    expect(decisionPolicy).toContain("and status in ('approved', 'rejected')")
+    expect(sql).toContain('grant select, insert on public.approval_requests to authenticated;')
+    expect(sql).toContain('grant update (status, decided_by, decided_at, decision_note) on public.approval_requests to authenticated;')
+    expect(sql).not.toMatch(/grant\s+[^\n]*approval_requests[^\n]*to\s+anon/i)
+    expect(sql).not.toMatch(/grant\s+update\s+on\s+public\.approval_requests/i)
+    expect(sql).toContain('create trigger trg_audit_approval_requests')
+    expect(sql).toContain('after insert or update of status on public.approval_requests')
+
+    expect(sql).toContain('create policy "Owners delete tournaments" on public.tournaments for delete to authenticated')
+    expect(sql).toContain('using ((select private.can_manage_staff()))')
+    expect(sql).toContain('grant delete on public.tournaments to authenticated;')
+    expect(sql).toContain('revoke delete on public.tournaments from anon;')
+    expect(sql).toContain('create trigger trg_require_deletion_approval')
+    expect(sql).toContain('before delete on public.tournaments')
+    expect(sql).toContain("raise exception 'An approved tournament-deletion request is required'")
+    expect(sql).toContain('create trigger trg_cleanup_tournament_dependencies')
+    for (const table of [
+      'result_submissions', 'disputes', 'room_assignments', 'check_in_receipts',
+      'scheduled_reminders', 'tournament_registration_records', 'standings_snapshots',
+    ]) {
+      expect(sql, table).toContain(`delete from public.${table} where tournament_id = old.id;`)
+    }
+    expect(sql).not.toContain('delete from public.audit_entries')
+    expect(sql).not.toContain('delete from public.approval_requests')
+    expect(sql).not.toContain('delete from public.tournament_registrations')
+    expect(sql).not.toContain('delete from public.bracket_matches')
+    expect(sql).not.toContain('delete from public.standings ')
+
+    const deleteAudit = sql.slice(
+      sql.indexOf('create or replace function private.write_delete_audit()'),
+      sql.indexOf('drop trigger if exists trg_audit_tournament_deletion'),
+    )
+    expect(deleteAudit).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(deleteAudit).toContain('old.id')
+    expect(deleteAudit).toContain('coalesce(old.title, old.id)')
+    expect(deleteAudit).toContain("when 'tournaments' then 'Tournament deleted'")
+    expect(deleteAudit).toContain('return old;')
+    expect(sql).toContain('create trigger trg_audit_tournament_deletion')
+    expect(sql).toContain('after delete on public.tournaments')
+    for (const fn of [
+      'write_approval_audit()', 'require_deletion_approval()',
+      'cleanup_tournament_dependencies()', 'write_delete_audit()',
+    ]) {
+      expect(sql, fn).toContain(`revoke all on function private.${fn} from public, anon, authenticated;`)
+    }
+  })
+
+  it('expires scoped roles and guards referee assignments in 0015', () => {
+    expect(migrationFiles).toContain('0015_role_expiry_referee_guard.sql')
+    const sql = readMigration('0015_role_expiry_referee_guard.sql')
+
+    expect(sql).toContain("where table_schema = 'public' and table_name = 'staff_assignments' and column_name = 'expires_at'")
+    expect(sql).toContain('alter table public.staff_assignments add column expires_at timestamptz;')
+    expect(sql).toContain('create index if not exists idx_staff_assignments_expires_at')
+
+    const scopedHelpers = sql.slice(
+      sql.indexOf('create or replace function private.is_tournament_manager'),
+      sql.indexOf('-- 0007 match and bracket policies.'),
+    )
+    expect(scopedHelpers.match(/\(sa\.expires_at is null or sa\.expires_at > now\(\)\)/g)).toHaveLength(2)
+    expect(scopedHelpers).toContain("sa.role = 'tournament_manager'")
+    expect(scopedHelpers).toContain("sa.role = 'match_referee'")
+    expect(scopedHelpers).not.toContain('create or replace function private.can_manage_staff')
+    expect(scopedHelpers).toContain('(select private.can_manage_staff())')
+    expect(sql).not.toMatch(/create or replace function private\.can_manage_staff/)
+
+    for (const policy of [
+      'Managers create matches', 'Staff update matches', 'Managers delete matches',
+      'Managers insert bracket matches', 'Managers update bracket matches',
+      'Managers delete bracket matches', 'Referees insert bracket matches',
+      'Referees update bracket matches', 'Staff read assignments',
+      'Owners insert staff assignments', 'Owners update staff assignments',
+      'Owners delete staff assignments', 'Managers update tournaments',
+      'Managers read registration records', 'Managers insert registration records',
+      'Managers update registration records', 'Managers delete registration records',
+      'Managers insert room assignments', 'Managers update room assignments',
+      'Managers delete room assignments', 'Owners delete tournaments',
+    ]) {
+      expect(sql, policy).toContain(`drop policy if exists "${policy}"`)
+      expect(sql, policy).toContain(`create policy "${policy}"`)
+    }
+
+    expect(sql).toContain('create or replace function private.write_staff_expiry_audit(p_row public.staff_assignments)')
+    expect(sql).toContain("'Staff role expired'")
+    expect(sql).toContain('create or replace function private.revoke_expired_staff(p_now timestamptz default now())')
+    expect(sql).toContain('expires_at <= p_now')
+    expect(sql).toContain('create or replace function public.revoke_expired_staff_assignments(p_now timestamptz default now())')
+    const revokeRpc = sql.slice(
+      sql.indexOf('create or replace function public.revoke_expired_staff_assignments'),
+      sql.indexOf('-- Server-side conflict guard.'),
+    )
+    expect(revokeRpc).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(revokeRpc).toContain('(select private.can_manage_staff()) or (select private.is_tournament_manager())')
+    expect(revokeRpc).toContain('return query select * from private.revoke_expired_staff(p_now);')
+    expect(revokeRpc).toContain('revoke all on function public.revoke_expired_staff_assignments(timestamptz) from public, anon;')
+    expect(revokeRpc).toContain('grant execute on function public.revoke_expired_staff_assignments(timestamptz) to authenticated;')
+    expect(sql).toContain('revoke all on function private.revoke_expired_staff(timestamptz) from public, anon, authenticated;')
+
+    const refereeGuard = sql.slice(sql.indexOf('create or replace function private.validate_referee_assignment()'))
+    expect(refereeGuard).toContain('language plpgsql security definer set search_path = pg_catalog, private, public')
+    expect(refereeGuard).toContain("raise exception 'Referee is a participant in this match'")
+    expect(refereeGuard).toContain("raise exception 'Referee is a member of a competing team'")
+    expect(refereeGuard).toContain("raise exception 'Referee is a participant in this tournament'")
+    expect(refereeGuard).toContain('create trigger trg_validate_referee_assignment')
+    expect(refereeGuard).toContain('before insert or update of referee_id on public.matches')
+    expect(refereeGuard).toContain('revoke all on function private.validate_referee_assignment() from public, anon, authenticated;')
+    expect(sql).not.toMatch(/grant\s+[^\n]*to\s+anon/i)
+  })
 })

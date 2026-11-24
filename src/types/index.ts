@@ -193,7 +193,7 @@ export interface SubmitMatchResultInput {
   submittedBy: string
 }
 
-export type { RoleCategory, StaffAssignment, TeamMembership, TeamRole } from '@/lib/rbac'
+export type { RoleCategory, RevokedRoleEntry, StaffAssignment, TeamMembership, TeamRole } from '@/lib/rbac'
 
 export interface Standing {
   rank: number
@@ -394,6 +394,43 @@ export interface AuditEntry {
   target: string
   detail: string
   tone: 'volt' | 'aqua' | 'violet' | 'ember' | 'neutral'
+}
+
+/* ---------------- Governance ---------------- */
+
+/** `payout-config` is a type-only placeholder while payments are paused. */
+export type ApprovalAction = 'tournament-deletion' | 'role-grant' | 'payout-config'
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
+
+export interface ApprovalRequest {
+  id: string
+  action: ApprovalAction
+  targetRef: string
+  detail: string
+  requestedBy: string
+  createdAt: string
+  status: ApprovalStatus
+  decidedBy?: string
+  decidedAt?: string
+  decisionNote?: string
+}
+
+export interface AuditFilter {
+  from?: string
+  to?: string
+  actor?: string
+  action?: string
+}
+
+export type RefereeConflictReason =
+  | 'same-participant'
+  | 'same-team'
+  | 'same-tournament-participant'
+
+export interface RefereeConflict {
+  matchId: string
+  refereeId: string
+  reason: RefereeConflictReason
 }
 
 export interface AdminTrendPoint {

@@ -52,7 +52,17 @@ export interface StaffAssignment {
   userId: string
   role: StaffRole
   tournamentId?: string
+  /** UTC ISO timestamp; absent means the assignment is permanent. */
+  expiresAt?: string
   createdAt: string
+}
+
+/** A retired assignment retained for the audit trail after expiry revocation. */
+export interface RevokedRoleEntry {
+  userId: string
+  role: StaffRole
+  tournamentId?: string
+  revokedAt: string
 }
 
 export interface TeamMembership {

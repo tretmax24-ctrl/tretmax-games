@@ -41,4 +41,7 @@ export const queryKeys = {
   standingSnapshots: (tournamentId?: string) => ['standing-snapshots', tournamentId ?? 'all'] as const,
   standingSnapshot: (id: string) => ['standing-snapshot', id] as const,
   schedulingConflicts: (input?: object) => ['scheduling-conflicts', input ?? {}] as const,
+  approvals: (status?: string) => ['admin', 'approvals', status ?? 'all'] as const,
+  auditExport: (filter?: object) => ['admin', 'audit-export', filter ?? {}] as const,
+  refereeConflicts: (matchId?: string, refereeId?: string) => ['referee-conflicts', matchId ?? 'all', refereeId ?? 'all'] as const,
 }

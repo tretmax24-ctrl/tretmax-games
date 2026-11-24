@@ -128,10 +128,10 @@ test.describe('Crystal Ops command center', () => {
 
   test('keeps every owner rail link visible on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('[data-admin-rail] a')).toHaveCount(12)
+    await expect(page.locator('[data-admin-rail] a')).toHaveCount(13)
     for (const href of [
       'overview', 'tournaments', 'players', 'matches', 'finance', 'content', 'staff', 'settings',
-      'registrations', 'results', 'disputes', 'audit',
+      'registrations', 'results', 'disputes', 'audit', 'approvals',
     ]) {
       await expect(page.locator(`[data-admin-rail] a[href="/admin/${href}"]`)).toBeVisible()
     }
@@ -176,6 +176,86 @@ test.describe('Crystal Ops command center', () => {
 
     await page.goto('/tournaments/t_kraken?tab=bracket')
     await expect(page.locator(`[data-match-id="${matchId}"]`)).toContainText(/completed/i)
+  })
+})
+
+test.describe('Governance', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('tretmax:auth:v1')) {
+        localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+          playerId: 'p_you', email: 'operator@tretmax.local', role: 'admin', handle: 'Operator',
+        }))
+      }
+      if (!localStorage.getItem('tretmax:demo-state:v1')) {
+        localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+          matches: [{
+            id: 'm_gov',
+            tournamentId: 't_kraken',
+            tournamentTitle: 'Volt Kraken Clash',
+            gameId: 'codm',
+            round: 1,
+            position: 0,
+            a: { id: 'p_you', label: 'You', seed: 1, isTeam: false },
+            b: { id: 'p_opponent', label: 'Opponent', seed: 2, isTeam: false },
+            matchType: 'solo',
+            scheduledAt: '2026-11-24T10:00:00Z',
+            status: 'scheduled',
+          }],
+        }))
+      }
+    })
+  })
+
+  test('exports audit, gates deletion behind approval, expires staff roles and blocks referee conflicts', async ({ page }) => {
+    test.slow()
+
+    await page.goto('/admin/audit')
+    await expect(page.locator('[data-admin-rail]')).toBeVisible({ timeout: 15_000 })
+    await page.getByRole('textbox', { name: 'From', exact: true }).fill('2026-11-19')
+    await page.getByRole('textbox', { name: 'To', exact: true }).fill('2026-11-20')
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export CSV' }).click()
+    expect((await downloadPromise).suggestedFilename()).toBe('audit-2026-11-19-2026-11-20.csv')
+    await expect(page.getByTestId('audit-export-status')).toHaveText('Export ready')
+
+    await page.goto('/admin/tournaments')
+    await expect(page.getByLabel('Change status for Blitz Masters Cup')).toBeVisible({ timeout: 15_000 })
+    page.once('dialog', (dialog) => void dialog.accept())
+    await page.getByRole('button', { name: 'Request deletion for Blitz Masters Cup' }).click()
+    const status = page.getByTestId('tournament-governance-status')
+    await expect(status).toContainText(/apr_/)
+    const requestId = (await status.textContent())?.match(/apr_[a-z0-9]+/)?.[0]
+    expect(requestId).toBeTruthy()
+
+    await page.goto('/admin/approvals')
+    await expect(page.getByRole('heading', { name: 'Owner approvals' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(requestId!)).toBeVisible()
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations.map((violation) => `${violation.id}: ${violation.nodes.length} node(s)`)).toEqual([])
+    const requestRow = page.locator('tr').filter({ hasText: requestId! })
+    await requestRow.getByRole('button', { name: 'Approve' }).click()
+    await expect(requestRow.getByText('approved')).toBeVisible()
+    const deleteButton = requestRow.getByRole('button', { name: 'Delete tournament' })
+    await expect(deleteButton).toBeEnabled()
+    await deleteButton.click()
+    await expect(page.getByTestId('approval-status')).toContainText(/deleted with approval/)
+
+    await page.goto('/admin/staff')
+    await expect(page.getByLabel('Expires at')).toBeVisible({ timeout: 15_000 })
+    await page.locator('#staff-user-id').fill('p_temp')
+    await page.locator('#staff-role').selectOption('match_referee')
+    await page.getByLabel('Expires at').fill('2020-01-01T00:00')
+    await page.getByRole('button', { name: 'Assign role' }).click()
+    await expect(page.getByText('Staff assignment saved.')).toBeVisible()
+    await expect(page.getByText('p_temp')).toHaveCount(0)
+
+    await page.goto('/admin/matches')
+    const referee = page.getByLabel('Referee for m_gov', { exact: true })
+    await expect(referee).toBeVisible({ timeout: 15_000 })
+    await referee.selectOption('p_you')
+    await expect(page.getByText('Referee conflict: same-participant')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Assign referee for m_gov' })).toBeDisabled()
   })
 })
 

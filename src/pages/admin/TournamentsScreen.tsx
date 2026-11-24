@@ -5,6 +5,7 @@ import { Plus, X } from 'lucide-react'
 import { repository } from '@/data'
 import { gameById } from '@/data/fixtures/games'
 import { deriveAdminAnalytics } from '@/lib/adminAnalytics'
+import { useAccess } from '@/lib/access'
 import { modeNote } from '@/lib/modeCopy'
 import { queryKeys } from '@/lib/query'
 import { formatDateTime } from '@/lib/utils'
@@ -92,6 +93,7 @@ const tournamentStatuses: TournamentStatus[] = ['registering', 'check-in', 'upco
 
 export function TournamentsScreen() {
   const invalidate = useAdminInvalidate()
+  const access = useAccess()
   const { data: tournaments } = useQuery({ queryKey: queryKeys.tournaments({}), queryFn: () => repository.getTournaments() })
   const { data: snapshots } = useQuery({
     queryKey: queryKeys.standingSnapshots(),
@@ -104,6 +106,7 @@ export function TournamentsScreen() {
   const [error, setError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all')
   const [gameFilter, setGameFilter] = useState<GameId | 'all'>('all')
+  const [governanceStatus, setGovernanceStatus] = useState('')
 
   const editTarget = editingId ? tournaments?.find((item) => item.id === editingId) : undefined
   const conflictInput = editingId
@@ -208,6 +211,20 @@ export function TournamentsScreen() {
     onError: (err: Error) => setError(err.message),
   })
 
+  const deletionRequestMutation = useMutation({
+    mutationFn: (event: Tournament) => repository.createApprovalRequest({
+      action: 'tournament-deletion',
+      targetRef: event.id,
+      detail: event.title,
+      requestedBy: access.playerId ?? 'owner',
+    }),
+    onSuccess: (request) => {
+      invalidate()
+      setGovernanceStatus(`${request.id} · deletion requested for owner approval.`)
+    },
+    onError: (err: Error) => setGovernanceStatus(err.message),
+  })
+
   const set = <K extends keyof TournamentDraft>(key: K, value: TournamentDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }))
 
@@ -301,6 +318,9 @@ export function TournamentsScreen() {
       </AdminPanel>
 
       <ActionMessage message={message} error={isStale ? null : error} />
+      <p data-testid="tournament-governance-status" role="status" aria-live="polite" className="text-xs text-white/50">
+        {governanceStatus}
+      </p>
 
       {showForm && (
         <form className="glass-gradient p-6" onSubmit={submit}>
@@ -508,6 +528,19 @@ export function TournamentsScreen() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Button size="sm" variant="outline-volt" aria-label={`Edit ${event.title}`} onClick={() => openEdit(event)}>
                           Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Request deletion for ${event.title}`}
+                          loading={deletionRequestMutation.isPending && deletionRequestMutation.variables?.id === event.id}
+                          onClick={() => {
+                            if (!window.confirm(`Request deletion of ${event.title}? An owner must approve it.`)) return
+                            setGovernanceStatus('')
+                            deletionRequestMutation.mutate(event)
+                          }}
+                        >
+                          Request deletion
                         </Button>
                         {publishedByTournament.has(event.id) ? (
                           <Link

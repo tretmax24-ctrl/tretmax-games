@@ -11,6 +11,8 @@ import {
   disputes as seedDisputes,
   resultSubmissions as seedSubmissions,
 } from './fixtures/admin'
+import { auditToCsv, auditToJson, filterAudit } from '@/lib/auditExport'
+import { findRefereeConflicts as checkRefereeConflicts } from '@/lib/conflicts'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
 import { advanceWinners, canTransition, generateSingleElimination, toBracketMatch } from '@/lib/matchup'
 import {
@@ -24,6 +26,7 @@ import { sleep, uid } from '@/lib/utils'
 import type {
   AdminMetrics,
   AppNotification,
+  ApprovalRequest,
   AuditEntry,
   BracketMatch,
   CheckInReceipt,
@@ -37,6 +40,7 @@ import type {
   ReminderPreference,
   ReminderType,
   ResultSubmission,
+  RevokedRoleEntry,
   Standing,
   StandingSnapshot,
   RoomAssignment,
@@ -115,6 +119,9 @@ interface PersistedState {
   submissions: ResultSubmission[]
   disputes: Dispute[]
   audit: AuditEntry[]
+  approvalRequests: ApprovalRequest[]
+  deletedTournamentIds: string[]
+  expiredRoleRevocations: RevokedRoleEntry[]
   matches: Match[]
   staffAssignments: StaffAssignment[]
   teamMemberships: TeamMembership[]
@@ -149,6 +156,9 @@ const defaultState = (): PersistedState => ({
   submissions: seedSubmissions.map((item) => ({ ...item })),
   disputes: seedDisputes.map((item) => ({ ...item })),
   audit: seedAudit.map((item) => ({ ...item })),
+  approvalRequests: [],
+  deletedTournamentIds: [],
+  expiredRoleRevocations: [],
   matches: [],
   staffAssignments: [],
   teamMemberships: seedMemberships(),
@@ -184,7 +194,9 @@ const LATENCY = 260
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 
 function hydrateTournaments(state: PersistedState): Tournament[] {
-  return [...seedTournaments.map((item) => clone(item)), ...state.adminTournaments.map((item) => clone(item))].map(
+  return [...seedTournaments.map((item) => clone(item)), ...state.adminTournaments.map((item) => clone(item))]
+    .filter((tournament) => !state.deletedTournamentIds.includes(tournament.id))
+    .map(
     (tournament) => {
       const registeredCount = state.registrations[tournament.id]?.length ?? tournament.registeredPlayerIds.length
       return {
@@ -241,6 +253,24 @@ function pushAudit(
     id: uid('au'),
     at: new Date().toISOString(),
     actor: 'Operations Admin',
+  })
+}
+
+/**
+ * SQL DELETE triggers have no NEW row. Governance deletions audit the removed
+ * row (OLD) explicitly instead of relying on the UPDATE-only audit trigger.
+ */
+function pushOldAudit(
+  state: PersistedState,
+  old: Pick<AuditEntry, 'target' | 'detail' | 'tone'>,
+  action: string,
+) {
+  state.audit.unshift({
+    ...old,
+    id: uid('au'),
+    at: new Date().toISOString(),
+    actor: currentActorId(),
+    action,
   })
 }
 
@@ -803,6 +833,140 @@ export const mockRepository: Repository = {
   async getAdminAudit() {
     await sleep(LATENCY / 3)
     return clone(loadState().audit).sort((a, b) => b.at.localeCompare(a.at))
+  },
+
+  async getAuditExport(filter, format) {
+    await sleep(LATENCY / 3)
+    const rows = filterAudit(loadState().audit, filter)
+    return format === 'csv' ? auditToCsv(rows) : auditToJson(rows)
+  },
+
+  async getApprovalRequests(status) {
+    await sleep(LATENCY / 3)
+    return clone(loadState().approvalRequests)
+      .filter((item) => !status || item.status === status)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  },
+
+  async createApprovalRequest(input) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const duplicate = state.approvalRequests.some((item) =>
+      item.action === input.action && item.targetRef === input.targetRef && item.status === 'pending')
+    if (duplicate) throw new Error('A pending request already exists for this action and target')
+    const request: ApprovalRequest = {
+      ...input,
+      id: uid('apr'),
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+    }
+    state.approvalRequests.unshift(request)
+    pushAudit(state, {
+      action: 'Approval requested',
+      target: input.targetRef,
+      detail: `${request.id} · ${input.action} · ${input.detail}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    return clone(request)
+  },
+
+  async decideApprovalRequest(id, decision, note, ownerId) {
+    await sleep(LATENCY / 2)
+    const state = loadState()
+    const request = state.approvalRequests.find((item) => item.id === id)
+    if (!request) throw new Error('Approval request not found')
+    if (request.status !== 'pending') throw new Error('Only pending requests can be decided')
+    if (decision === 'rejected' && !note.trim()) throw new Error('Add a decision note before rejecting')
+    request.status = decision
+    request.decidedBy = ownerId
+    request.decidedAt = new Date().toISOString()
+    request.decisionNote = note.trim()
+    pushAudit(state, {
+      action: decision === 'approved' ? 'Approval approved' : 'Approval rejected',
+      target: request.targetRef,
+      detail: `${request.id} · ${request.action} · ${note.trim() || 'no note'} · by ${ownerId}`,
+      tone: decision === 'approved' ? 'volt' : 'ember',
+    })
+    saveState(state)
+    return clone(request)
+  },
+
+  async deleteTournamentAsOwner(tournamentId, approvalId) {
+    await sleep(LATENCY)
+    requireTournamentManager('delete tournaments')
+    const state = loadState()
+    const approval = state.approvalRequests.find((item) => item.id === approvalId)
+    if (!approval || approval.status !== 'approved' || approval.action !== 'tournament-deletion') {
+      throw new Error('An approved tournament-deletion request is required')
+    }
+    if (approval.targetRef !== tournamentId) throw new Error('Approval target does not match this tournament')
+    const deleted = hydrateTournaments(state).find((item) => item.id === tournamentId)
+    if (!deleted) throw new Error('Tournament not found')
+
+    state.deletedTournamentIds = [...new Set([...state.deletedTournamentIds, tournamentId])]
+    delete state.registrations[tournamentId]
+    delete state.checkIns[tournamentId]
+    delete state.tournamentPatches[tournamentId]
+    delete state.tournamentStatusPatches[tournamentId]
+    delete state.bracketPatches[tournamentId]
+    delete state.matchSchedules[tournamentId]
+    state.matches = state.matches.filter((item) => item.tournamentId !== tournamentId)
+    state.roomAssignments = state.roomAssignments.filter((item) => item.tournamentId !== tournamentId)
+    state.checkInReceipts = state.checkInReceipts.filter((item) => item.tournamentId !== tournamentId)
+    state.scheduledReminders = state.scheduledReminders.filter((item) => item.tournamentId !== tournamentId)
+    state.registrationRecords = state.registrationRecords.filter((item) => item.tournamentId !== tournamentId)
+    state.standingSnapshots = state.standingSnapshots.filter((item) => item.tournamentId !== tournamentId)
+    state.submissions = state.submissions.filter((item) => item.tournamentId !== tournamentId)
+    state.disputes = state.disputes.filter((item) => item.tournamentId !== tournamentId)
+    pushOldAudit(state, {
+      target: deleted.id,
+      detail: `${deleted.title} · approval ${approvalId}`,
+      tone: 'ember',
+    }, 'Tournament deleted')
+    saveState(state)
+  },
+
+  async revokeExpiredStaffAssignments(nowIso) {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const now = Date.parse(nowIso ?? new Date().toISOString())
+    const due = state.staffAssignments.filter((item) =>
+      item.expiresAt !== undefined && Date.parse(item.expiresAt) <= now)
+    if (!due.length) return []
+    const revokedAt = new Date(now).toISOString()
+    state.staffAssignments = state.staffAssignments.filter((item) => !due.includes(item))
+    state.expiredRoleRevocations = [
+      ...state.expiredRoleRevocations,
+      ...due.map(({ userId, role, tournamentId }) => ({
+        userId,
+        role,
+        ...(tournamentId ? { tournamentId } : {}),
+        revokedAt,
+      })),
+    ]
+    for (const assignment of due) {
+      pushOldAudit(state, {
+        target: assignment.userId,
+        detail: `${assignment.role}${assignment.tournamentId ? ` · ${assignment.tournamentId}` : ' · global'} · expired ${assignment.expiresAt}`,
+        tone: 'ember',
+      }, 'Staff role expired')
+    }
+    saveState(state)
+    return clone(due)
+  },
+
+  async findRefereeConflicts(matchId, refereeId) {
+    await sleep(LATENCY / 3)
+    const state = loadState()
+    const match = requireMatch(state, matchId)
+    return checkRefereeConflicts({
+      match,
+      refereeId,
+      matches: state.matches,
+      teams: state.teams,
+      teamMemberships: state.teamMemberships,
+    })
   },
 
   async getResultSubmissions() {
@@ -1505,6 +1669,17 @@ export const mockRepository: Repository = {
     const state = loadState()
     const match = requireMatch(state, matchId)
     if (!refereeId.trim()) throw new Error('Select a referee before assigning')
+    const conflicts = checkRefereeConflicts({
+      match,
+      refereeId,
+      matches: state.matches,
+      teams: state.teams,
+      teamMemberships: state.teamMemberships,
+    })
+    const reason = conflicts[0]?.reason
+    if (reason === 'same-participant') throw new Error('Referee is a participant in this match')
+    if (reason === 'same-team') throw new Error('Referee is a member of a competing team')
+    if (reason === 'same-tournament-participant') throw new Error('Referee is a participant in this tournament')
     match.refereeId = refereeId
     match.updatedAt = new Date().toISOString()
     pushAudit(state, {
@@ -1537,6 +1712,7 @@ export const mockRepository: Repository = {
 
   async getStaffAssignments() {
     await sleep(LATENCY / 2)
+    await this.revokeExpiredStaffAssignments()
     return clone(loadState().staffAssignments)
   },
 
