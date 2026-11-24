@@ -66,6 +66,9 @@ const throwIfError = (error: QueryError | null) => {
   if (error) throw new Error(error.message)
 }
 
+const NO_PLAYER_PROFILE_MESSAGE =
+  'This account has no player profile. Ask an administrator to restore it before signing in.'
+
 const toRole = (value: unknown): AuthRole =>
   value === 'admin' || value === 'owner' ? value : 'player'
 
@@ -79,6 +82,8 @@ export async function loadAuthProfile(client: AuthClient, user: AuthUser): Promi
   throwIfError(roleResult.error)
 
   const profile = profileResult.data
+  if (!profile?.player_id) throw new Error(NO_PLAYER_PROFILE_MESSAGE)
+
   return {
     playerId: profile?.player_id ?? null,
     email: user.email ?? profile?.email ?? null,

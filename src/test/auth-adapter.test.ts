@@ -66,6 +66,16 @@ describe('Supabase auth adapter', () => {
     })
   })
 
+  it('rejects a profile row without a player id with an actionable message', async () => {
+    const client = fakeClient({
+      profile: { user_id: 'user-1', player_id: null, display_name: 'No Player', email: 'demo@tretmax.local' },
+    })
+
+    await expect(loadAuthProfile(client, { id: 'user-1', email: 'demo@tretmax.local' })).rejects.toThrow(
+      'This account has no player profile. Ask an administrator to restore it before signing in.',
+    )
+  })
+
   it('signs in with the supplied password and loads the server profile', async () => {
     const client = fakeClient()
 
@@ -79,6 +89,14 @@ describe('Supabase auth adapter', () => {
     expect(profile.playerId).toBe('p_you')
   })
 
+  it('rejects sign-in when the user has no profiles row', async () => {
+    const client = fakeClient({ profile: null })
+
+    await expect(signInWithPassword(client, 'demo@tretmax.local', 'DemoPass123!')).rejects.toThrow(
+      'This account has no player profile. Ask an administrator to restore it before signing in.',
+    )
+  })
+
   it('passes the handle through sign-up metadata and reports pending confirmation', async () => {
     const client = fakeClient({ session: null })
 
@@ -90,7 +108,13 @@ describe('Supabase auth adapter', () => {
       options: { data: { handle: 'NewHandle' } },
     })
     expect(result.needsConfirmation).toBe(true)
-    expect(result.profile.role).toBe('player')
+    expect(result.profile).toEqual({
+      playerId: null,
+      email: 'demo@tretmax.local',
+      role: 'player',
+      handle: 'NewHandle',
+      staffRole: null,
+    })
   })
 
   it('invalidates the Supabase session on sign-out', async () => {

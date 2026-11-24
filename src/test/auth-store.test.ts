@@ -4,6 +4,8 @@ const authMocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   onAuthStateChange: vi.fn(),
   loadAuthProfile: vi.fn(),
+  signInWithPassword: vi.fn(),
+  signUpWithPassword: vi.fn(),
   signOut: vi.fn(),
 }))
 
@@ -15,9 +17,9 @@ vi.mock('@/lib/authAdapter', () => ({
     },
   },
   loadAuthProfile: authMocks.loadAuthProfile,
-  signInWithPassword: vi.fn(),
+  signInWithPassword: authMocks.signInWithPassword,
   signOut: authMocks.signOut,
-  signUpWithPassword: vi.fn(),
+  signUpWithPassword: authMocks.signUpWithPassword,
 }))
 
 const setSupabaseEnv = (enabled: boolean) => {
@@ -26,15 +28,24 @@ const setSupabaseEnv = (enabled: boolean) => {
   vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', enabled ? 'sb_publishable_test' : '')
 }
 
+const freshProfile = {
+  playerId: 'p_fresh',
+  email: 'fresh@tretmax.local',
+  role: 'player' as const,
+  handle: 'Fresh',
+  staffRole: null,
+}
+
 describe('auth store', () => {
   beforeEach(() => {
     vi.resetModules()
-    vi.clearAllMocks()
+    vi.resetAllMocks()
     setSupabaseEnv(false)
     localStorage.clear()
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllEnvs()
   })
 
@@ -117,5 +128,102 @@ describe('auth store', () => {
     await useAuth.getState().signOut()
 
     expect(localStorage.getItem('tretmax:auth:v1')).toBe(JSON.stringify({ playerId: 'stale' }))
+  })
+
+  it('ignores a slow getUser result that resolves after a newer sign-in', async () => {
+    setSupabaseEnv(true)
+    let resolveUser!: (value: { data: { user: null }; error: null }) => void
+    authMocks.getUser.mockReturnValue(new Promise((resolve) => { resolveUser = resolve }))
+    authMocks.signInWithPassword.mockResolvedValue(freshProfile)
+    const { useAuth } = await import('@/store/useAuth')
+
+    const initializing = useAuth.getState().initialize()
+    await useAuth.getState().signIn('fresh@tretmax.local', 'password123')
+    expect(useAuth.getState()).toMatchObject(freshProfile)
+
+    resolveUser({ data: { user: null }, error: null })
+    await initializing
+
+    expect(useAuth.getState()).toMatchObject(freshProfile)
+  })
+
+  it('ignores a late null-session listener clear after a newer sign-in', async () => {
+    setSupabaseEnv(true)
+    authMocks.getUser.mockResolvedValue({
+      data: { user: { id: 'old-user', email: 'old@tretmax.local' } },
+      error: null,
+    })
+    authMocks.loadAuthProfile.mockResolvedValue({
+      playerId: 'p_old',
+      email: 'old@tretmax.local',
+      role: 'player',
+      handle: 'Old',
+      staffRole: null,
+    })
+    let listener!: (event: string, session: { user: { id: string; email?: string | null } } | null) => void
+    authMocks.onAuthStateChange.mockImplementation((callback) => {
+      listener = callback
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    })
+    authMocks.signInWithPassword.mockResolvedValue(freshProfile)
+    const { useAuth } = await import('@/store/useAuth')
+
+    await useAuth.getState().initialize()
+    expect(useAuth.getState().playerId).toBe('p_old')
+
+    listener('SIGNED_OUT', null)
+    // Listener results are applied asynchronously, so a sign-in started in the
+    // same turn must still be able to invalidate this stale clear.
+    expect(useAuth.getState().playerId).toBe('p_old')
+
+    await useAuth.getState().signIn('fresh@tretmax.local', 'password123')
+    await Promise.resolve()
+
+    expect(useAuth.getState()).toMatchObject(freshProfile)
+  })
+
+  it('resets the role to player after a local sign-out and sign-in', async () => {
+    localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+      playerId: 'p_you',
+      email: 'owner@tretmax.local',
+      role: 'owner',
+      handle: 'Owner',
+    }))
+    const { useAuth } = await import('@/store/useAuth')
+    expect(useAuth.getState().role).toBe('owner')
+
+    await useAuth.getState().signOut()
+    await useAuth.getState().signIn('operator@tretmax.local', 'password123')
+
+    expect(useAuth.getState().role).toBe('player')
+    expect(JSON.parse(localStorage.getItem('tretmax:auth:v1') ?? '{}')).toMatchObject({
+      playerId: 'p_you',
+      email: 'operator@tretmax.local',
+      role: 'player',
+    })
+  })
+
+  it('clears the query cache on sign-out', async () => {
+    setSupabaseEnv(true)
+    authMocks.signOut.mockResolvedValue(undefined)
+    const { queryClient } = await import('@/lib/query')
+    const clearSpy = vi.spyOn(queryClient, 'clear')
+    const { useAuth } = await import('@/store/useAuth')
+
+    await useAuth.getState().signOut()
+
+    expect(clearSpy).toHaveBeenCalledOnce()
+  })
+
+  it('clears the query cache even when the remote sign-out fails', async () => {
+    setSupabaseEnv(true)
+    authMocks.signOut.mockRejectedValue(new Error('network'))
+    const { queryClient } = await import('@/lib/query')
+    const clearSpy = vi.spyOn(queryClient, 'clear')
+    const { useAuth } = await import('@/store/useAuth')
+
+    await expect(useAuth.getState().signOut()).rejects.toThrow('network')
+
+    expect(clearSpy).toHaveBeenCalledOnce()
   })
 })

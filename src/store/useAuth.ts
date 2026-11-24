@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { isSupabaseMode } from '@/data'
 import { currentPlayerId } from '@/data/fixtures/players'
+import { queryClient } from '@/lib/query'
 import {
   loadAuthProfile,
   signInWithPassword,
@@ -77,6 +78,8 @@ interface AuthState extends PersistedAuth {
 }
 
 let listenerStarted = false
+/** Incremented by every session action so older lookups cannot overwrite newer state. */
+let authEpoch = 0
 
 export const useAuth = create<AuthState>()((set, get) => ({
   ...(isSupabaseMode ? { ...emptyAuth } : readWorkspaceAuth()),
@@ -84,6 +87,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
   initialized: !isSupabaseMode,
 
   initialize: async () => {
+    const epoch = ++authEpoch
     if (!isSupabaseMode || get().initialized) return
     set({ loading: true })
 
@@ -92,13 +96,23 @@ export const useAuth = create<AuthState>()((set, get) => ({
     if (!listenerStarted) {
       listenerStarted = true
       supabaseAuthClient.auth.onAuthStateChange((_event, session) => {
-        if (!session?.user) {
-          set({ ...emptyAuth })
-          return
-        }
-        void loadAuthProfile(supabaseAuthClient, session.user)
-          .then((next) => set({ ...next }))
-          .catch(() => set({ ...emptyAuth }))
+        const eventEpoch = ++authEpoch
+        // Apply listener work on the next microtask so a sign-in or sign-out
+        // started in the same turn can invalidate this result.
+        queueMicrotask(() => {
+          if (eventEpoch !== authEpoch) return
+          if (!session?.user) {
+            set({ ...emptyAuth })
+            return
+          }
+          void loadAuthProfile(supabaseAuthClient, session.user)
+            .then((next) => {
+              if (eventEpoch === authEpoch) set({ ...next })
+            })
+            .catch(() => {
+              if (eventEpoch === authEpoch) set({ ...emptyAuth })
+            })
+        })
       })
     }
 
@@ -107,18 +121,21 @@ export const useAuth = create<AuthState>()((set, get) => ({
       if (result.error) throw new Error(result.error.message)
       const user = result.data.user
       const profile: AuthProfile | null = user ? await loadAuthProfile(supabaseAuthClient, user) : null
+      if (epoch !== authEpoch) return
       set({ ...(profile ?? emptyAuth), loading: false, initialized: true })
     } catch {
       // Leave `initialized` false so the guards can offer a retry instead of
       // stranding a genuinely signed-in user on the sign-in screen forever.
+      if (epoch !== authEpoch) return
       set({ ...emptyAuth, loading: false })
     }
   },
 
   signIn: async (email, password) => {
+    const epoch = ++authEpoch
     if (isSupabaseMode) {
       const profile = await signInWithPassword(supabaseAuthClient, email, password)
-      set({ ...profile })
+      if (epoch === authEpoch) set({ ...profile })
       return
     }
 
@@ -128,14 +145,17 @@ export const useAuth = create<AuthState>()((set, get) => ({
       role: 'player',
       handle: email.split('@')[0],
     }
-    set(next)
-    saveWorkspaceAuth(next)
+    if (epoch === authEpoch) {
+      set(next)
+      saveWorkspaceAuth(next)
+    }
   },
 
   signUp: async (email, password, handle) => {
+    const epoch = ++authEpoch
     if (isSupabaseMode) {
       const result = await signUpWithPassword(supabaseAuthClient, email, password, handle)
-      set({ ...result.profile })
+      if (epoch === authEpoch) set({ ...result.profile })
       return result.needsConfirmation ? 'confirm-email' : 'signed-in'
     }
 
@@ -145,19 +165,26 @@ export const useAuth = create<AuthState>()((set, get) => ({
       role: 'player',
       handle: handle ?? email.split('@')[0],
     }
-    set(next)
-    saveWorkspaceAuth(next)
+    if (epoch === authEpoch) {
+      set(next)
+      saveWorkspaceAuth(next)
+    }
     return 'signed-in'
   },
 
   signOut: async () => {
+    const epoch = ++authEpoch
     try {
       if (isSupabaseMode) await supabaseSignOut(supabaseAuthClient)
     } finally {
       // Always clear local state: a network error must not leave the UI
       // claiming the user is still signed in after their session is gone.
-      set({ ...emptyAuth })
-      saveWorkspaceAuth(emptyAuth)
+      if (epoch === authEpoch) {
+        set({ ...emptyAuth })
+        saveWorkspaceAuth(emptyAuth)
+      }
+      // A different account must not inherit cached account-scoped queries.
+      queryClient.clear()
     }
   },
 
