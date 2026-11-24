@@ -599,3 +599,70 @@ test.describe('Room details and receipts', () => {
     await expect(page.getByRole('button', { name: 'Copy join link' })).toBeDisabled()
   })
 })
+
+test.describe('Account settings', () => {
+  const playerSession = { playerId: 'p_you', email: 'you@tretmax.local', role: 'player', handle: 'KampalaKid' }
+
+  test('player can save privacy, request verification and export data', async ({ page }) => {
+    test.slow()
+    await page.addInitScript((session) => {
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify(session))
+    }, playerSession)
+    await page.goto('/')
+
+    await page.getByRole('button', { name: 'Open account menu' }).click()
+    await page.getByRole('menuitem', { name: 'Account settings' }).click()
+    // SettingsPage is a lazy chunk; parallel workers can exceed the 5s default.
+    await expect(page.getByRole('heading', { name: 'Account settings' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText(
+      'No password is stored in the local workspace. Use Supabase mode to change credentials.',
+    )).toBeVisible()
+
+    await page.getByLabel('Who can see my profile').selectOption('private')
+    await page.getByLabel('Hide my stats').check()
+    await page.getByRole('button', { name: 'Save privacy settings' }).click()
+    await expect(page.getByRole('status')).toHaveText('Privacy settings saved')
+
+    await page.getByLabel('Proof reference').fill('Student ID ref STD-42')
+    await page.getByRole('button', { name: 'Submit verification request' }).click()
+    await expect(page.getByRole('status')).toHaveText('Verification request submitted')
+    await expect(page.getByRole('button', { name: 'Submit verification request' })).toBeDisabled()
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export my data (JSON)' }).click()
+    expect((await downloadPromise).suggestedFilename()).toBe('tretmax-my-data.json')
+
+    await page.getByRole('button', { name: 'Open account menu' }).click()
+    await page.getByRole('menuitem', { name: 'Dashboard' }).click()
+    await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible({ timeout: 15_000 })
+    for (const label of [
+      'Complete your profile', 'Join or create a team', 'Register for a tournament', 'Check in',
+    ]) {
+      await expect(page.getByRole('link', { name: label })).toBeVisible()
+    }
+    await expect(page.getByRole('button', { name: 'Hide checklist' })).toBeVisible()
+  })
+
+  test('operator reviews a pending verification request from the players screen', async ({ page }) => {
+    test.slow()
+    await page.addInitScript(() => {
+      localStorage.setItem('tretmax:auth:v1', JSON.stringify({
+        playerId: 'p_you', email: 'operator@tretmax.local', role: 'admin', handle: 'Operator',
+      }))
+      localStorage.setItem('tretmax:demo-state:v1', JSON.stringify({
+        verificationRequests: [{
+          id: 'vr_e2e', playerId: 'p_2', proofNote: 'Student ref E2E-42',
+          status: 'pending', submittedAt: '2026-11-24T00:00:00.000Z',
+        }],
+      }))
+    })
+    await page.goto('/admin/players')
+
+    await expect(page.getByRole('heading', { name: 'Verification requests' })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Student ref E2E-42')).toBeVisible()
+    await page.getByLabel('Review note').fill('Registry checked')
+    await page.getByRole('button', { name: 'Approve' }).click()
+    await expect(page.getByText('Student ref E2E-42')).toHaveCount(0)
+    await expect(page.locator('[data-admin-screen="players"]')).toContainText('Verification request reviewed.')
+  })
+})

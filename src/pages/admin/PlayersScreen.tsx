@@ -1,20 +1,39 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Search, Users } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
-import { AdminPanel } from '@/components/admin/AdminPrimitives'
-import { Badge, EmptyState } from '@/components/ui/primitives'
-import { formatNumber } from '@/lib/utils'
+import { formatDate, formatNumber } from '@/lib/utils'
+import { useAuth } from '@/store/useAuth'
+import { AdminPanel, ActionMessage } from '@/components/admin/AdminPrimitives'
+import { Badge, Button, EmptyState } from '@/components/ui/primitives'
+import type { VerificationStatus } from '@/types'
 
-/** Player management view: identity and ranking read-only, with team context. */
+/** Player management view: identity, ranking read-only, with verification review. */
 export function PlayersScreen() {
+  const { playerId } = useAuth()
+  const queryClient = useQueryClient()
   const { data: players } = useQuery({ queryKey: queryKeys.players, queryFn: repository.getPlayers })
+  const { data: requests = [] } = useQuery({
+    queryKey: queryKeys.verificationRequests('pending'),
+    queryFn: () => repository.getVerificationRequests('pending'),
+  })
   const [search, setSearch] = useState('')
+  const [notes, setNotes] = useState<Record<string, string>>({})
   const needle = search.trim().toLowerCase()
   const visible = (players ?? []).filter((player) =>
     `${player.handle} ${player.displayName} ${player.city} ${player.mainGame}`.toLowerCase().includes(needle),
   )
+  const handleFor = (id: string) => players?.find((player) => player.id === id)?.handle ?? id
+
+  const review = useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: Exclude<VerificationStatus, 'pending'> }) =>
+      repository.reviewVerificationRequest(id, decision, notes[id] ?? '', playerId!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['verification-requests'] })
+      queryClient.invalidateQueries({ queryKey: queryKeys.players })
+    },
+  })
 
   return (
     <div className="space-y-6" data-admin-screen="players">
@@ -67,6 +86,59 @@ export function PlayersScreen() {
               </tbody>
             </table>
           </div>
+        )}
+      </AdminPanel>
+
+      <AdminPanel
+        title="Verification requests"
+        subtitle="Text-proof references awaiting an organiser decision"
+        action={<span className="chip border-violet/30 text-violet">{requests.length} pending</span>}
+      >
+        <ActionMessage
+          message={review.isSuccess ? 'Verification request reviewed.' : null}
+          error={review.isError ? (review.error as Error).message : null}
+        />
+        {requests.length === 0 ? (
+          <p className="py-6 text-center text-xs text-white/40">No verification requests are pending.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {requests.map((request) => (
+              <li key={request.id} className="grid gap-4 py-4 lg:grid-cols-[1.2fr_2fr_auto]" data-verification-request={request.id}>
+                <div>
+                  <p className="text-xs font-semibold text-text">@{handleFor(request.playerId)}</p>
+                  <p className="text-[11px] text-muted">Submitted {formatDate(request.submittedAt)}</p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+                  <p className="text-xs leading-relaxed text-text">{request.proofNote}</p>
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-medium text-white/55">Review note</span>
+                    <input
+                      className="field"
+                      value={notes[request.id] ?? ''}
+                      onChange={(event) => setNotes({ ...notes, [request.id]: event.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Button
+                    size="sm"
+                    disabled={!notes[request.id]?.trim() || review.isPending}
+                    onClick={() => review.mutate({ id: request.id, decision: 'approved' })}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={!notes[request.id]?.trim() || review.isPending}
+                    onClick={() => review.mutate({ id: request.id, decision: 'rejected' })}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
         )}
       </AdminPanel>
     </div>

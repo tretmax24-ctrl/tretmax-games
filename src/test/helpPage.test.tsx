@@ -60,6 +60,23 @@ describe('Help centre', () => {
     expect(screen.getAllByText('Evidence is text-only in this release', { exact: false })).toHaveLength(2)
   })
 
+  it('points account answers to settings and explains local vs Supabase credentials', () => {
+    renderHelp()
+
+    for (const text of [
+      '/settings',
+      'privacy',
+      'verification',
+      'export',
+      'delete',
+      'local workspace',
+      'Supabase mode',
+    ]) {
+      expect(screen.getAllByText(text, { exact: false }).length, `missing account answer text: ${text}`)
+        .toBeGreaterThan(0)
+    }
+  })
+
   it('filters FAQ entries by question or answer text', () => {
     renderHelp()
     const search = screen.getByRole('searchbox', { name: 'Search help answers' })

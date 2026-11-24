@@ -73,6 +73,7 @@ interface AuthState extends PersistedAuth {
   signUp: (email: string, password: string, handle?: string) => Promise<'signed-in' | 'confirm-email'>
   signOut: () => Promise<void>
   updateHandle: (handle: string) => void
+  setEmail: (email: string) => void
 }
 
 let listenerStarted = false
@@ -162,6 +163,12 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   updateHandle: (handle) => {
     set({ handle })
+    saveWorkspaceAuth(toPersisted(get()))
+  },
+
+  /** Credentials are never persisted; only the current email is mirrored. */
+  setEmail: (email) => {
+    set({ email })
     saveWorkspaceAuth(toPersisted(get()))
   },
 }))

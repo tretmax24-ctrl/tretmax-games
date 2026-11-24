@@ -39,7 +39,8 @@ function fakeClient(options: {
     auth: {
       signInWithPassword: vi.fn(async () => ({ data: { user, session: { access_token: 'token' } }, error: null })),
       signUp: vi.fn(async () => ({ data: { user, session: options.session ?? null }, error: null })),
-      signOut: vi.fn(async () => ({ error: null })),
+      updateUser: vi.fn(async () => ({ error: null })),
+      signOut: vi.fn(async (_input?: { scope?: 'global' | 'others' | 'local' }) => ({ error: null })),
       getUser: vi.fn(async () => ({ data: { user }, error: null })),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     },

@@ -1,5 +1,6 @@
 import type { Repository } from './repository'
 import { supabase } from '@/lib/supabase'
+import { isValidHandle, normaliseHandle, ownDataCsv, validateSocialLinks } from '@/lib/accountSettings'
 import { auditToCsv, auditToJson, filterAudit } from '@/lib/auditExport'
 import { findRefereeConflicts as checkRefereeConflicts } from '@/lib/conflicts'
 import { getLocalAvatar, setLocalAvatar } from '@/lib/localAvatar'
@@ -33,6 +34,7 @@ import type {
   Match,
   MatchParticipant,
   MatchStatus,
+  OnboardingProgress,
   Player,
   PlayerStats,
   RefereeConflict,
@@ -55,12 +57,14 @@ import type {
   TournamentFilters,
   TournamentStatus,
   UpdateTournamentInput,
+  VerificationRequest,
 } from '@/types'
 
 type Row = Record<string, any>
 
 interface QueryError {
   message: string
+  code?: string
 }
 
 interface QueryResult<T> {
@@ -122,7 +126,7 @@ export const asClient = (client: typeof supabase): RepositoryClient => {
         const user = data.user
         return {
           data: user ? { id: user.id, ...(user.email ? { email: user.email } : {}) } : null,
-          error: error ? { message: error.message } : null,
+          error: error ? { message: error.message, code: (error as { code?: string }).code } : null,
         }
       },
     },
@@ -463,6 +467,13 @@ export const mapPlayer = (row: Row, context: PlayerContext): Player => {
       })
       .filter((item): item is Achievement => Boolean(item)),
     teamIds: (context.teams.get(row.id) ?? []).map((item) => item.team_id),
+    privacy: {
+      profileVisibility: row.profile_visibility ?? 'public',
+      hideStats: Boolean(row.hide_stats),
+      hideFromSearch: Boolean(row.hide_from_search),
+    },
+    socialLinks: Array.isArray(row.social_links) ? validateSocialLinks(row.social_links) : [],
+    ...(row.deleted_at ? { deletedAt: row.deleted_at } : {}),
   }
 }
 
@@ -474,6 +485,26 @@ export const mapNotification = (row: Row): AppNotification => ({
   createdAt: row.created_at,
   read: Boolean(row.read),
   ...(row.invitation_id ? { invitationId: row.invitation_id } : {}),
+})
+
+export const mapVerificationRequest = (row: Row): VerificationRequest => ({
+  id: row.id,
+  playerId: row.player_id,
+  proofNote: row.proof_note,
+  status: row.status,
+  submittedAt: row.submitted_at,
+  ...(row.reviewed_at ? { reviewedAt: row.reviewed_at } : {}),
+  ...(row.review_note ? { reviewNote: row.review_note } : {}),
+  ...(row.reviewer_id ? { reviewerId: row.reviewer_id } : {}),
+})
+
+export const mapOnboardingProgress = (row: Row): OnboardingProgress => ({
+  playerId: row.player_id,
+  profileCompleted: Boolean(row.profile_completed),
+  teamJoined: Boolean(row.team_joined),
+  tournamentEntered: Boolean(row.tournament_entered),
+  checkedIn: Boolean(row.checked_in),
+  updatedAt: row.updated_at,
 })
 
 export const mapTeamInvitation = (row: Row): TeamInvitation => ({
@@ -964,7 +995,10 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
 
     async updatePlayer(id, patch) {
       const columns: Record<string, unknown> = {}
-      if (patch.handle !== undefined) columns.handle = patch.handle
+      if (patch.handle !== undefined) {
+        if (!(await this.isHandleAvailable(patch.handle, id))) throw new Error('That handle is already taken.')
+        columns.handle = patch.handle
+      }
       if (patch.displayName !== undefined) columns.display_name = patch.displayName
       if (patch.bio !== undefined) columns.bio = patch.bio
       if (patch.city !== undefined) columns.city = patch.city
@@ -975,9 +1009,32 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       if (patch.avatarUrl !== undefined) setLocalAvatar(id, patch.avatarUrl)
       if (patch.mainGame !== undefined) columns.main_game = patch.mainGame
       if (patch.verified !== undefined) columns.verified = patch.verified
+      if (patch.privacy !== undefined) {
+        columns.profile_visibility = patch.privacy.profileVisibility
+        columns.hide_stats = patch.privacy.hideStats
+        columns.hide_from_search = patch.privacy.hideFromSearch
+      }
+      if (patch.socialLinks !== undefined) columns.social_links = validateSocialLinks(patch.socialLinks)
 
       if (Object.keys(columns).length > 0) {
-        requireMutation(await client.from('players').update(columns).eq('id', id))
+        try {
+          requireMutation(await client.from('players').update(columns).eq('id', id))
+        } catch (error) {
+          if (columns.handle !== undefined && (error as { message?: string }).message?.includes('duplicate key')) {
+            throw new Error('That handle is already taken.')
+          }
+          throw error
+        }
+      }
+      if (patch.gameIds !== undefined) {
+        requireMutation(await client.from('player_game_ids').delete().eq('player_id', id))
+        if (patch.gameIds.length > 0) {
+          requireMutation(await client.from('player_game_ids').insert(patch.gameIds.map((item) => ({
+            player_id: id,
+            game_id: item.gameId,
+            identifier: item.identifier,
+          }))))
+        }
       }
       const updated = await this.getPlayer(id)
       if (!updated) throw new Error('Player not found')
@@ -2177,6 +2234,156 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
       const row = requireOne({ data: result.data ?? null, error: null })
       if (!row) throw new Error('Reminder not found')
       return mapScheduledReminder(row)
+    },
+
+    async isHandleAvailable(handle, excludePlayerId) {
+      const wanted = normaliseHandle(handle ?? '')
+      if (!isValidHandle(wanted)) return false
+      const exclude = excludePlayerId ?? await actingPlayerId()
+      const exact = requireRows(await client.from('players').select('id,handle').eq('handle', wanted))
+      const catalogue = requireRows(await client.from('players').select('id,handle'))
+      const taken = [...exact, ...catalogue].some((row) =>
+        row.id !== exclude && normaliseHandle(String(row.handle)) === wanted,
+      )
+      return !taken && !wanted.startsWith('deleted-')
+    },
+
+    async getVerificationRequests(status) {
+      let query = client.from('verification_requests').select('*')
+      if (status) query = query.eq('status', status)
+      const rows = requireRows(await query.order('submitted_at', { ascending: false }))
+      return rows.map(mapVerificationRequest)
+    },
+
+    async submitVerificationRequest(playerId, proofNote) {
+      const note = proofNote.trim()
+      if (!note) throw new Error('Add a proof reference before submitting')
+      if (await actingPlayerId() !== playerId) {
+        throw new Error('Verification requests can only be submitted for your own player')
+      }
+      const pending = requireRows(await client.from('verification_requests').select('id')
+        .eq('player_id', playerId).eq('status', 'pending'))
+      if (pending.length > 0) throw new Error('A verification request is already pending')
+
+      const id = uid('vr')
+      requireMutation(await client.from('verification_requests').insert({
+        id,
+        player_id: playerId,
+        proof_note: note,
+        status: 'pending',
+        submitted_at: new Date().toISOString(),
+        reviewed_at: null,
+        review_note: null,
+        reviewer_id: null,
+      }))
+      const row = requireOne(await client.from('verification_requests').select('*').eq('id', id).maybeSingle())
+      if (!row) throw new Error('Verification request not found')
+      // Audit and player notification are written by trusted triggers in 0016.
+      return mapVerificationRequest(row)
+    },
+
+    async reviewVerificationRequest(id, decision, reviewNote, reviewerId) {
+      const note = reviewNote.trim()
+      if (!note) throw new Error('Add a review note before deciding')
+      const current = requireOne(await client.from('verification_requests').select('*').eq('id', id).maybeSingle())
+      if (!current) throw new Error('Verification request not found')
+      if (current.status !== 'pending') throw new Error('Only pending requests can be reviewed')
+      if (await actingPlayerId() !== reviewerId) {
+        throw new Error('Reviewer must be the signed-in organiser')
+      }
+
+      requireAffectedRows(await client.from('verification_requests').update({
+        status: decision,
+        reviewed_at: new Date().toISOString(),
+        review_note: note,
+        reviewer_id: reviewerId,
+      }).eq('id', id).select('id'), 'Only an organiser can review verification requests')
+      const row = requireOne(await client.from('verification_requests').select('*').eq('id', id).maybeSingle())
+      if (!row) throw new Error('Verification request not found')
+      return mapVerificationRequest(row)
+    },
+
+    async exportOwnData(playerId, format) {
+      const [player, teams, notifications, matches, tournaments, requests] = await Promise.all([
+        this.getPlayer(playerId),
+        this.getTeams(),
+        this.getNotifications(),
+        this.getMatches(),
+        this.getTournaments(),
+        client.from('verification_requests').select('*').eq('player_id', playerId),
+      ])
+      if (!player) throw new Error('Player not found')
+      const { deletedAt: _deletedAt, ...visiblePlayer } = player
+      const data = {
+        player: visiblePlayer,
+        teams: teams.filter((team) => team.memberIds.includes(playerId) || team.captainId === playerId),
+        registrations: tournaments
+          .filter((event) => event.registeredPlayerIds.includes(playerId))
+          .map((event) => ({ tournamentId: event.id, status: 'registered' })),
+        checkedIn: tournaments
+          .filter((event) => event.checkedInPlayerIds.includes(playerId))
+          .map((event) => event.id),
+        notifications: notifications.filter((item) =>
+          !(item as AppNotification & { playerId?: string }).playerId ||
+          (item as AppNotification & { playerId?: string }).playerId === playerId,
+        ),
+        matches: matches.filter((match) =>
+          match.a?.id === playerId || match.b?.id === playerId || match.submittedBy === playerId,
+        ),
+        verificationRequests: requireRows(requests).filter((row) => row.player_id === playerId)
+          .map(mapVerificationRequest),
+      }
+      return format === 'csv' ? ownDataCsv(data) : JSON.stringify(data, null, 2)
+    },
+
+    async requestAccountDeletion(playerId, confirmation) {
+      if (confirmation !== 'DELETE') throw new Error('Type DELETE to confirm')
+      requireAffectedRows(await client.from('players').update({ deleted_at: new Date().toISOString() })
+        .eq('id', playerId).select('id'), 'You cannot delete this account')
+      // The 0017 trigger anonymises the player row, removes player_game_ids,
+      // clears notification text and writes the audit from NEW. The auth user
+      // row is deliberately retained; no privileged Auth admin call exists.
+    },
+
+    async getOnboardingProgress(playerId) {
+      const row = requireOne(await client.from('onboarding_progress').select('*').eq('player_id', playerId).maybeSingle())
+      if (row) return mapOnboardingProgress(row)
+
+      const [player, teams, tournaments] = await Promise.all([
+        this.getPlayer(playerId), this.getTeams(), this.getTournaments(),
+      ])
+      return {
+        playerId,
+        profileCompleted: Boolean(player?.displayName.trim() && player.bio.trim()),
+        teamJoined: Boolean(player?.teamIds.length || teams.some((team) => team.memberIds.includes(playerId))),
+        tournamentEntered: tournaments.some((event) => event.registeredPlayerIds.includes(playerId)),
+        checkedIn: tournaments.some((event) => event.checkedInPlayerIds.includes(playerId)),
+        updatedAt: new Date().toISOString(),
+      }
+    },
+
+    async setOnboardingStep(playerId, step, done) {
+      const current = await this.getOnboardingProgress(playerId)
+      const next: OnboardingProgress = {
+        ...current,
+        [step]: done,
+        updatedAt: new Date().toISOString(),
+      }
+      const payload = {
+        player_id: playerId,
+        profile_completed: next.profileCompleted,
+        team_joined: next.teamJoined,
+        tournament_entered: next.tournamentEntered,
+        checked_in: next.checkedIn,
+        updated_at: next.updatedAt,
+      }
+      const existing = requireRows(await client.from('onboarding_progress').select('player_id').eq('player_id', playerId))
+      if (existing[0]) {
+        requireMutation(await client.from('onboarding_progress').update(payload).eq('player_id', playerId))
+      } else {
+        requireMutation(await client.from('onboarding_progress').insert(payload))
+      }
+      return next
     },
   }
 }

@@ -27,6 +27,7 @@ import {
   StatusChip,
 } from '@/components/ui/primitives'
 import { AnimatedNumber, PageTransition } from '@/components/motion/Motion'
+import { OnboardingChecklist } from '@/components/onboarding/OnboardingChecklist'
 
 export function DashboardPage() {
   const { playerId, handle } = useAuth()
@@ -122,6 +123,7 @@ export function DashboardPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="mb-6"><OnboardingChecklist /></div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {kpis.map((kpi) => {
             const Icon = kpi.icon

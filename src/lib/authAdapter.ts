@@ -53,7 +53,8 @@ export interface AuthClient {
       password: string
       options?: { data?: Record<string, unknown> }
     }): PromiseLike<AuthResponse>
-    signOut(): PromiseLike<{ error: QueryError | null }>
+    updateUser(input: { email?: string; password?: string }): PromiseLike<{ error: QueryError | null }>
+    signOut(input?: { scope?: 'global' | 'others' | 'local' }): PromiseLike<{ error: QueryError | null }>
     getUser(): PromiseLike<{ data: { user: AuthUser | null }; error: QueryError | null }>
     onAuthStateChange(
       callback: (event: string, session: { user: AuthUser } | null) => void,
@@ -132,6 +133,21 @@ const userEmail = (user: AuthUser, fallback: string): string => user.email ?? fa
 
 export async function signOut(client: AuthClient): Promise<void> {
   const result = await client.auth.signOut()
+  throwIfError(result.error)
+}
+
+export async function changeEmail(client: AuthClient, email: string): Promise<void> {
+  const result = await client.auth.updateUser({ email })
+  throwIfError(result.error)
+}
+
+export async function changePassword(client: AuthClient, password: string): Promise<void> {
+  const result = await client.auth.updateUser({ password })
+  throwIfError(result.error)
+}
+
+export async function signOutOtherDevices(client: AuthClient): Promise<void> {
+  const result = await client.auth.signOut({ scope: 'others' })
   throwIfError(result.error)
 }
 

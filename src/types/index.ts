@@ -86,6 +86,46 @@ export interface Player {
   achievements: Achievement[]
   teamIds: string[]
   mainGame: GameId
+  privacy?: PrivacySettings
+  socialLinks?: SocialLink[]
+  deletedAt?: string
+}
+
+export type ProfileVisibility = 'public' | 'friends' | 'private'
+
+/** Visibility options are phrased as team mates; no friendship graph exists. */
+export interface PrivacySettings {
+  profileVisibility: ProfileVisibility
+  hideStats: boolean
+  hideFromSearch: boolean
+}
+
+export interface SocialLink {
+  label: string
+  url: string
+}
+
+export type VerificationStatus = 'pending' | 'approved' | 'rejected'
+
+/** `proofNote` is a text reference only; identity documents are not uploaded. */
+export interface VerificationRequest {
+  id: string
+  playerId: string
+  proofNote: string
+  status: VerificationStatus
+  submittedAt: string
+  reviewedAt?: string
+  reviewNote?: string
+  reviewerId?: string
+}
+
+export interface OnboardingProgress {
+  playerId: string
+  profileCompleted: boolean
+  teamJoined: boolean
+  tournamentEntered: boolean
+  checkedIn: boolean
+  updatedAt: string
 }
 
 export interface Team {
@@ -261,6 +301,7 @@ export type NotificationType =
   | 'dispute'
   | 'announcement'
   | 'reminder'
+  | 'verification'
 
 /* ---------------- Rooms, receipts and reminders ---------------- */
 

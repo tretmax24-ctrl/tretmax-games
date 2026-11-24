@@ -12,6 +12,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  Settings,
   Swords,
   Trophy,
   X,
@@ -211,6 +212,7 @@ function UserMenu() {
             {[
               { to: '/dashboard', label: 'Dashboard', icon: Gamepad2 },
               { to: '/profile', label: 'My profile', icon: CircleUserRound },
+              { to: '/settings', label: 'Account settings', icon: Settings },
               { to: '/teams', label: 'My teams', icon: Swords },
               { to: '/notifications', label: 'Notifications', icon: Bell },
             ].map(({ to, label, icon: Icon }) => (

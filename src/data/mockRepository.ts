@@ -11,6 +11,7 @@ import {
   disputes as seedDisputes,
   resultSubmissions as seedSubmissions,
 } from './fixtures/admin'
+import { isValidHandle, normaliseHandle, ownDataCsv, validateSocialLinks } from '@/lib/accountSettings'
 import { auditToCsv, auditToJson, filterAudit } from '@/lib/auditExport'
 import { findRefereeConflicts as checkRefereeConflicts } from '@/lib/conflicts'
 import { buildPlayerLeaderboard } from '@/lib/ranking'
@@ -33,6 +34,7 @@ import type {
   Dispute,
   JoinDetails,
   Match,
+  OnboardingProgress,
   MatchParticipant,
   MatchStatus,
   Player,
@@ -54,6 +56,7 @@ import type {
   Tournament,
   TournamentStatus,
   UpdateTournamentInput,
+  VerificationRequest,
 } from '@/types'
 
 const STORAGE_KEY = 'tretmax:demo-state:v1'
@@ -130,6 +133,9 @@ interface PersistedState {
   checkInReceipts: CheckInReceipt[]
   reminderPreferences: ReminderPreference[]
   scheduledReminders: ScheduledReminder[]
+  verificationRequests: VerificationRequest[]
+  onboardingProgress: OnboardingProgress[]
+  deletedPlayerIds: string[]
 }
 
 const seedMemberships = (): TeamMembership[] => seedTeams.flatMap((team) =>
@@ -167,6 +173,9 @@ const defaultState = (): PersistedState => ({
   checkInReceipts: [],
   reminderPreferences: [],
   scheduledReminders: [],
+  verificationRequests: [],
+  onboardingProgress: [],
+  deletedPlayerIds: [],
 })
 
 function loadState(): PersistedState {
@@ -445,6 +454,63 @@ function syncBrackets(state: PersistedState) {
   state.bracketPatches = patches
 }
 
+const ONBOARDING_STEPS = ['profileCompleted', 'teamJoined', 'tournamentEntered', 'checkedIn'] as const
+
+/** First read reflects existing behaviour; explicit updates are then authoritative. */
+function deriveOnboardingProgress(state: PersistedState, playerId: string): OnboardingProgress {
+  const player = hydratePlayers(state).find((item) => item.id === playerId)
+  const tournaments = hydrateTournaments(state)
+  const explicit = state.onboardingProgress.find((item) => item.playerId === playerId)
+  const derived: OnboardingProgress = {
+    playerId,
+    profileCompleted: Boolean(player?.displayName?.trim() && player?.bio?.trim()),
+    teamJoined: Boolean(player?.teamIds.length || state.teams.some((team) => team.memberIds.includes(playerId))),
+    tournamentEntered: Boolean(
+      Object.values(state.registrations).some((ids) => ids.includes(playerId)) ||
+      tournaments.some((event) => event.registeredPlayerIds.includes(playerId)),
+    ),
+    checkedIn: Boolean(
+      Object.values(state.checkIns).some((ids) => ids.includes(playerId)) ||
+      tournaments.some((event) => event.checkedInPlayerIds.includes(playerId)),
+    ),
+    updatedAt: new Date().toISOString(),
+  }
+  return explicit ? { ...derived, ...explicit } : derived
+}
+
+function ownExportData(state: PersistedState, playerId: string) {
+  const player = hydratePlayers(state).find((item) => item.id === playerId)
+  if (!player) throw new Error('Player not found')
+  const { deletedAt: _deletedAt, ...visiblePlayer } = player
+  const tournaments = hydrateTournaments(state)
+  const registrations = tournaments
+    .filter((event) => (state.registrations[event.id] ?? event.registeredPlayerIds).includes(playerId))
+    .map((event) => ({ tournamentId: event.id, status: 'registered' }))
+  const checkedIn = tournaments
+    .filter((event) => (state.checkIns[event.id] ?? event.checkedInPlayerIds).includes(playerId))
+    .map((event) => event.id)
+  const teamIds = new Set(state.teams
+    .filter((team) => team.memberIds.includes(playerId) || team.captainId === playerId)
+    .map((team) => team.id))
+
+  return {
+    player: visiblePlayer,
+    teams: state.teams.filter((team) => teamIds.has(team.id)).map((team) => clone(team)),
+    registrations,
+    checkedIn,
+    notifications: clone(state.notifications).filter((item) =>
+      !(item as AppNotification & { playerId?: string }).playerId ||
+      (item as AppNotification & { playerId?: string }).playerId === playerId,
+    ),
+    matches: clone(state.matches).filter((match) =>
+      [match.a?.id, match.b?.id, match.submittedBy].includes(playerId) ||
+      (match.a?.isTeam === false && match.a?.id === playerId) ||
+      (match.b?.isTeam === false && match.b?.id === playerId),
+    ),
+    verificationRequests: clone(state.verificationRequests).filter((item) => item.playerId === playerId),
+  }
+}
+
 export const mockRepository: Repository = {
   async getGames() {
     await sleep(LATENCY / 2)
@@ -536,7 +602,7 @@ export const mockRepository: Repository = {
 
   async getPlayers() {
     await sleep(LATENCY / 2)
-    return hydratePlayers(loadState())
+    return hydratePlayers(loadState()).filter((player) => !player.deletedAt)
   },
 
   async getPlayer(id) {
@@ -549,6 +615,10 @@ export const mockRepository: Repository = {
     const state = loadState()
     const player = hydratePlayers(state).find((item) => item.id === id)
     if (!player) throw new Error('Player not found')
+    if (patch.handle !== undefined && !(await mockRepository.isHandleAvailable(patch.handle, id))) {
+      throw new Error('That handle is already taken.')
+    }
+    if (patch.socialLinks !== undefined) validateSocialLinks(patch.socialLinks)
     state.playerPatches[id] = { ...(state.playerPatches[id] ?? {}), ...patch }
     saveState(state)
     return hydratePlayers(state).find((item) => item.id === id)!
@@ -2013,6 +2083,153 @@ export const mockRepository: Repository = {
       saveState(state)
     }
     return clone(reminder)
+  },
+
+  async isHandleAvailable(handle, excludePlayerId = currentActorId()) {
+    const wanted = normaliseHandle(handle ?? '')
+    if (!isValidHandle(wanted)) return false
+    const state = loadState()
+    const deletedHandles = state.deletedPlayerIds.map((id) => `deleted-${shortId(id)}`)
+    if (deletedHandles.includes(wanted)) return false
+    return !hydratePlayers(state).some((player) =>
+      player.id !== excludePlayerId && normaliseHandle(player.handle) === wanted,
+    )
+  },
+
+  async getVerificationRequests(status) {
+    const requests = clone(loadState().verificationRequests)
+    return status ? requests.filter((item) => item.status === status) : requests
+  },
+
+  async submitVerificationRequest(playerId, proofNote) {
+    const note = proofNote.trim()
+    if (!note) throw new Error('Add a proof reference before submitting')
+    const state = loadState()
+    if (!hydratePlayers(state).some((item) => item.id === playerId)) throw new Error('Player not found')
+    if (state.verificationRequests.some((item) => item.playerId === playerId && item.status === 'pending')) {
+      throw new Error('A verification request is already pending')
+    }
+    const request: VerificationRequest = {
+      id: uid('vr'),
+      playerId,
+      proofNote: note,
+      status: 'pending',
+      submittedAt: new Date().toISOString(),
+    }
+    state.verificationRequests.unshift(request)
+    pushAudit(state, {
+      action: 'Verification requested',
+      target: playerId,
+      detail: `${request.id} · ${note}`,
+      tone: 'violet',
+    })
+    saveState(state)
+    await mockRepository.createNotification({
+      playerId,
+      type: 'verification',
+      title: 'Verification request received',
+      body: `Request ${request.id} is pending review.`,
+    })
+    return clone(request)
+  },
+
+  async reviewVerificationRequest(id, decision, reviewNote, reviewerId) {
+    const role = currentActorRole()
+    if (role !== 'admin' && role !== 'owner') {
+      throw new Error('Only an organiser can review verification requests')
+    }
+    const note = reviewNote.trim()
+    if (!note) throw new Error('Add a review note before deciding')
+    const state = loadState()
+    const request = state.verificationRequests.find((item) => item.id === id)
+    if (!request) throw new Error('Verification request not found')
+    if (request.status !== 'pending') throw new Error('Only pending requests can be reviewed')
+
+    request.status = decision
+    request.reviewedAt = new Date().toISOString()
+    request.reviewNote = note
+    request.reviewerId = reviewerId
+    if (decision === 'approved') {
+      state.playerPatches[request.playerId] = {
+        ...(state.playerPatches[request.playerId] ?? {}),
+        verified: true,
+      }
+    }
+    pushAudit(state, {
+      action: decision === 'approved' ? 'Verification approved' : 'Verification rejected',
+      target: request.playerId,
+      detail: `${request.id} · ${note}`,
+      tone: decision === 'approved' ? 'volt' : 'ember',
+    })
+    saveState(state)
+    await mockRepository.createNotification({
+      playerId: request.playerId,
+      type: 'verification',
+      title: decision === 'approved' ? 'Verification approved' : 'Verification rejected',
+      body: `Request ${request.id} was ${decision}. ${note}`,
+    })
+    return clone(request)
+  },
+
+  async exportOwnData(playerId, format) {
+    const data = ownExportData(loadState(), playerId)
+    return format === 'csv' ? ownDataCsv(data) : JSON.stringify(data, null, 2)
+  },
+
+  async requestAccountDeletion(playerId, confirmation) {
+    if (confirmation !== 'DELETE') throw new Error('Type DELETE to confirm')
+    const state = loadState()
+    const player = hydratePlayers(state).find((item) => item.id === playerId)
+    if (!player || player.deletedAt) return
+
+    state.playerPatches[playerId] = {
+      ...(state.playerPatches[playerId] ?? {}),
+      handle: `deleted-${shortId(playerId)}`,
+      bio: '',
+      socialLinks: [],
+      gameIds: [],
+      teamIds: [],
+      avatarUrl: undefined,
+      deletedAt: new Date().toISOString(),
+    }
+    state.teams = state.teams.map((team) => ({
+      ...team,
+      memberIds: team.memberIds.filter((id) => id !== playerId),
+      captainId: team.captainId === playerId ? '' : team.captainId,
+    }))
+    state.teamMemberships = state.teamMemberships.filter((row) => row.playerId !== playerId)
+    state.registrationRecords = state.registrationRecords.filter((row) => row.playerId !== playerId)
+    for (const tournament of hydrateTournaments(state)) {
+      state.registrations[tournament.id] = (state.registrations[tournament.id] ?? tournament.registeredPlayerIds)
+        .filter((id) => id !== playerId)
+      state.checkIns[tournament.id] = (state.checkIns[tournament.id] ?? tournament.checkedInPlayerIds)
+        .filter((id) => id !== playerId)
+    }
+    state.notifications = state.notifications.map((item) => ({ ...item, read: true, body: '' }))
+    pushAudit(state, {
+      action: 'Account deleted',
+      target: playerId,
+      detail: 'Player row anonymised; memberships and registrations removed',
+      tone: 'ember',
+    })
+    state.deletedPlayerIds = [...new Set([...state.deletedPlayerIds, playerId])]
+    saveState(state)
+  },
+
+  async getOnboardingProgress(playerId) {
+    return deriveOnboardingProgress(loadState(), playerId)
+  },
+
+  async setOnboardingStep(playerId, step, done) {
+    if (!ONBOARDING_STEPS.includes(step)) throw new Error('Unknown onboarding step')
+    const state = loadState()
+    const progress = { ...deriveOnboardingProgress(state, playerId), [step]: done, updatedAt: new Date().toISOString() }
+    state.onboardingProgress = [
+      ...state.onboardingProgress.filter((item) => item.playerId !== playerId),
+      progress,
+    ]
+    saveState(state)
+    return clone(progress)
   },
 }
 

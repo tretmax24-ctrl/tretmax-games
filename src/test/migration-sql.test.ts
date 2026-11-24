@@ -707,3 +707,90 @@ describe('Task 8 review regressions', () => {
       .rejects.toThrow('Invalid expiry clock: not-a-date')
   })
 })
+
+describe('Task 9 account migrations', () => {
+  const sql16 = readMigration('0016_account_privacy_verification.sql')
+  const sql17 = readMigration('0017_data_rights_onboarding.sql')
+
+  it('adds guarded privacy columns and a case-insensitive unique handle index in 0016', () => {
+    expect(migrationFiles).toContain('0016_account_privacy_verification.sql')
+    expect(sql16).toContain("profile_visibility text not null default 'public'")
+    expect(sql16).toContain("check (profile_visibility in ('public', 'friends', 'private'))")
+    expect(sql16).toContain('hide_stats boolean not null default false')
+    expect(sql16).toContain('hide_from_search boolean not null default false')
+    expect(sql16).toContain("social_links jsonb not null default '[]'::jsonb")
+    expect(sql16).toContain('create unique index if not exists idx_players_lower_handle')
+    expect(sql16).toContain('on public.players (lower(handle))')
+    expect(sql16).toMatch(/cleanup[^\n]*duplicate seed rows/i)
+    expect(sql16).toContain("'verification'")
+  })
+
+  it('gates verification requests with RLS, grants and audit in 0016', () => {
+    expect(sql16).toContain('create table if not exists public.verification_requests')
+    expect(sql16).toContain("status text not null default 'pending'")
+    expect(sql16).toContain("status in ('pending', 'approved', 'rejected')")
+    expect(sql16).toContain('create unique index if not exists idx_verification_requests_one_pending')
+    expect(sql16).toContain("where status = 'pending'")
+    expect(sql16).toContain('create index if not exists idx_verification_requests_status_submitted')
+    expect(sql16).toContain('alter table public.verification_requests enable row level security')
+    expect(sql16).toContain('create policy "Players read own verification requests"')
+    expect(sql16).toContain('create policy "Players submit own verification requests"')
+    expect(sql16).toContain('create policy "Owners read verification requests"')
+    expect(sql16).toContain('create policy "Owners review verification requests"')
+    expect(sql16).toContain('private.can_manage_staff()')
+    const verificationSql = sql16.slice(
+      sql16.indexOf('create table if not exists public.verification_requests'),
+      sql16.indexOf('create or replace function private.guard_verification_review()'),
+    )
+    expect(verificationSql).not.toContain('for delete')
+    expect(sql16).toContain('revoke delete on public.verification_requests from anon, authenticated')
+    expect(sql16).toContain('grant select, insert on public.verification_requests to authenticated')
+    expect(sql16).toContain('grant all on public.verification_requests to service_role')
+    expect(sql16).not.toMatch(/grant\s+[^\n]*to\s+anon/i)
+    expect(sql16).toContain('create trigger trg_audit_verification_requests')
+    expect(sql16).toContain('create or replace function private.guard_verification_review()')
+    expect(sql16).toContain('private.mark_player_verified_on_approval()')
+    expect(sql16).toContain('create trigger trg_verification_approval')
+    expect(sql16).toContain('private.notify_verification_player()')
+  })
+
+  it('adds soft-delete columns, onboarding grants and audit in 0017', () => {
+    expect(migrationFiles).toContain('0017_data_rights_onboarding.sql')
+    expect(sql17).toContain('alter table public.players add column deleted_at timestamptz')
+    expect(sql17).toContain('alter table public.profiles add column deleted_at timestamptz')
+    expect(sql17).toContain('create table if not exists public.onboarding_progress')
+    expect(sql17).toContain('player_id text primary key references public.players(id)')
+    for (const column of ['profile_completed', 'team_joined', 'tournament_entered', 'checked_in']) {
+      expect(sql17).toContain(`${column} boolean not null default false`)
+    }
+    expect(sql17).toContain('alter table public.onboarding_progress enable row level security')
+    expect(sql17).toContain('create policy "Players read own progress"')
+    expect(sql17).toContain('create policy "Players write own progress"')
+    expect(sql17).toContain('create policy "Owners read progress"')
+    expect(sql17).toContain('grant select, insert, update on public.onboarding_progress to authenticated')
+    expect(sql17).toContain('grant all on public.onboarding_progress to service_role')
+    expect(sql17).not.toMatch(/grant\s+[^\n]*on\s+public\.onboarding_progress[^\n]*to\s+anon/i)
+    expect(sql17).toContain('create trigger trg_audit_onboarding_progress')
+  })
+
+  it('filters deleted players from public reads and anonymises without an avatar column', () => {
+    expect(sql17).toContain('drop policy if exists "Public read players" on public.players')
+    expect(sql17).toContain('create policy "Public read players" on public.players for select')
+    expect(sql17).toContain('deleted_at is null')
+    expect(sql17).toContain('create or replace function private.anonymise_player_on_delete()')
+    expect(sql17).toContain('before update of deleted_at on public.players')
+    expect(sql17).toContain('delete from public.player_game_ids where player_id = old.id')
+    expect(sql17).toContain("'deleted-' || old.id")
+    expect(sql17).toContain('create trigger trg_anonymise_player_on_delete')
+    expect(sql17).toContain('create trigger trg_audit_account_deletion')
+    expect(sql17).not.toContain('avatar_url')
+    expect(sql17).toMatch(/auth user row is deliberately retained/i)
+    expect(sql17).toMatch(/no service-role key/i)
+    const touchesProfiles = sql17.includes("create policy \"Users update own profile\" on public.profiles")
+    if (touchesProfiles) {
+      expect(sql17).toContain('grant update on public.profiles to authenticated')
+    } else {
+      expect(sql17).toMatch(/profile rows are not touched/i)
+    }
+  })
+})

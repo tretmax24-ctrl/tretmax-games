@@ -78,7 +78,12 @@ export const helpTopics: HelpTopic[] = [
       {
         question: 'How do I change my profile picture?',
         answer:
-          'Profile pictures are cropped locally in your browser before they are saved. In Supabase mode they stay on the device and are not uploaded.',
+          'Profile pictures are cropped locally in your browser before they are saved. They stay on the device and are not uploaded.',
+      },
+      {
+        question: 'Where do I manage my account and data?',
+        answer:
+          'Account settings at /settings covers profile privacy, a text-reference verification request, and data export or delete. In the local workspace no password is stored; in Supabase mode you can change credentials and sign out other devices. Deletion is a soft delete that anonymises the player row while retaining the auth user.',
       },
       {
         question: 'Where do I see my alerts?',

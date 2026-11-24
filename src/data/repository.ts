@@ -19,6 +19,7 @@ import type {
   StandingSnapshot,
   LeaderboardEntry,
   Match,
+  OnboardingProgress,
   MatchStatus,
   Player,
   ReminderPreference,
@@ -31,6 +32,8 @@ import type {
   Team,
   UpdateTournamentInput,
   TeamInvitation,
+  VerificationRequest,
+  VerificationStatus,
   TeamMembership,
   TeamStats,
   Tournament,
@@ -180,4 +183,24 @@ export interface Repository {
   scheduleReminders(tournamentId: string): Promise<ScheduledReminder[]>
   getDueReminders(nowIso?: string): Promise<ScheduledReminder[]>
   markReminderSent(id: string): Promise<ScheduledReminder>
+
+  /* Account settings, verification and data rights. All reads stay scoped to
+     the caller through RLS in Supabase mode; mock mode uses session context. */
+  isHandleAvailable(handle: string, excludePlayerId?: string): Promise<boolean>
+  getVerificationRequests(status?: VerificationStatus): Promise<VerificationRequest[]>
+  submitVerificationRequest(playerId: string, proofNote: string): Promise<VerificationRequest>
+  reviewVerificationRequest(
+    id: string,
+    decision: 'approved' | 'rejected',
+    reviewNote: string,
+    reviewerId: string,
+  ): Promise<VerificationRequest>
+  exportOwnData(playerId: string, format: 'json' | 'csv'): Promise<string>
+  requestAccountDeletion(playerId: string, confirmation: string): Promise<void>
+  getOnboardingProgress(playerId: string): Promise<OnboardingProgress>
+  setOnboardingStep(
+    playerId: string,
+    step: 'profileCompleted' | 'teamJoined' | 'tournamentEntered' | 'checkedIn',
+    done: boolean,
+  ): Promise<OnboardingProgress>
 }

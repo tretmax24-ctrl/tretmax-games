@@ -15,6 +15,8 @@ import {
   mapScheduledReminder,
   mapStandingSnapshot,
   mapTournament,
+  mapVerificationRequest,
+  mapOnboardingProgress,
   type RepositoryClient,
 } from '@/data/supabaseRepository'
 
@@ -74,6 +76,8 @@ class FakeQuery {
 
   eq(column: string, value: unknown) {
     this.filters.push({ column, value, op: 'eq' })
+    const last = [...(this.log ?? [])].reverse().find((entry) => entry.table === this.table)
+    if (last) last.ids = [...(last.ids ?? []), value as string]
     return this
   }
 
@@ -1011,5 +1015,174 @@ describe('Supabase repository mapping', () => {
     }))
     await expect(failing.revokeExpiredStaffAssignments())
       .rejects.toThrow('permission denied for schema private')
+  })
+})
+
+describe('Task 9 account settings seam', () => {
+  const playerRow = (overrides: Row = {}): Row => ({
+    id: 'p_you',
+    handle: 'KampalaKid',
+    display_name: 'Brian',
+    avatar_gradient: 'gradient',
+    country: 'Uganda',
+    city: 'Kampala',
+    joined_at: '2025-01-01',
+    bio: 'Bio',
+    verified: false,
+    main_game: 'codm',
+    profile_visibility: 'friends',
+    hide_stats: true,
+    hide_from_search: false,
+    social_links: [{ label: 'Stream', url: 'https://example.com/you' }],
+    ...overrides,
+  })
+
+  it('maps verification and onboarding rows with snake_case columns', () => {
+    expect(mapVerificationRequest({
+      id: 'vr_1', player_id: 'p_you', proof_note: 'Ref 42', status: 'approved',
+      submitted_at: '2026-11-20T10:00:00Z', reviewed_at: '2026-11-21T10:00:00Z',
+      review_note: 'Checked', reviewer_id: 'p_owner',
+    })).toEqual({
+      id: 'vr_1', playerId: 'p_you', proofNote: 'Ref 42', status: 'approved',
+      submittedAt: '2026-11-20T10:00:00Z', reviewedAt: '2026-11-21T10:00:00Z',
+      reviewNote: 'Checked', reviewerId: 'p_owner',
+    })
+
+    expect(mapOnboardingProgress({
+      player_id: 'p_you', profile_completed: true, team_joined: false,
+      tournament_entered: true, checked_in: false, updated_at: '2026-11-24T09:00:00Z',
+    })).toEqual({
+      playerId: 'p_you', profileCompleted: true, teamJoined: false,
+      tournamentEntered: true, checkedIn: false, updatedAt: '2026-11-24T09:00:00Z',
+    })
+  })
+
+  it('maps privacy columns and client-only social links without an avatar column', () => {
+    expect(mapPlayer(playerRow(), {
+      stats: new Map(), gameIds: new Map(), achievementLinks: new Map(), achievements: new Map(), teams: new Map(),
+    })).toMatchObject({
+      privacy: { profileVisibility: 'friends', hideStats: true, hideFromSearch: false },
+      socialLinks: [{ label: 'Stream', url: 'https://example.com/you' }],
+    })
+  })
+
+  it('checks handles case-insensitively through an equality filter', async () => {
+    const log: Operation[] = []
+    const tables: Tables = {
+      profiles: [{ user_id: 'user-1', player_id: 'p_you' }],
+      players: [playerRow(), playerRow({ id: 'p_2', handle: 'TheCueMaster' })],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, { log }))
+
+    expect(await repository.isHandleAvailable('thecuemaster')).toBe(false)
+    expect(log.some((op) => op.table === 'players' && op.ids?.includes('thecuemaster'))).toBe(true)
+    expect(await repository.isHandleAvailable('KAMPALAKID')).toBe(true)
+    expect(await repository.isHandleAvailable('deleted-p2')).toBe(false)
+    expect(await repository.isHandleAvailable('bad!')).toBe(false)
+  })
+
+  it('reads verification requests and onboarding through scoped filters', async () => {
+    const log: Operation[] = []
+    const tables: Tables = {
+      verification_requests: [{
+        id: 'vr_1', player_id: 'p_you', proof_note: 'Ref 42', status: 'pending',
+        submitted_at: '2026-11-20T10:00:00Z',
+      }],
+      onboarding_progress: [{
+        player_id: 'p_you', profile_completed: true, team_joined: true,
+        tournament_entered: true, checked_in: true, updated_at: '2026-11-24T09:00:00Z',
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, { log }))
+
+    expect(await repository.getVerificationRequests('pending')).toMatchObject([
+      { id: 'vr_1', status: 'pending' },
+    ])
+    expect(log.some((op) => op.table === 'verification_requests' && op.ids?.includes('pending'))).toBe(true)
+    expect(await repository.getOnboardingProgress('p_you')).toMatchObject({
+      playerId: 'p_you', profileCompleted: true, checkedIn: true,
+    })
+    expect(log.some((op) => op.table === 'onboarding_progress' && op.ids?.includes('p_you'))).toBe(true)
+  })
+
+  it('submits and reviews verification without cross-player writes', async () => {
+    const log: Operation[] = []
+    const tables: Tables = {
+      profiles: [
+        { user_id: 'user-1', player_id: 'p_owner' },
+        { user_id: 'user-2', player_id: 'p_you' },
+      ],
+      players: [playerRow({ id: 'p_you' }), playerRow({ id: 'p_owner', handle: 'Owner' })],
+      verification_requests: [],
+      notifications: [],
+    }
+    const submitter = createSupabaseRepository(fakeClient(tables, { log, userId: 'user-2' }))
+
+    await expect(submitter.submitVerificationRequest('p_owner', 'Ref')).rejects.toThrow('your own')
+    await expect(submitter.submitVerificationRequest('p_you', '  ')).rejects.toThrow('proof reference')
+    const submitted = await submitter.submitVerificationRequest('p_you', 'Student STD-42')
+    expect(submitted).toMatchObject({ playerId: 'p_you', proofNote: 'Student STD-42', status: 'pending' })
+    expect(log.some((op) => op.table === 'verification_requests' && op.op === 'insert')).toBe(true)
+
+    await expect(submitter.submitVerificationRequest('p_you', 'Again')).rejects
+      .toThrow('A verification request is already pending')
+
+    const reviewer = createSupabaseRepository(fakeClient(tables, { log, userId: 'user-1' }))
+    await expect(reviewer.reviewVerificationRequest(submitted.id, 'approved', '  ', 'p_owner'))
+      .rejects.toThrow('review note')
+    const decided = await reviewer.reviewVerificationRequest(submitted.id, 'approved', 'Confirmed', 'p_owner')
+    expect(decided).toMatchObject({ status: 'approved', reviewNote: 'Confirmed', reviewerId: 'p_owner' })
+    expect(log.some((op) => op.table === 'verification_requests' && op.op === 'update'
+      && op.ids?.includes(submitted.id))).toBe(true)
+  })
+
+  it('deletes only the caller player row and exports only their own rows', async () => {
+    const log: Operation[] = []
+    const tables: Tables = {
+      profiles: [
+        { user_id: 'user-1', player_id: 'p_you' },
+        { user_id: 'user-2', player_id: 'p_2' },
+      ],
+      players: [playerRow({ id: 'p_you' }), playerRow({ id: 'p_2', handle: 'NinjaWanjiku' })],
+      verification_requests: [
+        { id: 'vr_1', player_id: 'p_you', proof_note: 'Mine', status: 'pending', submitted_at: '2026-11-20T10:00:00Z' },
+        { id: 'vr_2', player_id: 'p_2', proof_note: 'Other proof', status: 'pending', submitted_at: '2026-11-20T10:00:00Z' },
+      ],
+      tournament_registrations: [
+        { tournament_id: 't_kraken', player_id: 'p_you', registered_at: '2026-11-20T10:00:00Z' },
+        { tournament_id: 't_kraken', player_id: 'p_2', registered_at: '2026-11-20T10:00:00Z' },
+      ],
+      tournaments: [{
+        id: 't_kraken', game_id: 'codm', title: 'Volt Kraken Clash', description: '',
+        format: 'solo', scope: 'solo', entry_type: 'free', entry_fee: 0, prize_pool: 0,
+        currency: 'UGX', region: 'UG', max_participants: 8, registration_deadline: '2026-11-30T10:00:00Z',
+        start_date: '2026-12-01T10:00:00Z', end_date: '2026-12-01T14:00:00Z', status: 'registering',
+        check_in_required: true, featured: true, rules: [], eligibility: [], gradient: 'g',
+        cover_pattern: 'p', version: 1, updated_at: '2026-11-20T10:00:00Z',
+      }],
+    }
+    const repository = createSupabaseRepository(fakeClient(tables, { log, userId: 'user-1' }))
+
+    const exported = JSON.parse(await repository.exportOwnData('p_you', 'json'))
+    expect(exported.player.id).toBe('p_you')
+    expect(exported.registrations).toHaveLength(1)
+    expect(exported.verificationRequests).toHaveLength(1)
+    expect(JSON.stringify(exported)).not.toContain('Other proof')
+
+    await expect(repository.requestAccountDeletion('p_you', 'delete')).rejects.toThrow('Type DELETE')
+    await repository.requestAccountDeletion('p_you', 'DELETE')
+    expect(log.some((op) => op.table === 'players' && op.op === 'update'
+      && op.ids?.includes('p_you') && !Array.isArray(op.values) && op.values?.deleted_at)).toBe(true)
+    expect(log.some((op) => op.table === 'profiles')).toBe(false)
+  })
+
+  it('persists explicit onboarding steps for the scoped player', async () => {
+    const tables: Tables = { onboarding_progress: [] }
+    const repository = createSupabaseRepository(fakeClient(tables, { userId: 'user-1' }))
+
+    const updated = await repository.setOnboardingStep('p_you', 'checkedIn', true)
+
+    expect(updated).toMatchObject({ playerId: 'p_you', checkedIn: true })
+    expect(tables.onboarding_progress[0]).toMatchObject({ player_id: 'p_you', checked_in: true })
   })
 })

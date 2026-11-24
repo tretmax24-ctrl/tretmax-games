@@ -23,6 +23,7 @@ const StandingsPage = lazy(() => import('@/pages/StandingsPage').then((m) => ({ 
 const LeaderboardsPage = lazy(() => import('@/pages/LeaderboardsPage').then((m) => ({ default: m.LeaderboardsPage })))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
 const ProfilePage = lazy(() => import('@/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const SettingsPage = lazy(() => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 const TeamsPage = lazy(() => import('@/pages/TeamsPage').then((m) => ({ default: m.TeamsPage })))
 const NotificationsPage = lazy(() =>
   import('@/pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
@@ -89,6 +90,7 @@ function AppRoutes() {
           <Route path="/help" element={<HelpPage />} />
           <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
           <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+          <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
           <Route path="/teams" element={<RequireAuth><TeamsPage /></RequireAuth>} />
           <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
           <Route path="/admin/*" element={<RequireAdmin><AdminPage /></RequireAdmin>} />

@@ -52,6 +52,9 @@ describe('role visibility', () => {
     expect(menu.getByText('Owner / Super Admin', { selector: '[data-role-label] *' })).toBeInTheDocument()
     expect(menu.queryByLabelText('Preview role')).toBeNull()
     expect(menu.getByRole('menuitem', { name: 'Operations console' })).toHaveAttribute('href', '/admin/overview')
+    expect(menu.getByRole('menuitem', { name: 'Account settings' })).toHaveAttribute('href', '/settings')
+    expect(within(screen.getByRole('navigation', { name: 'Primary navigation' }))
+      .queryByRole('link', { name: 'Account settings' })).toBeNull()
   })
 
   it('shows role, access level and permissions derived from repository memberships', async () => {
