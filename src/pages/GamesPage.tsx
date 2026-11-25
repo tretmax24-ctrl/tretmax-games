@@ -72,10 +72,10 @@ export function GamesPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line">
+      <section className="border-b border-line bg-canvas">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <Reveal>
-            <StatusChip tone="accent">Game index</StatusChip>
+            <StatusChip>Game index</StatusChip>
             <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
               Competition titles
             </h1>
@@ -86,7 +86,7 @@ export function GamesPage() {
             <GameArtStrip className="mt-8" />
           </Reveal>
 
-          <div className="mt-8 flex flex-wrap items-center gap-2">
+          <div className="mt-8 flex flex-wrap items-center gap-2 rounded-r5 border border-line bg-panel p-2">
             <ListFilter className="mr-1 h-4 w-4 text-muted" aria-hidden="true" />
             {(['all', 'solo', 'team'] as const).map((option) => (
               <button
@@ -94,10 +94,10 @@ export function GamesPage() {
                 onClick={() => setScope(option)}
                 aria-pressed={scope === option}
                 className={cn(
-                  'border px-4 py-2 text-xs font-semibold transition',
+                  'rounded-r4 border border-line px-4 py-2 text-xs font-semibold transition',
                   scope === option
-                    ? 'border-accent/50 bg-accent/10 text-accent'
-                    : 'border-line bg-surface text-muted hover:border-muted hover:text-text',
+                    ? 'bg-surface text-text'
+                    : 'bg-panel text-muted hover:text-text',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 )}
               >
@@ -182,29 +182,36 @@ export function GameDetailPage() {
 
   return (
     <PageTransition>
-      <section className="relative overflow-hidden border-b border-line">
-        <GameArtBackdrop gameId={game.id} eager className="absolute inset-0" />
-        <div className="absolute inset-0 bg-canvas/85" />
-        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-          <Link to="/games" className="mb-8 inline-flex items-center gap-2 text-xs text-muted transition hover:text-accent">
+      <section className="border-b border-line bg-panel">
+        <div className="relative h-28 overflow-hidden border-b border-line">
+          <GameArtBackdrop gameId={game.id} eager className="absolute inset-0" />
+        </div>
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <Link
+            to="/games"
+            className="mb-6 inline-flex items-center gap-2 rounded-r4 text-xs text-muted transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+          >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             All games
           </Link>
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="flex items-center gap-6">
-              <div className="grid h-24 w-24 shrink-0 place-items-center border border-line bg-raised">
+              <div className="grid h-24 w-24 shrink-0 place-items-center rounded-r5 border border-line bg-elevated">
                 <Icon className="h-12 w-12 text-text" strokeWidth={1.6} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="mb-3 flex flex-wrap gap-2">
                   <StatusChip>{game.genre}</StatusChip>
-                  <StatusChip tone="accent">{game.scope === 'both' ? 'Solo and team' : `${game.scope} only`}</StatusChip>
+                  <StatusChip>{game.scope === 'both' ? 'Solo and team' : `${game.scope} only`}</StatusChip>
                 </div>
                 <h1 className="line-clamp-2 font-display text-4xl font-semibold tracking-tight text-text">{game.name}</h1>
-                <p className="mt-2 font-display text-lg" style={{ color: game.accent }}>{game.tagline}</p>
+                <p className="mt-2 font-display text-lg text-muted">{game.tagline}</p>
               </div>
             </div>
-            <Link to={`/tournaments?game=${game.id}`}>
+            <Link
+              to={`/tournaments?game=${game.id}`}
+              className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+            >
               <Button size="lg">
                 Find tournaments
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -217,13 +224,13 @@ export function GameDetailPage() {
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-10">
-            <Panel className="p-6">
+            <Panel className="rounded-r5 border-line bg-panel p-6 shadow-panel">
               <h2 className="font-display text-xl font-semibold text-text">Game brief</h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">{game.description}</p>
               <div className="mt-6 grid gap-3 sm:grid-cols-3">
                 {game.statLabels.map((label) => (
-                  <div key={label} className="border border-line bg-raised p-4">
-                    <p className="text-[10px] uppercase tracking-wider text-muted">Recorded stat</p>
+                  <div key={label} className="rounded-r4 border border-line bg-elevated p-4">
+                    <p className="text-xs text-muted">Recorded stat</p>
                     <p className="mt-1 font-display text-sm font-semibold text-text">{label}</p>
                   </div>
                 ))}
@@ -233,7 +240,7 @@ export function GameDetailPage() {
             <div>
               <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
                 <h2 className="font-display text-xl font-semibold text-text">Published events</h2>
-                <StatusChip tone="accent">{tournaments?.length ?? 0} listed</StatusChip>
+                <StatusChip>{tournaments?.length ?? 0} listed</StatusChip>
               </div>
               {tournamentsLoading ? (
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -249,12 +256,12 @@ export function GameDetailPage() {
               )}
             </div>
 
-            <Panel className="p-6">
+            <Panel className="rounded-r5 border-line bg-panel p-6 shadow-panel">
               <h2 className="font-display text-xl font-semibold text-text">Competition rules</h2>
               <ol className="rules mt-4">
                 {game.rules.map((rule, index) => (
                   <li key={rule} className="flex items-center gap-3 py-3.5 text-sm text-muted">
-                    <span className="grid h-6 w-6 place-items-center bg-accent/10 text-accent">
+                    <span className="grid h-6 w-6 place-items-center rounded-r4 bg-surface text-muted">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                     <span className="flex-1">{rule}</span>
@@ -266,7 +273,7 @@ export function GameDetailPage() {
           </div>
 
           <aside className="space-y-5">
-            <Panel className="p-6">
+            <Panel className="rounded-r5 border-line bg-panel p-6 shadow-panel">
               <h2 className="font-display text-base font-semibold text-text">Game snapshot</h2>
               <div className="mt-4">
                 <DataRow label="Live events" value={<AnimatedNumber value={liveEvents} />} />
@@ -280,10 +287,15 @@ export function GameDetailPage() {
               </div>
             </Panel>
 
-            <Panel className="p-6">
+            <Panel className="rounded-r5 border-line bg-panel p-6 shadow-panel">
               <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
                 <h2 className="font-display text-base font-semibold text-text">Top ranked</h2>
-                <Link to={`/leaderboards?game=${game.id}`} className="text-xs text-accent hover:underline">View all</Link>
+                <Link
+                  to={`/leaderboards?game=${game.id}`}
+                  className="rounded-r4 text-xs text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  View all
+                </Link>
               </div>
               <div className="space-y-3">
                 {topPlayers.map((entry) => {
@@ -294,7 +306,7 @@ export function GameDetailPage() {
                       <span className="numeric w-4 text-xs font-semibold text-muted">{entry.rank}</span>
                       <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="sm" />
                       <span className="min-w-0 flex-1 truncate text-xs font-medium text-text">@{player.handle}</span>
-                      <AnimatedNumber value={entry.rankPoints} className="text-xs font-semibold text-accent" />
+                      <AnimatedNumber value={entry.rankPoints} className="text-xs font-semibold text-text" />
                     </div>
                   )
                 })}
@@ -303,7 +315,7 @@ export function GameDetailPage() {
             </Panel>
 
             {gameTeams.length > 0 && (
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6 shadow-panel">
                 <h2 className="font-display text-base font-semibold text-text">Top teams</h2>
                 <div className="mt-4 space-y-4">
                   {gameTeams.map((team) => (
@@ -323,10 +335,17 @@ export function GameDetailPage() {
               </Panel>
             )}
 
-            <Panel className="flex items-center gap-3 p-5">
-              <Users className="h-5 w-5 text-info" aria-hidden="true" />
+            <Panel className="flex items-center gap-3 rounded-r5 border-line bg-panel p-5 shadow-panel">
+              <Users className="h-5 w-5 text-muted" aria-hidden="true" />
               <p className="text-xs leading-relaxed text-muted">
-                Looking for a squad? <Link to="/teams" className="font-semibold text-accent hover:underline">Browse teams</Link> and find your fit.
+                Looking for a squad?{' '}
+                <Link
+                  to="/teams"
+                  className="rounded-r4 font-semibold text-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Browse teams
+                </Link>{' '}
+                and find your fit.
               </p>
             </Panel>
           </aside>

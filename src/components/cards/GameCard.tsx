@@ -20,14 +20,17 @@ export function GameCard({
   const Icon = gameIcons[game.icon] ?? Activity
 
   return (
-    <HoloCard className="panel h-full overflow-hidden">
-      <Link to={`/games/${game.id}`} className="flex h-full flex-col p-5">
-        <div className="relative mb-5 h-28 overflow-hidden border border-line">
+    <HoloCard className="panel h-full overflow-hidden rounded-r5 border-line bg-panel shadow-panel">
+      <Link
+        to={`/games/${game.id}`}
+        className="flex h-full flex-col rounded-r5 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+      >
+        <div className="relative mb-5 h-28 overflow-hidden rounded-r4 border border-line">
           <GameArtBackdrop gameId={game.id} className="absolute inset-0" />
-          <span className="absolute left-3 top-3 grid h-8 w-8 place-items-center border border-line bg-canvas text-text">
+          <span className="absolute left-3 top-3 grid h-8 w-8 place-items-center rounded-r4 border border-line bg-surface text-text">
             <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </span>
-          <span className="absolute bottom-2 right-3 bg-canvas px-1.5 py-0.5 font-display text-[10px] font-semibold tabular-nums text-text">
+          <span className="absolute bottom-2 right-3 rounded-r4 border border-line bg-surface px-1.5 py-0.5 font-display text-[10px] font-semibold tabular-nums text-text">
             {game.shortName}
           </span>
         </div>
@@ -39,7 +42,7 @@ export function GameCard({
         <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-muted">{game.tagline}</p>
 
         <div className="mt-4 flex flex-wrap gap-2">
-          <StatusChip tone={game.scope === 'both' ? 'accent' : 'neutral'}>
+          <StatusChip>
             {game.scope === 'both' ? 'Solo and team' : `${game.scope} only`}
           </StatusChip>
           <StatusChip>{game.platforms.join(' / ')}</StatusChip>
@@ -69,7 +72,7 @@ export function GamePill({ gameId }: { gameId: string }) {
   if (!game) return null
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-      <span className="h-2 w-2 rounded-full" style={{ background: game.accent }} />
+      <span className="h-2 w-2 rounded-full bg-muted" />
       {game.shortName}
     </span>
   )

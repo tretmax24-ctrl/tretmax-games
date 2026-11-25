@@ -11,9 +11,9 @@ export interface GameArtBackdropProps {
 }
 
 /**
- * Decorative official artwork layer with a gradient fallback and a dark glass
- * scrim. Position it inside a relatively positioned parent; the artwork itself
- * is never announced to assistive technology.
+ * Decorative official artwork layer with its data-provided fallback colour.
+ * Position it inside a relatively positioned parent; the artwork itself is
+ * never announced to assistive technology.
  */
 export function GameArtBackdrop({ gameId, className, eager }: GameArtBackdropProps) {
   const art = getGameArt(gameId)
@@ -23,12 +23,12 @@ export function GameArtBackdrop({ gameId, className, eager }: GameArtBackdropPro
     <div
       data-game-art={gameId}
       aria-hidden="true"
-      className={cn('pointer-events-none relative overflow-hidden', className)}
+      className={cn('pointer-events-none relative overflow-hidden rounded-r4', className)}
     >
       <div
         data-art-fallback=""
         aria-hidden="true"
-        className="absolute inset-0"
+        className="absolute inset-0 rounded-r4"
         style={{ background: gradient }}
       />
       {art && (
@@ -38,14 +38,9 @@ export function GameArtBackdrop({ gameId, className, eager }: GameArtBackdropPro
           aria-hidden="true"
           loading={eager ? 'eager' : 'lazy'}
           decoding="async"
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full rounded-r4 object-cover"
         />
       )}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/40 to-ink-950/10"
-      />
-      <div aria-hidden="true" className="scanlines absolute inset-0 opacity-30" />
     </div>
   )
 }
@@ -56,11 +51,13 @@ export function GameArtStrip({ className }: { className?: string }) {
       {games.map((game) => (
         <div
           key={game.id}
-          className="relative overflow-hidden rounded-xl border border-white/10"
+          className="overflow-hidden rounded-r4 border border-line bg-surface"
         >
-          <GameArtBackdrop gameId={game.id} className="absolute inset-0" />
-          <div className="relative flex h-20 flex-col justify-end p-2.5">
-            <span className="truncate font-display text-[10px] font-bold uppercase tracking-widest text-white/85">
+          <div className="relative h-20">
+            <GameArtBackdrop gameId={game.id} className="absolute inset-0" />
+          </div>
+          <div className="px-2.5 py-1.5">
+            <span className="block truncate text-xs font-semibold text-muted">
               {game.shortName}
             </span>
           </div>

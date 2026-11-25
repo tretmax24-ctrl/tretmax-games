@@ -14,15 +14,18 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
   const status = tournamentStatusCopy[tournament.status]
 
   return (
-    <HoloCard className="panel h-full overflow-hidden">
-      <Link to={`/tournaments/${tournament.id}`} className="flex h-full flex-col">
-        <div className="relative h-36 overflow-hidden border-b border-line">
+    <HoloCard className="panel h-full overflow-hidden rounded-r5 border-line bg-panel shadow-panel">
+      <Link
+        to={`/tournaments/${tournament.id}`}
+        className="flex h-full flex-col rounded-r5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+      >
+        <div className="relative h-36 overflow-hidden rounded-t-r5 border-b border-line">
           <GameArtBackdrop gameId={tournament.gameId} className="absolute inset-0" />
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
             <StatusChip tone={tournamentStatusTone[tournament.status]} dot={tournament.status === 'live'}>
               {status}
             </StatusChip>
-            {tournament.featured && <StatusChip tone="accent">Featured</StatusChip>}
+            {tournament.featured && <StatusChip>Featured</StatusChip>}
           </div>
           <div className="absolute bottom-4 left-4 right-4 flex min-w-0 items-end justify-between gap-2">
             <span className="min-w-0 truncate font-display text-xs font-semibold text-text">{game?.shortName}</span>
@@ -66,7 +69,7 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
               value={tournament.currentParticipants}
               max={tournament.maxParticipants}
               label={`${tournament.title} registration`}
-              tone={full ? 'warning' : tournament.status === 'live' ? 'danger' : 'accent'}
+              tone={full ? 'warning' : tournament.status === 'live' ? 'danger' : 'info'}
             />
           </div>
 
@@ -78,7 +81,7 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
                 <>Entry {formatCurrency(tournament.entryFee, tournament.currency)}</>
               )}
             </span>
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-accent">
+            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-text">
               <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {tournament.status === 'registering' ? `${timeUntil(tournament.registrationDeadline)} left` : 'View event'}
             </span>
