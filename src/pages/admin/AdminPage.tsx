@@ -27,7 +27,7 @@ const TournamentsScreen = lazy(() => import('./TournamentsScreen').then((m) => (
 /** Shared Suspense fallback while a lazily loaded admin module resolves. */
 function ModuleFallback() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
+    <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-muted" role="status">
       Loading module
     </div>
   )
@@ -56,7 +56,7 @@ export function AdminPage() {
   const access = useAccess()
   if (access.loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-white/50" role="status">
+      <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-muted" role="status">
         Checking your access…
       </div>
     )
@@ -77,26 +77,26 @@ export function AdminPage() {
 
   return (
     <PageTransition>
-      <div className="flex min-h-screen flex-col bg-obsidian-950 lg:flex-row">
+      <div className="flex min-h-screen flex-col bg-surface lg:flex-row">
         <AdminRail visibleModules={modules} showLegacy={isOwner} />
         <div className="min-w-0 flex-1 px-4 pb-12 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-          <header className="relative mb-7 border-b border-line pb-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <header className="mb-7 rounded-r5 border border-line bg-panel p-5 shadow-panel">
+            <div className="flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <Badge tone="violet" dot>Command center</Badge>
                   <Badge tone={role.tone}>{role.shortLabel}</Badge>
                   <Badge tone="neutral">{isSupabaseMode ? 'Supabase workspace' : 'Local workspace'}</Badge>
                 </div>
-                <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                <h1 className="font-display text-3xl font-bold tracking-tight text-text sm:text-4xl">
                   Operations overview
                 </h1>
-                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-white/55">
+                <p className="mt-2 max-w-2xl text-xs leading-relaxed text-muted">
                   {isSupabaseMode
                     ? 'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action is written to Supabase with a server-side audit trail.'
                     : 'Monitor tournaments, confirm registrations, review submitted results and triage disputes. Every action is stored in this browser workspace.'}
                 </p>
-                <p data-admin-refreshed-at className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
+                <p data-admin-refreshed-at className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
                   <Clock3 aria-hidden="true" className="h-3 w-3" />
                   {refreshedAt}
                 </p>

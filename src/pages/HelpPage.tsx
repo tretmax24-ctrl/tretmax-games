@@ -11,8 +11,10 @@ const LOCAL_ADMIN_ACCESS_ANSWER =
   `${OWNER_RECOVERY_SNIPPET} Supabase roles are server-assigned; there is no in-app promotion.`
 const SUPABASE_ADMIN_ACCESS_ANSWER =
   'The Admin dashboard is at /admin/overview. Supabase roles are server-assigned; there is no in-app promotion.'
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas'
 const quickLinkClass =
-  'inline-flex items-center rounded-md border border-line bg-surface-raised px-3 py-2 text-xs font-semibold text-accent transition-opacity hover:opacity-90'
+  `inline-flex items-center rounded-r4 border border-line bg-elevated px-3 py-2 text-xs font-semibold text-text transition-opacity hover:opacity-90 ${FOCUS_RING}`
 
 export interface HelpEntry {
   question: string
@@ -150,7 +152,7 @@ export function HelpPage() {
                 <input
                   id="help-search"
                   type="search"
-                  className="field"
+                  className={`field rounded-r4 border-line bg-elevated text-text ${FOCUS_RING}`}
                   placeholder="Question or answer text"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
@@ -163,12 +165,12 @@ export function HelpPage() {
 
       <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8" aria-label="Help topics">
         {visibleTopics.length === 0 && (
-          <Panel className="p-8 text-center" role="status">
+          <Panel className="rounded-r5 border-line bg-panel p-8 text-center shadow-panel" role="status">
             <p className="font-display text-base font-semibold text-text">No matching answers</p>
             <p className="mt-2 text-sm leading-relaxed text-muted">Try another search term, or contact support below.</p>
           </Panel>
         )}
-        <Panel className="p-5" data-help-quick-links>
+        <Panel className="rounded-r5 border-line bg-panel p-5 shadow-panel" data-help-quick-links>
           <h2 className="font-display text-base font-semibold text-text">Quick links</h2>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link to="/help#help-topic-tournaments-check-in" className={quickLinkClass}>Tournament check-in help</Link>
@@ -188,12 +190,12 @@ export function HelpPage() {
                   {String(topic.entries.length).padStart(2, '0')}
                 </span>
               </div>
-              <Panel>
+              <Panel className="rounded-r5 border-line bg-panel shadow-panel">
                 <ul className="divide-y divide-line">
                   {topic.entries.map((entry) => (
                     <li key={entry.question}>
                       <details data-faq-entry className="group">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold text-text [&::-webkit-details-marker]:hidden">
+                        <summary className={`flex cursor-pointer list-none items-center justify-between gap-4 rounded-r4 px-5 py-4 text-sm font-semibold text-text [&::-webkit-details-marker]:hidden ${FOCUS_RING}`}>
                           <span>{entry.question}</span>
                           <span aria-hidden="true" className="numeric shrink-0 text-accent group-open:hidden">+</span>
                           <span aria-hidden="true" className="numeric hidden shrink-0 text-accent group-open:inline">−</span>
@@ -208,7 +210,10 @@ export function HelpPage() {
           ))}
         </div>
 
-        <Panel className="mt-8 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between" data-support-panel>
+        <Panel
+          className="mt-8 flex flex-col gap-4 rounded-r5 border-line bg-panel p-5 shadow-panel sm:flex-row sm:items-center sm:justify-between"
+          data-support-panel
+        >
           <div>
             <h2 className="font-display text-base font-semibold text-text">Contact support</h2>
             <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
@@ -217,7 +222,7 @@ export function HelpPage() {
           </div>
           <a
             href="mailto:support@tretmax.games"
-            className="inline-flex shrink-0 items-center gap-2 rounded-md border border-accent bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90"
+            className={`inline-flex shrink-0 items-center gap-2 rounded-r4 border border-accent bg-accent px-4 py-2 text-sm font-semibold text-accent-ink transition-opacity hover:opacity-90 ${FOCUS_RING}`}
           >
             <Mail className="h-4 w-4" aria-hidden="true" />
             Email support

@@ -11,6 +11,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean
 }
 
+const BUTTON_FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas'
+
 const buttonVariants: Record<ButtonVariant, string> = {
   primary: 'btn btn-aurora',
   secondary: 'btn border border-line bg-surface-raised text-text',
@@ -39,7 +42,7 @@ export function Button({
   }
   return (
     <button
-      className={cn(buttonVariants[variant], sizes[size], className)}
+      className={cn('rounded-r4', BUTTON_FOCUS_RING, buttonVariants[variant], sizes[size], className)}
       disabled={disabled || loading}
       {...props}
     >
@@ -64,7 +67,7 @@ type BadgeTone =
   | 'magenta'
 
 const badgeStyles: Record<BadgeTone, string> = {
-  neutral: 'border-line bg-surface-raised text-muted',
+  neutral: 'border-line bg-elevated text-muted',
   accent: 'border-accent/40 bg-accent/10 text-accent',
   success: 'border-success/40 bg-success/10 text-success',
   warning: 'border-warning/40 bg-warning/10 text-warning',
@@ -72,7 +75,7 @@ const badgeStyles: Record<BadgeTone, string> = {
   info: 'border-info/40 bg-info/10 text-info',
   volt: 'border-accent/40 bg-accent/10 text-accent',
   aqua: 'border-info/40 bg-info/10 text-info',
-  violet: 'border-line bg-surface-raised text-muted',
+  violet: 'border-line bg-elevated text-muted',
   ember: 'border-danger/40 bg-danger/10 text-danger',
   magenta: 'border-danger/40 bg-danger/10 text-danger',
 }
@@ -91,7 +94,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 rounded-r4 border px-2 py-0.5 text-xs font-medium',
         badgeStyles[tone],
         className,
       )}
@@ -110,7 +113,10 @@ export function Panel({
   ...props
 }: HTMLAttributes<HTMLDivElement> & { tight?: boolean }) {
   return (
-    <div className={cn('panel', tight && 'panel-tight', className)} {...props}>
+    <div
+      className={cn('panel rounded-r5 border-line bg-panel shadow-panel', tight && 'panel-tight', className)}
+      {...props}
+    >
       {children}
     </div>
   )
@@ -243,7 +249,7 @@ export function Avatar({
   return (
     <div
       className={cn(
-        'grid shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-surface-raised font-display font-semibold text-text',
+        'grid shrink-0 place-items-center overflow-hidden rounded-full border border-line bg-elevated font-display font-semibold text-text',
         sizes[size],
         ring && 'ring-2 ring-accent/70 ring-offset-2 ring-offset-canvas',
       )}
@@ -343,8 +349,8 @@ export function EmptyState({
   icon?: ReactNode
 }) {
   return (
-    <div className="panel flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="mb-4 grid h-12 w-12 place-items-center rounded-md border border-line bg-surface-raised text-muted">
+    <div className="panel flex flex-col items-center justify-center rounded-r6 border-line bg-panel px-6 py-14 text-center shadow-panel">
+      <div className="mb-4 grid h-12 w-12 place-items-center rounded-r4 border border-line bg-elevated text-muted">
         {icon ?? <Inbox className="h-5 w-5" />}
       </div>
       <h3 className="font-display text-lg font-semibold text-text">{title}</h3>
@@ -356,8 +362,8 @@ export function EmptyState({
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div className="panel flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="grid h-12 w-12 place-items-center rounded-md border border-danger/40 bg-danger/10 text-danger">
+    <div className="panel flex flex-col items-center justify-center rounded-r6 border-line bg-panel px-6 py-12 text-center shadow-panel">
+      <div className="grid h-12 w-12 place-items-center rounded-r4 border border-danger/40 bg-danger/10 text-danger">
         <AlertTriangle className="h-5 w-5" />
       </div>
       <h3 className="mt-4 font-display text-lg font-semibold text-text">Something went wrong</h3>
@@ -373,12 +379,12 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 /* ---------------- Skeleton ---------------- */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('skeleton rounded-md', className)} />
+  return <div className={cn('skeleton rounded-r4', className)} />
 }
 
 export function CardSkeleton() {
   return (
-    <div className="panel p-5">
+    <div className="panel rounded-r5 border-line bg-panel p-5 shadow-panel">
       <Skeleton className="h-36 w-full" />
       <Skeleton className="mt-5 h-4 w-2/3" />
       <Skeleton className="mt-3 h-3 w-full" />
@@ -405,11 +411,11 @@ export function StatTile({
   hint?: string
 }) {
   return (
-    <div className="panel flex h-full flex-col p-5">
+    <div className="panel flex h-full flex-col rounded-r5 border-line bg-panel p-5 shadow-panel">
       <div className="flex items-start justify-between gap-3">
         <span className="text-xs font-medium text-muted">{label}</span>
         {icon && (
-          <span className="grid h-8 w-8 place-items-center rounded border border-line bg-surface-raised text-muted">
+          <span className="grid h-8 w-8 place-items-center rounded-r4 border border-line bg-elevated text-muted">
             {icon}
           </span>
         )}
@@ -420,7 +426,7 @@ export function StatTile({
       </div>
       {(trend || hint) && (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          {trend && <span className="rounded-sm bg-accent/10 px-2 py-0.5 font-medium text-accent">{trend}</span>}
+          {trend && <span className="rounded-r4 bg-accent/10 px-2 py-0.5 font-medium text-accent">{trend}</span>}
           {hint && <span className="text-muted">{hint}</span>}
         </div>
       )}
