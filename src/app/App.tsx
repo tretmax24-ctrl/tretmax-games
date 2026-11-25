@@ -72,9 +72,9 @@ function AuthBootstrap() {
 function RouteFallback() {
   return (
     <div className="mx-auto flex max-w-7xl items-center justify-center px-4 py-24" role="status" aria-label="Loading page">
-      <div className="flex flex-col items-center gap-4">
-        <span className="h-9 w-9 animate-spin rounded-full border-2 border-volt/20 border-t-volt" />
-        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/45">Loading</span>
+      <div className="flex flex-col items-center gap-4 rounded-r5 border border-line bg-panel p-8 shadow-panel ring-offset-canvas">
+        <span className="h-9 w-9 animate-spin rounded-full border-2 border-accent/20 border-t-accent motion-reduce:animate-none" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted">Loading</span>
       </div>
     </div>
   )
@@ -115,7 +115,7 @@ export function App() {
   if (configurationError) {
     return (
       <main className="mx-auto flex min-h-screen max-w-xl items-center px-6" role="alert">
-        <div className="surface w-full p-8">
+        <div className="w-full rounded-r5 border border-line bg-panel p-8 shadow-panel ring-offset-canvas">
           <h1 className="font-display text-2xl font-semibold text-text">Configuration required</h1>
           <p className="mt-3 text-sm leading-relaxed text-muted">{configurationError}</p>
           <p className="mt-3 text-sm leading-relaxed text-muted">
