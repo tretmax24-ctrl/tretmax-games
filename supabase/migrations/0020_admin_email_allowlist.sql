@@ -1,5 +1,5 @@
 -- TRETMAX GAMES - single admin email allowlist (0020)
--- The only server-assigned admin account is tretmax@gmail.com.
+-- The only server-assigned admin account is tretmax24@gmail.com.
 -- Roles are never writable from the publishable-key client; this runs in a
 -- SECURITY DEFINER trigger when a profile is created for a signed-in user.
 
@@ -16,10 +16,10 @@ begin
     and not exists (
       select 1 from public.profiles p
       where p.user_id = ur.user_id
-        and lower(p.email) = 'tretmax@gmail.com'
+        and lower(p.email) = 'tretmax24@gmail.com'
     );
 
-  if lower(new.email) = 'tretmax@gmail.com' then
+  if lower(new.email) = 'tretmax24@gmail.com' then
     insert into public.user_roles (user_id, role, created_at)
     values (new.user_id, 'admin', now())
     on conflict (user_id) do update set role = excluded.role;
