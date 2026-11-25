@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Badge, Button, EmptyState, ErrorState, Panel } from '@/components/ui/primitives'
 import { getDemoWallet, PAYMENTS_ENABLED, simulateTransaction, type DemoTransaction, type DemoWallet } from '@/lib/demoPayments'
-import { formatCurrency, formatDateTime } from '@/lib/utils'
+import { cn, formatCurrency, formatDateTime } from '@/lib/utils'
 import { useAuth } from '@/store/useAuth'
 
 type SimulationKind = Extract<DemoTransaction['type'], 'deposit' | 'withdrawal'>
@@ -10,6 +10,10 @@ const AMOUNT_HINT_ID = 'demo-wallet-amount-hint'
 const AMOUNT_ERROR_ID = 'demo-wallet-amount-error'
 const AMOUNT_HINT = 'Whole UGX amounts only.'
 const INVALID_AMOUNT_MESSAGE = 'Enter a whole number of UGX greater than zero.'
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+const PANEL_SURFACE = 'rounded-r5 border-line bg-panel'
 
 function formatBalance(balance: number): string {
   // formatCurrency(0) is the free-entry label, not a numeric wallet balance.
@@ -91,14 +95,14 @@ export function WalletPage() {
 
       <div
         role="note"
-        className="mb-6 border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-warning"
+        className="mb-6 rounded-r4 border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-warning"
       >
         Demo only — no money moves. No payment provider is connected.
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="space-y-6">
-          <Panel className="p-5">
+          <Panel className={`${PANEL_SURFACE} p-5`}>
             <p className="text-xs font-medium text-muted">Balance</p>
             <p aria-label="Demo wallet balance" className="numeric mt-2 font-display text-3xl font-semibold text-text">
               {formatBalance(wallet.balance)}
@@ -111,8 +115,10 @@ export function WalletPage() {
             )}
           </Panel>
 
-          <Panel className="p-5">
-            <h2 className="font-display text-lg font-semibold text-text">Simulate a transaction</h2>
+          <Panel className="rounded-r5 border-line bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold text-text">
+              Simulate a transaction
+            </h2>
             <label htmlFor="demo-wallet-amount" className="mt-4 block text-xs font-medium text-muted">
               Amount (UGX)
             </label>
@@ -123,7 +129,10 @@ export function WalletPage() {
               min="1"
               step="1"
               inputMode="numeric"
-              className="mt-1.5 w-full rounded border border-line bg-surface-raised px-3 py-2 text-sm text-text"
+              className={cn(
+                'mt-1.5 w-full rounded-r4 border border-line bg-elevated',
+                'px-3 py-2 text-sm text-text', FOCUS_RING,
+              )}
               value={amount}
               onChange={(event) => {
                 setAmount(event.target.value)
@@ -150,8 +159,10 @@ export function WalletPage() {
             </p>
           </Panel>
 
-          <Panel className="p-5">
-            <h2 className="font-display text-lg font-semibold text-text">Planned providers</h2>
+          <Panel className={`${PANEL_SURFACE} p-5`}>
+            <h2 className="font-display text-lg font-semibold text-text">
+              Planned providers
+            </h2>
             <p className="mt-3 text-sm text-muted">MTN Mobile Money — coming soon</p>
             <p className="mt-2 text-sm text-muted">Airtel Money — coming soon</p>
             {!PAYMENTS_ENABLED && (
@@ -168,7 +179,7 @@ export function WalletPage() {
           {wallet.transactions.length === 0 ? (
             <EmptyState title="No transactions yet" description="Simulate a deposit to record your first entry." />
           ) : (
-            <Panel>
+            <Panel className={PANEL_SURFACE}>
               <ul>
                 {[...wallet.transactions].reverse().map((transaction) => {
                   const isCredit = transaction.type === 'deposit' || transaction.type === 'prize'

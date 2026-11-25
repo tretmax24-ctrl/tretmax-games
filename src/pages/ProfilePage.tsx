@@ -35,6 +35,10 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ')
 
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+const PANEL_SURFACE = 'rounded-r5 border-line bg-panel'
+
 export function ProfilePage() {
   const { playerId, email, updateHandle } = useAuth()
   const access = useAccess()
@@ -149,7 +153,7 @@ export function ProfilePage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line py-8">
+      <section className="border-b border-line bg-canvas py-8">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="eyebrow">Player record</p>
         </div>
@@ -200,7 +204,7 @@ export function ProfilePage() {
                 { label: 'Tournaments', value: player.stats.tournaments },
                 { label: 'Earnings', value: player.stats.earnings, prefix: 'UGX ' },
               ].map((tile) => (
-                <Panel tight key={tile.label}>
+                <Panel tight key={tile.label} className="rounded-r4 border-line bg-surface">
                   <p className="text-xs font-medium text-muted">{tile.label}</p>
                   <p className="mt-3 font-display text-2xl font-semibold text-text">
                     {tile.prefix}<AnimatedNumber value={tile.value} suffix={tile.suffix} />
@@ -211,13 +215,15 @@ export function ProfilePage() {
 
             {/* Game IDs */}
             <div>
-              <h2 className="mb-4 font-display text-xl font-bold text-white">Game identities</h2>
+              <h2 className="mb-4 font-display text-xl font-bold text-text">
+                Game identities
+              </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {player.gameIds.map((gameId) => {
                   const game = gameById[gameId.gameId]
                   return (
                     <Panel tight key={gameId.gameId} className="flex items-center gap-4">
-                      <span className="grid h-10 w-10 place-items-center rounded border border-line bg-surface-raised text-accent">
+                      <span className="grid h-10 w-10 place-items-center rounded-r4 border border-line bg-elevated text-muted">
                         <Gamepad2 className="h-4 w-4" />
                       </span>
                       <div className="min-w-0">
@@ -232,31 +238,38 @@ export function ProfilePage() {
 
             {/* Achievements */}
             <div>
-              <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-bold text-white">
+              <h2 className="mb-4 flex items-center gap-2 font-display text-xl font-bold text-text">
                 <Award className="h-5 w-5 text-volt" />
                 Achievements
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {player.achievements.map((achievement) => {
                   const tone = {
-                    common: 'text-white/50',
+                    common: 'text-muted',
                     rare: 'text-aqua',
                     epic: 'text-violet',
                     legendary: 'text-magenta',
                   }[achievement.rarity]
                   return (
                     <Panel tight key={achievement.id} className="flex items-center gap-4">
-                      <span className={cn('grid h-10 w-10 place-items-center rounded border border-line bg-surface-raised', tone)}>
+                      <span className={cn(
+                        'grid h-10 w-10 place-items-center rounded-r4',
+                        'border border-line bg-elevated', tone,
+                      )}>
                         <Trophy className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="font-display text-sm font-bold text-white">{achievement.title}</p>
+                          <p className="font-display text-sm font-bold text-text">
+                            {achievement.title}
+                          </p>
                           <Badge tone={achievement.rarity === 'legendary' ? 'magenta' : achievement.rarity === 'epic' ? 'violet' : 'neutral'}>
                             {achievement.rarity}
                           </Badge>
                         </div>
-                        <p className="mt-1 text-xs text-white/45">{achievement.description}</p>
+                        <p className="mt-1 text-xs text-muted">
+                          {achievement.description}
+                        </p>
                       </div>
                       {achievement.unlockedAt && <Check className="h-4 w-4 shrink-0 text-[color:var(--status-live)]" />}
                     </Panel>
@@ -267,8 +280,10 @@ export function ProfilePage() {
 
             {/* History */}
             <div>
-              <h2 className="mb-4 font-display text-xl font-bold text-white">Tournament history</h2>
-              <Panel>
+              <h2 className="mb-4 font-display text-xl font-bold text-text">
+                Tournament history
+              </h2>
+              <Panel className={PANEL_SURFACE}>
                 {history.length ? history.map((event) => (
                   <Link key={event.id} to={`/tournaments/${event.id}`} className="block">
                     <DataRow
@@ -286,9 +301,9 @@ export function ProfilePage() {
           </div>
 
           <aside className="space-y-6">
-            <Panel data-role-panel className="p-5">
+            <Panel data-role-panel className={`${PANEL_SURFACE} p-5`}>
               <div className="mb-4 flex items-center gap-2 border-b border-line pb-4">
-                <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-muted" aria-hidden="true" />
                 <h3 className="font-display text-base font-semibold text-text">Access & permissions</h3>
               </div>
               <DataRow label="Role"><Badge tone={role.tone} dot>{role.label}</Badge></DataRow>
@@ -308,14 +323,16 @@ export function ProfilePage() {
               </p>
             </Panel>
 
-            <Panel className="p-5">
-              <h3 className="font-display text-base font-semibold text-text">Rank progression</h3>
+            <Panel className={`${PANEL_SURFACE} p-5`}>
+              <h3 className="font-display text-base font-semibold text-text">
+                Rank progression
+              </h3>
               <p className="mt-1 text-xs text-muted">Current tier: {tier.label}</p>
               <div className="mt-5">
                 <ProgressBar
                   value={((player.stats.rankPoints - tier.floor) / (tier.next - tier.floor)) * 100}
                   label={`${formatNumber(player.stats.rankPoints)} / ${formatNumber(tier.next)} RP`}
-                  tone="accent"
+                  tone="info"
                 />
               </div>
               <div className="mt-5 border-t border-line pt-2">
@@ -325,8 +342,10 @@ export function ProfilePage() {
               </div>
             </Panel>
 
-            <Panel className="p-5">
-              <h3 className="mb-4 border-b border-line pb-4 font-display text-base font-semibold text-text">Account</h3>
+            <Panel className={`${PANEL_SURFACE} p-5`}>
+              <h3 className="mb-4 border-b border-line pb-4 font-display text-base font-semibold text-text">
+                Account
+              </h3>
               <DataRow label="Email" value={<span className="text-sm text-text">{email ?? '—'}</span>} />
               <DataRow label="Account status" value={<StatusChip tone="success">Active</StatusChip>} />
               <p className="border-t border-line px-4 py-3 text-xs leading-relaxed text-muted">
@@ -342,22 +361,30 @@ export function ProfilePage() {
       {/* Edit modal */}
       {editing && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
-            <div className="absolute inset-0 bg-black/80" onClick={() => setEditing(false)} />
+            <div
+              className="absolute inset-0 bg-canvas/80"
+              onClick={() => setEditing(false)}
+            />
             <div
               ref={dialogRef}
               role="dialog"
               aria-modal="true"
               aria-labelledby="edit-profile-title"
               tabIndex={-1}
-              className="panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto p-6"
+              className={cn(
+                'panel relative max-h-[90vh] w-full max-w-lg overflow-y-auto p-6',
+                'rounded-r5 border-line bg-panel',
+              )}
             >
               <div className="mb-6 flex items-center justify-between">
-                <h2 id="edit-profile-title" className="font-display text-xl font-bold text-white">Edit profile</h2>
+                <h2 id="edit-profile-title" className="font-display text-xl font-bold text-text">
+                  Edit profile
+                </h2>
                 <button
                   type="button"
                   aria-label="Close edit profile"
                   onClick={() => setEditing(false)}
-                  className="text-white/40 hover:text-white"
+                  className={cn('rounded-r4 p-1 text-muted hover:text-text', FOCUS_RING)}
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -382,7 +409,7 @@ export function ProfilePage() {
                       />
                       <label
                         htmlFor="profile-picture-input"
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-raised px-3 py-2 text-xs font-semibold text-text transition-opacity hover:opacity-80"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-r4 border border-line bg-elevated px-3 py-2 text-xs font-semibold text-text transition-opacity hover:opacity-80"
                       >
                         <ImagePlus className="h-4 w-4" aria-hidden="true" />
                         Choose image
@@ -401,19 +428,19 @@ export function ProfilePage() {
                 </div>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Handle</span>
-                  <input className="field" value={form.handle ?? ''} onChange={(event) => setForm({ ...form, handle: event.target.value })} />
+                  <input className="field rounded-r4 border-line" value={form.handle ?? ''} onChange={(event) => setForm({ ...form, handle: event.target.value })} />
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Display name</span>
-                  <input className="field" value={form.displayName ?? ''} onChange={(event) => setForm({ ...form, displayName: event.target.value })} />
+                  <input className="field rounded-r4 border-line" value={form.displayName ?? ''} onChange={(event) => setForm({ ...form, displayName: event.target.value })} />
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-muted">City</span>
-                  <input className="field" value={form.city ?? ''} onChange={(event) => setForm({ ...form, city: event.target.value })} />
+                  <input className="field rounded-r4 border-line" value={form.city ?? ''} onChange={(event) => setForm({ ...form, city: event.target.value })} />
                 </label>
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Bio</span>
-                  <textarea className="field min-h-24 resize-none" value={form.bio ?? ''} onChange={(event) => setForm({ ...form, bio: event.target.value })} />
+                  <textarea className="field min-h-24 resize-none rounded-r4 border-line" value={form.bio ?? ''} onChange={(event) => setForm({ ...form, bio: event.target.value })} />
                 </label>
               </div>
               <div className="mt-6 flex gap-3">

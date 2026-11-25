@@ -20,6 +20,9 @@ import type { PrivacySettings, SocialLink, VerificationRequest } from '@/types'
 const LOCAL_CREDENTIAL_NOTE =
   'No password is stored in the local workspace. Use Supabase mode to change credentials.'
 
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+
 const defaultPrivacy: PrivacySettings = {
   profileVisibility: 'public',
   hideStats: false,
@@ -150,7 +153,7 @@ export function SettingsPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line py-8">
+      <section className="border-b border-line bg-canvas py-8">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <p className="eyebrow">Player record</p>
           <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight text-text">Account settings</h1>
@@ -161,11 +164,15 @@ export function SettingsPage() {
       </section>
 
       <section className="mx-auto grid max-w-5xl gap-6 px-4 py-10 sm:px-6 lg:px-8">
-        <p role="status" aria-live="polite" className="min-h-5 text-xs font-medium text-[color:var(--status-live)]">
+        <p
+          role="status"
+          aria-live="polite"
+          className="min-h-5 rounded-r4 border border-line bg-surface px-3 py-2 text-xs font-medium text-[color:var(--status-live)]"
+        >
           {status}
         </p>
 
-        <Panel className="p-5" data-settings-section="account">
+        <Panel className="rounded-r5 border-line bg-panel p-5" data-settings-section="account">
           <h2 className="mb-4 border-b border-line pb-4 font-display text-lg font-semibold text-text">Account</h2>
           <p className="text-xs text-muted">Email</p>
           <p className="numeric mt-1 text-sm font-semibold text-text">{email ?? '—'}</p>
@@ -173,7 +180,7 @@ export function SettingsPage() {
             <div className="mt-5 grid gap-4 sm:grid-cols-3">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-medium text-muted">New email</span>
-                <input type="email" className="field" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
+                <input type="email" className="field rounded-r4 border-line" value={newEmail} onChange={(event) => setNewEmail(event.target.value)} />
               </label>
               <Button
                 variant="secondary"
@@ -187,7 +194,7 @@ export function SettingsPage() {
               </Button>
               <label className="block">
                 <span className="mb-1.5 block text-xs font-medium text-muted">New password</span>
-                <input type="password" className="field" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                <input type="password" className="field rounded-r4 border-line" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
               </label>
               <Button
                 variant="secondary"
@@ -213,13 +220,13 @@ export function SettingsPage() {
           )}
         </Panel>
 
-        <Panel className="p-5" data-settings-section="privacy">
+        <Panel className="rounded-r5 border-line bg-panel p-5" data-settings-section="privacy">
           <h2 className="mb-4 border-b border-line pb-4 font-display text-lg font-semibold text-text">Profile visibility</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-muted">Who can see my profile</span>
               <select
-                className="field"
+                className="field rounded-r4 border-line"
                 value={privacy.profileVisibility}
                 onChange={(event) => setPrivacy({ ...privacy, profileVisibility: event.target.value as PrivacySettings['profileVisibility'] })}
               >
@@ -228,10 +235,11 @@ export function SettingsPage() {
                 <option value="private">Private</option>
               </select>
             </label>
-            <div className="space-y-3 self-end">
+            <div className="space-y-3 self-end rounded-r4 border border-line bg-elevated p-3">
               <label className="flex items-center gap-2.5 text-xs text-text">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 rounded-r2 border-line"
                   checked={privacy.hideStats}
                   onChange={(event) => setPrivacy({ ...privacy, hideStats: event.target.checked })}
                 />
@@ -240,6 +248,7 @@ export function SettingsPage() {
               <label className="flex items-center gap-2.5 text-xs text-text">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 rounded-r2 border-line"
                   checked={privacy.hideFromSearch}
                   onChange={(event) => setPrivacy({ ...privacy, hideFromSearch: event.target.checked })}
                 />
@@ -250,14 +259,14 @@ export function SettingsPage() {
           <p className="mt-4 text-xs leading-relaxed text-muted">
             My teams means your team mates. No separate friends graph exists in this release.
           </p>
-          <Button className="mt-4" loading={busy === 'privacy'} onClick={() => void savePrivacy()}>
+          <Button className={`mt-4 ${FOCUS_RING}`} loading={busy === 'privacy'} onClick={() => void savePrivacy()}>
             Save privacy settings
           </Button>
         </Panel>
 
-        <Panel className="p-5" data-settings-section="identifiers">
+        <Panel className="rounded-r5 border-line bg-panel p-5" data-settings-section="identifiers">
           <h2 className="mb-4 flex items-center gap-2 border-b border-line pb-4 font-display text-lg font-semibold text-text">
-            <Gamepad2 className="h-4 w-4 text-accent" aria-hidden="true" />
+            <Gamepad2 className="h-4 w-4 text-muted" aria-hidden="true" />
             Game IDs &amp; social links
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -267,7 +276,7 @@ export function SettingsPage() {
                   {gameById[item.gameId]?.playerIdLabel ?? 'Player ID'}
                 </span>
                 <input
-                  className="field"
+                  className="field rounded-r4 border-line"
                   value={gameIdentifiers[item.gameId] ?? item.identifier}
                   onChange={(event) => setGameIdentifiers({ ...gameIdentifiers, [item.gameId]: event.target.value })}
                 />
@@ -280,7 +289,7 @@ export function SettingsPage() {
                 <label className="block">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Label</span>
                   <input
-                    className="field"
+                    className="field rounded-r4 border-line"
                     value={link.label}
                     onChange={(event) => setSocialLinks(socialLinks.map((item, position) =>
                       position === index ? { ...item, label: event.target.value } : item))}
@@ -290,7 +299,7 @@ export function SettingsPage() {
                   <span className="mb-1.5 block text-xs font-medium text-muted">URL</span>
                   <input
                     type="url"
-                    className="field"
+                    className="field rounded-r4 border-line"
                     value={link.url}
                     onChange={(event) => setSocialLinks(socialLinks.map((item, position) =>
                       position === index ? { ...item, url: event.target.value } : item))}
@@ -317,9 +326,9 @@ export function SettingsPage() {
           </div>
         </Panel>
 
-        <Panel className="p-5" data-settings-section="verification">
+        <Panel className="rounded-r5 border-line bg-panel p-5" data-settings-section="verification">
           <h2 className="mb-4 flex items-center gap-2 border-b border-line pb-4 font-display text-lg font-semibold text-text">
-            <ShieldCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-muted" aria-hidden="true" />
             Verification
           </h2>
           <div className="flex flex-wrap items-center gap-2">
@@ -332,7 +341,7 @@ export function SettingsPage() {
           <label className="mt-4 block">
             <span className="mb-1.5 block text-xs font-medium text-muted">Proof reference</span>
             <textarea
-              className="field min-h-24 resize-none"
+              className="field min-h-24 resize-none rounded-r4 border-line"
               placeholder="Text reference only — no document upload in this release"
               value={proofNote}
               onChange={(event) => setProofNote(event.target.value)}
@@ -347,7 +356,7 @@ export function SettingsPage() {
           </div>
         </Panel>
 
-        <Panel className="p-5" data-settings-section="data-rights">
+        <Panel className="rounded-r5 border-line bg-panel p-5" data-settings-section="data-rights">
           <h2 className="mb-4 border-b border-line pb-4 font-display text-lg font-semibold text-text">Data rights</h2>
           <div className="flex flex-wrap gap-3">
             <Button variant="secondary" loading={busy === 'export-json'} onClick={() => void exportData('json')}>
@@ -362,11 +371,11 @@ export function SettingsPage() {
           <div className="mt-6 border-t border-line pt-5">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-muted">Type DELETE to confirm</span>
-              <input className="field max-w-xs" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
+              <input className="field max-w-xs rounded-r4 border-line" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
             </label>
             <Button
               variant="danger"
-              className="mt-3"
+              className={`mt-3 ${FOCUS_RING}`}
               loading={busy === 'delete'}
               disabled={confirmation !== 'DELETE'}
               onClick={deleteAccount}

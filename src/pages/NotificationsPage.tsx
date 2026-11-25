@@ -12,7 +12,13 @@ import { notificationIcons, notificationTones } from '@/components/ui/notificati
 import { useAuth } from '@/store/useAuth'
 import type { ReminderType } from '@/types'
 
-const REMINDER_TYPES: ReminderType[] = ['checkin-opens', 'checkin-closes', 'match-start', 'registration-deadline']
+const REMINDER_TYPES: ReminderType[] = [
+  'checkin-opens', 'checkin-closes', 'match-start', 'registration-deadline',
+]
+
+const FOCUS_RING =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent'
+const PANEL_SURFACE = 'rounded-r5 border-line bg-panel'
 
 export function NotificationsPage() {
   const { playerId } = useAuth()
@@ -95,7 +101,7 @@ export function NotificationsPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line py-12">
+      <section className="border-b border-line bg-canvas py-12">
         <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
           <p className="eyebrow mb-4"><Bell className="h-3 w-3" strokeWidth={1.75} /> Communication hub</p>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-text sm:text-4xl">Notifications</h1>
@@ -113,8 +119,11 @@ export function NotificationsPage() {
                 onClick={() => setFilter(option)}
                 aria-pressed={filter === option}
                 className={cn(
-                  'rounded-md border px-3 py-2 text-xs font-medium capitalize transition-colors',
-                  filter === option ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-text',
+                  'rounded-r4 border border-line px-3 py-2 text-xs',
+                  'font-medium capitalize transition-colors', FOCUS_RING,
+                  filter === option
+                    ? 'bg-surface text-text'
+                    : 'bg-panel text-muted hover:text-text',
                 )}
               >
                 {option} {option === 'unread' && unread > 0 && `(${unread})`}
@@ -127,7 +136,13 @@ export function NotificationsPage() {
         </div>
 
         {confirmed && (
-          <div className="data-row mb-5 text-xs text-[color:var(--status-live)]" role="status">
+          <div
+            role="status"
+            className={cn(
+              'data-row mb-5 rounded-r4 border border-line bg-panel px-3 py-2',
+              'text-xs text-[color:var(--status-live)]',
+            )}
+          >
             <span className="flex items-center gap-2"><SuccessSignal label="Notifications updated" className="h-4 w-4" /> Notifications updated.</span>
           </div>
         )}
@@ -137,7 +152,8 @@ export function NotificationsPage() {
           aria-live="polite"
           className={cn(
             'text-xs',
-            (invitationError || invitationStatus) && 'data-row mb-5',
+            (invitationError || invitationStatus) &&
+              'data-row mb-5 rounded-r4 border border-line bg-surface px-3 py-2',
             invitationError ? 'text-ember' : 'text-[color:var(--status-live)]',
           )}
         >
@@ -145,7 +161,7 @@ export function NotificationsPage() {
         </p>
 
         {Boolean(playerId) && (
-          <Panel className="mb-6 p-6" data-reminder-preferences>
+          <Panel className={`${PANEL_SURFACE} mb-6 p-6`} data-reminder-preferences>
             <h2 className="font-display text-base font-semibold text-text">Reminder preferences</h2>
             <p className="mt-2 text-xs leading-relaxed text-muted">
               Local reminders fire while this tab is open. Server-side scheduling is not configured in this release.
@@ -158,7 +174,7 @@ export function NotificationsPage() {
                     <input
                       id={`reminder-${type}`}
                       type="checkbox"
-                      className="h-4 w-4 accent-[color:var(--accent)]"
+                      className="h-4 w-4 rounded-r2 border-line"
                       checked={checked}
                       onChange={(event) => setReminderDraft((draft) => ({ ...draft, [type]: event.target.checked }))}
                     />
@@ -183,14 +199,15 @@ export function NotificationsPage() {
         {isLoading ? (
           <div className="space-y-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : visible.length ? (
-          <Panel>
+          <Panel className={PANEL_SURFACE}>
             {visible.map((item) => (
               <div
                 key={item.id}
                 data-notification-id={item.id}
                 className={cn(
-                  'flex flex-wrap items-start gap-4 p-4 transition-colors hover:bg-surface-raised',
-                  !item.read && 'border-l-2 border-accent',
+                  'flex flex-wrap items-start gap-4 rounded-r4 border border-line',
+                  'bg-panel p-4 transition-colors hover:bg-elevated',
+                  !item.read && 'border-l-2 border-l-info',
                 )}
               >
                 <button
@@ -201,7 +218,7 @@ export function NotificationsPage() {
                   {(() => {
                     const Icon = notificationIcons[item.type]
                     return (
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded border border-line bg-surface-raised text-muted">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-r4 border border-line bg-elevated text-muted">
                         <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                       </span>
                     )
@@ -210,7 +227,7 @@ export function NotificationsPage() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-display text-sm font-semibold text-text">{item.title}</span>
                       <Badge tone={notificationTones[item.type]}>{item.type}</Badge>
-                      {!item.read && <StatusChip tone="accent">New</StatusChip>}
+                      {!item.read && <StatusChip tone="info">New</StatusChip>}
                     </span>
                     <span className="mt-1.5 block text-xs leading-relaxed text-muted">{item.body}</span>
                     <span className="numeric mt-2 block text-[10px] text-muted">{formatDateTime(item.createdAt)}</span>
@@ -220,7 +237,10 @@ export function NotificationsPage() {
                   <button
                     type="button"
                     onClick={() => markOne.mutate(item.id)}
-                    className="mt-1 shrink-0 text-[10px] font-semibold text-accent"
+                    className={cn(
+                      'mt-1 shrink-0 rounded-r4 border border-line bg-surface',
+                      'px-2 py-1 text-[10px] font-semibold text-muted', FOCUS_RING,
+                    )}
                   >
                     Mark read
                   </button>
@@ -251,7 +271,7 @@ export function NotificationsPage() {
             ))}
           </Panel>
         ) : (
-          <Panel className="p-6">
+          <Panel className={`${PANEL_SURFACE} p-6`}>
             <EmptyState
               title={filter === 'unread' ? "You're all caught up" : 'No notifications yet'}
               description={filter === 'unread' ? 'No unread alerts. Check back after your next match.' : 'Tournament and match updates will appear here.'}
