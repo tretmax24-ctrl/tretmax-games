@@ -99,9 +99,9 @@ export function DashboardPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line py-10">
+      <section className="border-b border-line bg-canvas py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="eyebrow mb-5">Player operations</p>
+          <p className="mb-5 text-xs text-muted">Player operations</p>
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex items-center gap-5">
               <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="lg" ring />
@@ -116,19 +116,19 @@ export function DashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link to="/tournaments"><Button variant="secondary" size="sm"><Swords className="h-4 w-4" /> Find matches</Button></Link>
-              <Link to="/profile"><Button size="sm">View profile</Button></Link>
+              <Link to="/tournaments" className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><Button variant="secondary" size="sm"><Swords className="h-4 w-4" /> Find matches</Button></Link>
+              <Link to="/profile" className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><Button size="sm">View profile</Button></Link>
             </div>
           </div>
 
-          <Panel className="mt-8 p-5">
+          <Panel className="mt-8 bg-elevated p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-semibold text-text">Rank progression</p>
                 <p className="mt-1 text-xs text-muted">{formatNumber(player.stats.rankPoints)} of {formatNumber(tier.next)} rank points</p>
               </div>
               <div className="sm:w-1/2">
-                <ProgressBar value={tierProgress} label={`Progress to ${tier.label}`} tone="accent" />
+                <ProgressBar value={tierProgress} label={`Progress to ${tier.label}`} />
               </div>
             </div>
           </Panel>
@@ -159,14 +159,14 @@ export function DashboardPage() {
           <Panel>
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-4">
               <h2 className="font-display text-lg font-semibold text-text">My tournaments</h2>
-              <Link to="/tournaments" className="text-xs font-semibold text-accent hover:underline">All events</Link>
+              <Link to="/tournaments" className="rounded-r4 text-xs font-semibold text-muted hover:text-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">All events</Link>
             </div>
             {myTournaments.length ? (
               <div>
                 {myTournaments.map((event) => {
                   const checkedIn = Boolean(playerId && event.checkedInPlayerIds.includes(playerId))
                   return (
-                    <Link key={event.id} to={`/tournaments/${event.id}`} className="block">
+                    <Link key={event.id} to={`/tournaments/${event.id}`} className="block rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                       <DataRow
                         label={
                           <span className="flex min-w-0 flex-wrap items-center gap-2">
@@ -191,7 +191,7 @@ export function DashboardPage() {
               <EmptyState
                 title="No events entered"
                 description="Register for an event to see it here."
-                action={<Link to="/tournaments"><Button size="sm">Find an event</Button></Link>}
+                action={<Link to="/tournaments" className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><Button size="sm">Find an event</Button></Link>}
               />
             )}
           </Panel>
@@ -215,7 +215,7 @@ export function DashboardPage() {
             )}
             {canViewAdmin && (
               <div className="border-t border-line pt-3">
-                <Link to="/admin/overview" className="text-xs font-semibold text-accent hover:underline">
+                <Link to="/admin/overview" className="rounded-r4 text-xs font-semibold text-muted hover:text-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   Open admin dashboard
                 </Link>
               </div>
@@ -231,7 +231,7 @@ export function DashboardPage() {
             </div>
             {liveEvents.length ? (
               liveEvents.map((event) => (
-                <Link key={event.id} to={`/tournaments/${event.id}`} className="block">
+                <Link key={event.id} to={`/tournaments/${event.id}`} className="block rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   <DataRow
                     label={<span className="truncate text-xs font-semibold text-text">{event.title}</span>}
                     meta={<span className="numeric shrink-0 text-[11px] text-muted">{event.currentParticipants} playing</span>}
@@ -250,7 +250,7 @@ export function DashboardPage() {
             </div>
             {myTeams.length ? (
               myTeams.map((team) => (
-                <Link key={team.id} to="/teams" className="block">
+                <Link key={team.id} to="/teams" className="block rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                   <DataRow
                     label={<span className="truncate text-xs font-semibold text-text">{team.name}</span>}
                     meta={<span className="text-[11px] text-muted">{team.captainId === playerId ? 'Captain' : 'Member'}</span>}
@@ -260,7 +260,7 @@ export function DashboardPage() {
             ) : (
               <EmptyState title="No teams yet" description="No team memberships yet." />
             )}
-            <div className="border-t border-line pt-3"><Link to="/teams"><Button variant="ghost" size="sm" className="w-full">Manage teams</Button></Link></div>
+            <div className="border-t border-line pt-3"><Link to="/teams" className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><Button variant="ghost" size="sm" className="w-full">Manage teams</Button></Link></div>
           </Panel>
 
           <Panel>
@@ -272,7 +272,7 @@ export function DashboardPage() {
               activity.slice(0, 4).map((item, index) => (
                 <DataRow
                   key={item.id}
-                  className={cn(index === 0 && 'bg-surface-raised')}
+                  className={cn(index === 0 && 'bg-surface')}
                   label={<span className="text-xs font-medium text-text">{item.title}</span>}
                   meta={<span className="text-[11px] text-muted">{new Date(item.at).toLocaleDateString('en-UG', { day: 'numeric', month: 'short' })}</span>}
                 >
@@ -293,7 +293,7 @@ export function DashboardPage() {
               <p className="numeric text-xl font-semibold text-text">{formatCurrency(player.stats.earnings)}</p>
             </div>
           </div>
-          <Link to="/leaderboards"><Button variant="secondary" size="sm">Open leaderboards</Button></Link>
+          <Link to="/leaderboards" className="rounded-r4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><Button variant="secondary" size="sm">Open leaderboards</Button></Link>
         </Panel>
       </section>
     </PageTransition>

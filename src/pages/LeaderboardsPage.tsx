@@ -48,10 +48,10 @@ export function LeaderboardsPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line">
+      <section className="border-b border-line bg-panel">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <Reveal>
-            <StatusChip tone="accent">Verified results</StatusChip>
+            <StatusChip tone="neutral">Verified results</StatusChip>
             <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
               Competition standings
             </h1>
@@ -72,8 +72,8 @@ export function LeaderboardsPage() {
               onClick={() => setGameId('')}
               aria-pressed={!gameId}
               className={cn(
-                'border px-3 py-1.5 text-xs font-semibold transition',
-                !gameId ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-surface text-muted hover:text-text',
+                'rounded-r4 border border-line px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                !gameId ? 'bg-surface text-text' : 'bg-panel text-muted hover:text-text',
               )}
             >
               All games
@@ -84,8 +84,8 @@ export function LeaderboardsPage() {
                 onClick={() => setGameId(game.id)}
                 aria-pressed={gameId === game.id}
                 className={cn(
-                  'border px-3 py-1.5 text-xs font-semibold transition',
-                  gameId === game.id ? 'border-accent/50 bg-accent/10 text-accent' : 'border-line bg-surface text-muted hover:text-text',
+                  'rounded-r4 border border-line px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  gameId === game.id ? 'bg-surface text-text' : 'bg-panel text-muted hover:text-text',
                 )}
               >
                 {game.shortName}
@@ -99,8 +99,8 @@ export function LeaderboardsPage() {
                 onClick={() => setView(option)}
                 aria-pressed={view === option}
                 className={cn(
-                  'px-4 py-2 text-xs font-semibold capitalize transition',
-                  view === option ? 'bg-accent text-canvas' : 'bg-surface text-muted hover:text-text',
+                  'rounded-r4 px-4 py-2 text-xs font-semibold capitalize transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  view === option ? 'bg-surface text-text' : 'bg-panel text-muted hover:text-text',
                 )}
               >
                 {option}
@@ -111,7 +111,7 @@ export function LeaderboardsPage() {
 
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
-            <p className="eyebrow">Standings</p>
+            <p className="text-xs text-muted">Standings</p>
             <p className="mt-1 font-display text-xl font-semibold text-text">{competitionLabel}</p>
           </div>
           <StatusChip tone="info">{view === 'players' ? entries?.length ?? 0 : teamRows.length} ranked</StatusChip>
@@ -130,10 +130,10 @@ export function LeaderboardsPage() {
                   if (!player) return null
                   const tier = rankTier(entry.rankPoints)
                   return (
-                    <Panel key={entry.playerId} className={cn('p-6 text-center', index === 0 && 'border-accent/50')}>
+                    <Panel key={entry.playerId} className="bg-panel p-6 text-center">
                       <div className="flex items-center justify-between gap-2">
-                        <StatusChip tone={index === 0 ? 'accent' : 'neutral'}>Rank {entry.rank}</StatusChip>
-                        {index === 0 ? <Trophy className="h-5 w-5 text-accent" aria-hidden="true" /> : <span className="h-5 w-5" />}
+                        <StatusChip tone="neutral">Rank {entry.rank}</StatusChip>
+                        {index === 0 ? <Trophy className="h-5 w-5 text-muted" aria-hidden="true" /> : <span className="h-5 w-5" />}
                       </div>
                       <div className="mt-4 flex justify-center">
                         <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="xl" ring={index === 0} />
@@ -143,7 +143,7 @@ export function LeaderboardsPage() {
                       <p className="mt-3 text-2xl font-semibold text-text">
                         <AnimatedNumber value={entry.rankPoints} />
                       </p>
-                      <p className="numeric text-[10px] uppercase tracking-wider text-muted">rank points</p>
+                      <p className="numeric text-[11px] text-muted">rank points</p>
                       <div className="numeric mt-4 flex justify-center gap-3 text-xs tabular-nums text-muted">
                         <span>{entry.wins}W</span>
                         <span>{entry.losses}L</span>
@@ -166,7 +166,7 @@ export function LeaderboardsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-left text-sm">
                     <thead>
-                      <tr className="border-b border-line text-[10px] uppercase tracking-wider text-muted">
+                      <tr className="border-b border-line text-[11px] text-muted">
                         <th className="px-6 py-3 font-semibold">Rank</th>
                         <th className="py-3 font-semibold">Player</th>
                         <th className="py-3 font-semibold">Tier</th>
@@ -181,14 +181,14 @@ export function LeaderboardsPage() {
                         if (!player) return null
                         const tier = rankTier(entry.rankPoints)
                         return (
-                          <tr key={entry.playerId} className="transition hover:bg-raised/60">
+                          <tr key={entry.playerId} className="transition hover:bg-elevated/60">
                             <td className="px-6 py-3.5">
-                              <span className={cn('numeric text-sm font-bold tabular-nums', entry.rank <= 3 ? 'text-accent' : 'text-muted')}>
+                              <span className={cn('numeric text-sm font-bold tabular-nums', entry.rank <= 3 ? 'text-text' : 'text-muted')}>
                                 #{entry.rank}
                               </span>
                             </td>
                             <td className="py-3.5">
-                              <Link to="/profile" className="flex items-center gap-3 hover:text-accent">
+                              <Link to="/profile" className="flex items-center gap-3 rounded-r4 text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
                                 <Avatar name={player.handle} avatarUrl={player.avatarUrl} size="sm" />
                                 <span>
                                   <span className="block text-xs font-semibold text-text">@{player.handle}</span>
@@ -220,7 +220,7 @@ export function LeaderboardsPage() {
               <Panel key={team.id} className="flex items-center gap-4 p-5">
                 <span className={cn(
                   'numeric grid h-10 w-10 shrink-0 place-items-center text-sm font-bold tabular-nums',
-                  index === 0 ? 'bg-accent text-canvas' : 'bg-raised text-text',
+                  index === 0 ? 'bg-elevated text-text' : 'bg-surface text-muted',
                 )}>
                   {index + 1}
                 </span>

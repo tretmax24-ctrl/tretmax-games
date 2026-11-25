@@ -108,10 +108,10 @@ export function TeamsPage() {
 
   return (
     <PageTransition>
-      <section className="relative border-b border-white/[0.08] py-14">
+      <section className="relative border-b border-line bg-panel py-14">
         <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-end md:justify-between lg:px-8">
           <div>
-            <p className="eyebrow mb-4"><Users className="h-3 w-3" /> Squads</p>
+            <p className="mb-4 flex items-center gap-2 text-xs text-muted"><Users className="h-3 w-3" /> Squads</p>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-text">Team roster</h1>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">Create a team, manage its roster and track results across events.</p>
           </div>
@@ -184,7 +184,7 @@ export function TeamsPage() {
           )}
         </section>
 
-        <h2 className="mb-5 mt-14 font-display text-lg font-bold text-white">All teams</h2>
+        <h2 className="mb-5 mt-14 font-display text-lg font-bold text-text">All teams</h2>
         {isLoading ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3"><CardSkeleton /><CardSkeleton /><CardSkeleton /></div>
         ) : (
@@ -198,38 +198,38 @@ export function TeamsPage() {
 
       {creating && (
           <div className="fixed inset-0 z-[80] grid place-items-center p-4">
-            <div className="absolute inset-0 bg-black/80" onClick={() => setCreating(false)} />
+            <div className="absolute inset-0 bg-canvas/80" onClick={() => setCreating(false)} />
             <form
               onSubmit={submit}
-              className="panel relative w-full max-w-lg p-7"
+              className="panel relative w-full max-w-lg rounded-r5 border-line bg-elevated p-7 shadow-dialog"
             >
               <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-display text-xl font-bold text-white">Create a team</h2>
-                <button type="button" onClick={() => setCreating(false)} className="text-white/40 hover:text-white"><X className="h-5 w-5" /></button>
+                <h2 className="font-display text-xl font-bold text-text">Create a team</h2>
+                <button type="button" aria-label="Close" onClick={() => setCreating(false)} className="rounded-r4 text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><X className="h-5 w-5" /></button>
               </div>
               <div className="space-y-4">
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/60">Team name</span>
-                  <input className="field" placeholder="e.g. Phantom Squad" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Team name</span>
+                  <input className="field rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" placeholder="e.g. Phantom Squad" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
                 </label>
                 <div className="grid grid-cols-2 gap-4">
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-white/60">Tag</span>
-                    <input className="field uppercase" maxLength={5} placeholder="PHNM" value={form.tag} onChange={(event) => setForm({ ...form, tag: event.target.value })} />
+                    <span className="mb-1.5 block text-xs font-medium text-muted">Tag</span>
+                    <input className="field uppercase rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" maxLength={5} placeholder="PHNM" value={form.tag} onChange={(event) => setForm({ ...form, tag: event.target.value })} />
                   </label>
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-white/60">Region</span>
-                    <input className="field" placeholder="Kampala" value={form.region} onChange={(event) => setForm({ ...form, region: event.target.value })} />
+                    <span className="mb-1.5 block text-xs font-medium text-muted">Region</span>
+                    <input className="field rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" placeholder="Kampala" value={form.region} onChange={(event) => setForm({ ...form, region: event.target.value })} />
                   </label>
                 </div>
                 <label className="block">
-                  <span className="mb-1.5 block text-xs font-medium text-white/60">Main game</span>
-                  <select className="field" value={form.gameId} onChange={(event) => setForm({ ...form, gameId: event.target.value as GameId })}>
+                  <span className="mb-1.5 block text-xs font-medium text-muted">Main game</span>
+                  <select className="field rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" value={form.gameId} onChange={(event) => setForm({ ...form, gameId: event.target.value as GameId })}>
                     {games.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
                   </select>
                 </label>
               </div>
-              {error && <p className="mt-4 rounded-lg border border-ember/30 bg-ember/10 px-3 py-2 text-xs text-ember">{error}</p>}
+              {error && <p className="mt-4 rounded-r4 border border-danger/40 bg-danger/10 px-3 py-2 text-xs text-danger">{error}</p>}
               <div className="mt-6 flex gap-3">
                 <Button type="submit" className="flex-1" loading={create.isPending}>Create team</Button>
                 <Button type="button" variant="ghost" onClick={() => setCreating(false)}>Cancel</Button>
@@ -312,34 +312,34 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
   return (
     <Panel data-team-id={team.id} className="h-full p-5">
       <div className="flex items-start gap-4">
-        <span className="numeric grid h-12 w-12 shrink-0 place-items-center rounded border border-line bg-surface-raised font-display text-sm font-semibold text-accent">
+        <span className="numeric grid h-12 w-12 shrink-0 place-items-center rounded-r4 border border-line bg-elevated font-display text-sm font-semibold text-text">
           {team.tag.slice(0, 3)}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="truncate font-display text-base font-bold text-white">{team.name}</h3>
-            {team.captainId === viewerId && <Crown className="h-4 w-4 shrink-0 text-volt" />}
+            <h3 className="truncate font-display text-base font-bold text-text">{team.name}</h3>
+            {team.captainId === viewerId && <Crown className="h-4 w-4 shrink-0 text-muted" />}
           </div>
-          <p className="mt-0.5 text-xs text-white/45">{gameById[team.gameId]?.shortName} · {team.region}</p>
+          <p className="mt-0.5 text-xs text-muted">{gameById[team.gameId]?.shortName} · {team.region}</p>
           <div className="mt-2 flex gap-2">
             <Badge tone="neutral">{team.memberIds.length} members</Badge>
-            {team.captainId === viewerId && <Badge tone="volt">Captain</Badge>}
+            {team.captainId === viewerId && <Badge tone="neutral">Captain</Badge>}
           </div>
         </div>
       </div>
       <div className="mt-5">
         <div className="mb-2 flex justify-between text-xs">
-          <span className="text-white/40">{team.wins}W · {team.losses}L</span>
-          <span className="font-display font-bold text-white">{formatNumber(team.rankPoints)} RP</span>
+          <span className="text-muted">{team.wins}W · {team.losses}L</span>
+          <span className="font-display font-bold text-text">{formatNumber(team.rankPoints)} RP</span>
         </div>
-        <ProgressBar value={team.rankPoints} max={8000} label="Rank points" tone="accent" />
+        <ProgressBar value={team.rankPoints} max={8000} label="Rank points" />
       </div>
-      <div className="mt-4 border-t border-white/[0.08] pt-3">
+      <div className="mt-4 border-t border-line pt-3">
         <p className="mb-1.5 text-xs font-medium text-muted">Team statistics</p>
         {statsLoading ? (
           <p role="status" className="text-xs text-muted">Loading team stats…</p>
         ) : statsError || !stats ? (
-          <p className="text-xs text-ember">Team stats unavailable</p>
+          <p className="text-xs text-danger">Team stats unavailable</p>
         ) : stats.matchesPlayed === 0 && stats.tournamentsEntered === 0 ? (
           <p className="text-xs text-muted">No recorded stats yet</p>
         ) : (
@@ -348,10 +348,10 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
           </p>
         )}
       </div>
-      <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-4">
+      <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
         <div className="flex -space-x-2">
           {members.slice(0, 4).map((member) => (
-            <div key={member.id} className="rounded-full ring-2 ring-ink-900">
+            <div key={member.id} className="rounded-full ring-2 ring-canvas">
               <Avatar name={member.handle} avatarUrl={member.avatarUrl} gradient={member.avatarGradient} size="xs" />
             </div>
           ))}
@@ -359,10 +359,10 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
         <span className="text-[10px] text-muted">Since {formatDate(team.createdAt, { year: undefined })}</span>
       </div>
       {isCaptain && (
-        <div className="mt-4 border-t border-white/[0.08] pt-4">
+        <div className="mt-4 border-t border-line pt-4">
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-3 text-left text-xs font-semibold text-text"
+            className="flex w-full items-center justify-between gap-3 rounded-r4 text-left text-xs font-semibold text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             aria-expanded={managing}
             aria-controls={`${team.id}-roster`}
             onClick={() => setManaging((open) => !open)}
@@ -375,7 +375,7 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-0 flex-1">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Invite player</span>
-                  <select className="field" value={invitee} onChange={(event) => setInvitee(event.target.value)}>
+                  <select className="field rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" value={invitee} onChange={(event) => setInvitee(event.target.value)}>
                     <option value="">Select a player</option>
                     {candidates.map((player) => (
                       <option key={player.id} value={player.id}>{player.handle}</option>
@@ -405,7 +405,7 @@ function TeamCard({ team, players, viewerId }: { team: import('@/types').Team; p
               <div className="flex flex-wrap items-end gap-2">
                 <label className="min-w-0 flex-1">
                   <span className="mb-1.5 block text-xs font-medium text-muted">Transfer captaincy to</span>
-                  <select className="field" value={transferTo} onChange={(event) => setTransferTo(event.target.value)}>
+                  <select className="field rounded-r4 focus-visible:ring-2 focus-visible:ring-accent" value={transferTo} onChange={(event) => setTransferTo(event.target.value)}>
                     <option value="">Select a member</option>
                     {members.filter((member) => member.id !== team.captainId).map((member) => (
                       <option key={member.id} value={member.id}>{member.handle}</option>
