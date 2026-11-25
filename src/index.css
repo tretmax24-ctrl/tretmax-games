@@ -143,12 +143,6 @@ body {
     text-transform: none;
     color: var(--muted);
   }
-  .eyebrow::before {
-    content: '';
-    width: 0.75rem;
-    height: 1px;
-    background: var(--border);
-  }
 
   .panel {
     background: var(--surface);
