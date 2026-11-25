@@ -2,6 +2,23 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 /**
+ * Lightweight hooks introduced by the redesign. Counts keep these checks
+ * viewport-agnostic because the primary nav collapses on small screens.
+ */
+test.describe('Redesign stable hooks', () => {
+  test('exposes the shell and route markers', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('[data-shell-header]')).toHaveCount(1)
+    await expect(page.locator('[data-shell-nav]')).toHaveCount(1)
+    await expect(page.locator('[data-landing-hero]')).toHaveCount(1)
+
+    await page.goto('/auth')
+    // AuthPage is a lazy chunk; parallel workers can exceed the 5s default.
+    await expect(page.locator('[data-auth-card]')).toHaveCount(1, { timeout: 15_000 })
+  })
+})
+
+/**
  * Crystal Broadcast design contract for the landing hero.
  *
  * Motion is on by default; OS prefers-reduced-motion is the only off switch.
