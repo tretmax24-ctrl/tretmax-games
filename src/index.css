@@ -371,6 +371,12 @@ body {
    values without re-running it. Centralised here rather than per-component so
    the contrast floor cannot drift between screens. */
 @layer utilities {
+  /* Mint is a light surface: a legacy `text-text` label on `bg-accent` is only
+     1.47:1. Keep the class contract but paint it with the dark accent ink
+     (11.76:1). Scoped to the exact pairing so `bg-accent-dim text-text` stays
+     light-on-dark. */
+  .bg-accent.text-text { color: var(--accent-ink); }
+
   .text-white\/25 { color: rgb(255 255 255 / 0.5); }
   .text-white\/30 { color: rgb(255 255 255 / 0.52); }
   .text-white\/35 { color: rgb(255 255 255 / 0.56); }

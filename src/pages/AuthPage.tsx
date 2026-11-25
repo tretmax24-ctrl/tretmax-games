@@ -175,7 +175,7 @@ export function AuthPage() {
             {!isSupabaseMode && (
               <p id="google-signin-help" className="mt-2 text-[11px] leading-relaxed text-muted">
                 Google sign-in requires Supabase mode.{' '}
-                <Link to="/help" className="text-text underline-offset-4 hover:underline">Learn more</Link>
+                <Link to="/help" className="text-text underline underline-offset-4 hover:underline">Learn more</Link>
               </p>
             )}
           </div>
