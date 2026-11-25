@@ -70,9 +70,9 @@ export function ResultsScreen() {
   const visible = submissions?.filter((item) => filter === 'all' || item.status === filter) ?? []
 
   const workload = [
-    { label: 'Pending review', value: analytics.reviewLoad.pendingResults, tone: 'ember' as const },
-    { label: 'Average review', value: `${analytics.reviewLoad.avgReviewMinutes}m`, tone: 'violet' as const },
-    { label: 'Resolution rate', value: `${Math.round(analytics.reviewLoad.resolutionRate)}%`, tone: 'volt' as const },
+    { label: 'Pending review', value: analytics.reviewLoad.pendingResults, tone: 'danger' as const },
+    { label: 'Average review', value: `${analytics.reviewLoad.avgReviewMinutes}m`, tone: 'warning' as const },
+    { label: 'Resolution rate', value: `${Math.round(analytics.reviewLoad.resolutionRate)}%`, tone: 'success' as const },
   ]
 
   return (
@@ -84,14 +84,14 @@ export function ResultsScreen() {
         )}
       </ControlNote>
 
-      <AdminPanel title="Review workload" subtitle="Current queue pressure and service context">
+      <AdminPanel title="Review workload" subtitle="Current queue pressure and service context" className="rounded-r5 border-line bg-panel shadow-panel">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           {workload.map((item) => (
             <div key={item.label} data-admin-stat className="flex items-baseline gap-2.5">
-              <MetricText className={cn('font-display text-2xl font-bold', item.tone === 'ember' ? 'text-ember' : item.tone === 'violet' ? 'text-violet' : 'text-volt')}>
+              <MetricText className={cn('font-display text-2xl font-bold', item.tone === 'danger' ? 'text-danger' : item.tone === 'warning' ? 'text-warning' : 'text-success')}>
                 {item.value}
               </MetricText>
-              <span className="text-[11px] font-medium text-white/50">{item.label}</span>
+              <span className="text-[11px] font-medium text-muted">{item.label}</span>
             </div>
           ))}
         </div>
@@ -106,7 +106,7 @@ export function ResultsScreen() {
           span="xl:col-span-9"
           action={
             <div
-              className="flex flex-wrap gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1"
+              className="flex flex-wrap gap-1 rounded-r4 border border-line bg-surface p-1"
               role="group"
               aria-label="Filter result submissions by status"
             >
@@ -122,8 +122,8 @@ export function ResultsScreen() {
                     aria-pressed={filter === option}
                     onClick={() => setFilter(option)}
                     className={cn(
-                      'rounded-lg px-3 py-1.5 text-[11px] font-semibold capitalize',
-                      filter === option ? 'bg-[var(--aurora)] text-ink-950' : 'text-white/50 hover:text-white',
+                      'rounded-r4 px-3 py-1.5 text-[11px] font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas',
+                      filter === option ? 'bg-elevated text-text' : 'text-muted hover:text-text',
                     )}
                   >
                     {option} <MetricText className="opacity-60">{count}</MetricText>
@@ -140,40 +140,40 @@ export function ResultsScreen() {
               {visible.map((item) => {
                 const noteReady = Boolean(notes[item.id]?.trim())
                 return (
-                <article key={item.id} className="glass-gradient p-5" data-admin-result-card>
+                <article key={item.id} className="rounded-r5 border border-line bg-surface p-5 shadow-panel" data-admin-result-card>
                   <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
                     <div className="min-w-0 space-y-4">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-volt/80">{gameById[item.gameId]?.shortName} · {item.matchLabel}</p>
-                          <h3 className="mt-1 font-display text-base font-bold text-white">{item.tournamentTitle}</h3>
+                          <p className="text-xs font-semibold text-muted">{gameById[item.gameId]?.shortName} · {item.matchLabel}</p>
+                          <h3 className="mt-1 font-display text-base font-bold text-text">{item.tournamentTitle}</h3>
                         </div>
-                        <Badge tone={item.status === 'pending' ? 'ember' : item.status === 'approved' ? 'volt' : 'neutral'}>
+                        <Badge tone={item.status === 'pending' ? 'warning' : item.status === 'approved' ? 'success' : 'neutral'}>
                           {item.status}
                         </Badge>
                       </div>
 
-                      <div className="flex items-center gap-3 rounded-xl border border-white/[0.06] bg-white/[0.03] px-4 py-3">
-                        <span className="flex-1 text-right text-sm font-semibold text-white">{item.submittedBy}</span>
-                        <span className="rounded-lg bg-[var(--aurora)] px-2.5 py-1 font-display text-xs font-bold text-ink-950">{item.submittedScore}</span>
-                        <span className="flex-1 text-sm font-semibold text-white">{item.opponent}</span>
+                      <div className="flex items-center gap-3 rounded-r4 border border-line bg-elevated px-4 py-3">
+                        <span className="flex-1 text-right text-sm font-semibold text-text">{item.submittedBy}</span>
+                        <span className="rounded-r4 border border-line bg-panel px-2.5 py-1 font-display text-xs font-bold text-text">{item.submittedScore}</span>
+                        <span className="flex-1 text-sm font-semibold text-text">{item.opponent}</span>
                       </div>
 
-                      <div className="space-y-2 text-[11px] leading-relaxed text-white/45">
-                        <p className="flex gap-2"><FileCheck2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-aqua" />{item.evidenceNote}</p>
-                        <p className="flex gap-2"><Clock3 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/30" />Submitted {formatDateTime(item.submittedAt)}</p>
+                      <div className="space-y-2 text-[11px] leading-relaxed text-muted">
+                        <p className="flex gap-2"><FileCheck2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />{item.evidenceNote}</p>
+                        <p className="flex gap-2"><Clock3 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />Submitted {formatDateTime(item.submittedAt)}</p>
                         {item.reviewNote && (
-                          <p className="flex gap-2"><CheckCircle2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-volt" />Review: {item.reviewNote}</p>
+                          <p className="flex gap-2"><CheckCircle2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" />Review: {item.reviewNote}</p>
                         )}
                       </div>
                     </div>
 
                     {item.status === 'pending' ? (
-                      <div className="flex flex-col justify-between gap-4 border-t border-white/[0.08] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+                      <div className="flex flex-col justify-between gap-4 border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
                         <div>
-                          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Review decision</p>
+                          <p className="mb-2 text-[10px] font-semibold text-muted">Review decision</p>
                           <textarea
-                            className="field min-h-[92px] resize-y text-xs"
+                            className="field min-h-[92px] resize-y rounded-r4 border-line bg-elevated text-xs focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                             placeholder="Review note (required) — what did you check?"
                             aria-invalid={!noteReady}
                             aria-describedby={noteReady ? undefined : `review-note-required-${item.id}`}
@@ -181,7 +181,7 @@ export function ResultsScreen() {
                             onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))}
                           />
                           {!noteReady && (
-                            <p id={`review-note-required-${item.id}`} role="alert" className="mt-1.5 text-[11px] text-ember">
+                            <p id={`review-note-required-${item.id}`} role="alert" className="mt-1.5 text-[11px] text-danger">
                               A review note is required.
                             </p>
                           )}
@@ -213,8 +213,8 @@ export function ResultsScreen() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center border-t border-white/[0.08] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-                        <p className="text-[11px] text-white/40">Decision recorded. No further review is required.</p>
+                      <div className="flex items-center border-t border-line pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+                        <p className="text-[11px] text-muted">Decision recorded. No further review is required.</p>
                       </div>
                     )}
                   </div>
@@ -226,7 +226,7 @@ export function ResultsScreen() {
         </AdminPanel>
 
         <AdminPanel title="Submission mix" subtitle="Status distribution across all submissions" span="xl:col-span-3">
-          <AdminDistribution data={statusMix} tone="violet" emptyLabel="No submissions yet" />
+          <AdminDistribution data={statusMix} tone="neutral" emptyLabel="No submissions yet" />
         </AdminPanel>
       </div>
     </div>

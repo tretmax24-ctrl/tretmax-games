@@ -29,22 +29,23 @@ export function ContentScreen() {
       <AdminPanel
         title="Announcements"
         subtitle="Notifications delivered to registered players"
-        action={<Megaphone aria-hidden="true" className="h-4 w-4 text-white/40" />}
+        className="rounded-r5 border-line bg-panel shadow-panel"
+        action={<Megaphone aria-hidden="true" className="h-4 w-4 text-muted" />}
       >
         {(notifications ?? []).length === 0 ? (
           <EmptyState title="No announcements yet" description="Published notices will appear here." />
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {notifications?.map((item) => (
               <div key={item.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-white">{item.title}</p>
-                    <Badge tone="violet">{item.type}</Badge>
+                    <p className="text-sm font-semibold text-text">{item.title}</p>
+                    <Badge tone="neutral">{item.type}</Badge>
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/55">{item.body}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">{item.body}</p>
                 </div>
-                <p className="shrink-0 text-[10px] text-white/35">{formatDateTime(item.createdAt)}</p>
+                <p className="shrink-0 text-[10px] text-muted">{formatDateTime(item.createdAt)}</p>
               </div>
             ))}
           </div>

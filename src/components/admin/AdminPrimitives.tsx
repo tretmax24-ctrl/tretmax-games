@@ -11,7 +11,7 @@ type AdminPanelProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 /** Section chrome for the command-center grid. */
 export function AdminPanel({ title, subtitle, action, children, className, span, ...rest }: AdminPanelProps) {
   return (
-    <section {...rest} className={cn('panel', span, className)}>
+    <section {...rest} className={cn('panel rounded-r5 border-line bg-panel shadow-panel', span, className)}>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
         <div className="min-w-0">
           <h2 className="font-display text-base font-semibold tracking-tight text-text">{title}</h2>
@@ -38,8 +38,8 @@ export function ActionMessage({ message, error }: { message?: string | null; err
   return (
     <p
       className={cn(
-        'rounded-lg border px-3 py-2 text-xs',
-        error ? 'border-ember/30 bg-ember/10 text-ember' : 'border-volt/30 bg-volt/10 text-volt',
+        'rounded-r4 border px-3 py-2 text-xs',
+        error ? 'border-danger bg-danger/10 text-danger' : 'border-success bg-success/10 text-success',
       )}
     >
       {error ?? message}
@@ -57,19 +57,20 @@ export function MetricText({ className, children, ...rest }: HTMLAttributes<HTML
 }
 
 type DistributionDatum = { label: string; value: number }
-type DistributionTone = 'violet' | 'aqua' | 'ember' | 'volt'
+type DistributionTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info'
 
 const distributionToneClass: Record<DistributionTone, string> = {
-  violet: 'bg-violet',
-  aqua: 'bg-aqua',
-  ember: 'bg-ember',
-  volt: 'bg-volt',
+  neutral: 'bg-line',
+  success: 'bg-success',
+  warning: 'bg-warning',
+  danger: 'bg-danger',
+  info: 'bg-info',
 }
 
 /** Compact count distribution shared by the operational screens. */
 export function AdminDistribution({
   data,
-  tone = 'violet',
+  tone = 'info',
   emptyLabel = 'No distribution yet',
 }: {
   data: DistributionDatum[]
@@ -78,17 +79,17 @@ export function AdminDistribution({
 }) {
   const max = Math.max(1, ...data.map((datum) => datum.value))
   return (
-    <div data-admin-distribution className="space-y-3">
+    <div data-admin-distribution className="space-y-3 text-muted">
       {data.length === 0 ? (
-        <p className="text-xs text-white/40">{emptyLabel}</p>
+        <p className="text-xs text-muted">{emptyLabel}</p>
       ) : (
         data.map((datum) => (
           <div key={datum.label} className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-3 text-[11px]">
-              <span className="truncate text-white/60">{datum.label}</span>
-              <MetricText className="font-semibold text-white/80">{datum.value}</MetricText>
+              <span className="truncate text-muted">{datum.label}</span>
+              <MetricText className="font-semibold text-text">{datum.value}</MetricText>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+            <div className="h-1.5 overflow-hidden rounded-full bg-elevated">
               <div
                 aria-hidden="true"
                 className={cn('h-full rounded-full', distributionToneClass[tone])}

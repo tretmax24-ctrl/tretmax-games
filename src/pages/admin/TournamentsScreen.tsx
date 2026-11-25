@@ -270,15 +270,15 @@ export function TournamentsScreen() {
 
   const health = deriveAdminAnalytics({ tournaments })
   const healthStats = [
-    { label: 'Total events', value: tournaments?.length ?? 0, tone: 'violet' as const },
-    { label: 'Live events', value: health.statusMix.reduce((sum, item) => (item.key === 'live' ? sum + item.value : sum), 0), tone: 'aqua' as const },
+    { label: 'Total events', value: tournaments?.length ?? 0, tone: 'neutral' as const },
+    { label: 'Live events', value: health.statusMix.reduce((sum, item) => (item.key === 'live' ? sum + item.value : sum), 0), tone: 'success' as const },
     {
       label: 'At 80%+ capacity',
       value:
         tournaments?.filter((event) => event.maxParticipants > 0 && event.currentParticipants / event.maxParticipants >= 0.8).length ?? 0,
-      tone: 'ember' as const,
+      tone: 'warning' as const,
     },
-    { label: 'Registrations', value: tournaments?.reduce((sum, event) => sum + event.registeredPlayerIds.length, 0) ?? 0, tone: 'volt' as const },
+    { label: 'Registrations', value: tournaments?.reduce((sum, event) => sum + event.registeredPlayerIds.length, 0) ?? 0, tone: 'info' as const },
   ]
   const filtered = (tournaments ?? []).filter(
     (event) =>
@@ -300,8 +300,8 @@ export function TournamentsScreen() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold text-white">Manage tournaments</h2>
-          <p className="mt-1 text-xs text-white/45">
+          <h2 className="font-display text-xl font-bold text-text">Manage tournaments</h2>
+          <p className="mt-1 text-xs text-muted">
             {tournaments?.length ?? 0} events in {modeNote('the local catalogue', 'the Supabase catalogue')}
           </p>
         </div>
@@ -319,23 +319,23 @@ export function TournamentsScreen() {
           {healthStats.map((stat) => (
             <div key={stat.label} data-admin-stat className="flex items-center gap-3">
               <Badge tone={stat.tone}>{stat.label}</Badge>
-              <MetricText className="font-display text-xl font-bold text-white">{stat.value}</MetricText>
+              <MetricText className="font-display text-xl font-bold text-text">{stat.value}</MetricText>
             </div>
           ))}
         </div>
       </AdminPanel>
 
       <ActionMessage message={message} error={isStale ? null : error} />
-      <p data-testid="tournament-governance-status" role="status" aria-live="polite" className="text-xs text-white/50">
+      <p data-testid="tournament-governance-status" role="status" aria-live="polite" className="text-xs text-muted">
         {governanceStatus}
       </p>
 
       {showForm && (
-        <form className="glass-gradient p-6" onSubmit={submit}>
+        <form className="rounded-r5 border border-line bg-surface p-6 shadow-panel" onSubmit={submit}>
           <div className="mb-5 flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-volt/15 text-volt"><Plus className="h-4 w-4" /></span>
+            <span className="grid h-10 w-10 place-items-center rounded-r4 border border-line bg-elevated text-info"><Plus className="h-4 w-4" /></span>
             <div>
-              <h3 className="font-display text-base font-bold text-white">{editingId ? 'Edit tournament' : 'New tournament'}</h3>
+              <h3 className="font-display text-base font-bold text-text">{editingId ? 'Edit tournament' : 'New tournament'}</h3>
               <p className="text-xs text-muted">
                 {editingId
                   ? modeNote('Saves the edited event in this local workspace.', 'Saves the edited event in Supabase.')
@@ -345,16 +345,16 @@ export function TournamentsScreen() {
           </div>
 
           {Boolean(conflicts?.length) && (
-            <p role="status" className="mb-4 rounded-xl border border-ember/30 bg-ember/10 px-4 py-3 text-xs text-ember">
+            <p role="status" className="mb-4 rounded-r4 border border-danger bg-danger/10 px-4 py-3 text-xs text-danger">
               Scheduling conflict: overlaps {conflicts![0].label}. You can still save.
             </p>
           )}
           {isStale && (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-ember/30 bg-ember/10 px-4 py-3">
-              <p role="alert" className="text-xs text-ember">
+            <div className="mb-4 flex items-center gap-3 rounded-r4 border border-danger bg-danger/10 px-4 py-3">
+              <p role="alert" className="text-xs text-danger">
                 Tournament changed while you were editing. Reload and try again.
               </p>
-              <Button type="button" size="sm" variant="outline-volt" onClick={() => void reloadEvent()}>
+              <Button type="button" size="sm" variant="secondary" onClick={() => void reloadEvent()}>
                 Reload event
               </Button>
             </div>
@@ -362,17 +362,17 @@ export function TournamentsScreen() {
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Title</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Title</span>
               <input className="field" value={draft.title} onChange={(event) => set('title', event.target.value)} placeholder="e.g. Kampala Winter Cup" required />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Game</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Game</span>
               <select className="field" value={draft.gameId} onChange={(event) => set('gameId', event.target.value as GameId)}>
                 {Object.values(gameById).map((game) => <option key={game.id} value={game.id}>{game.shortName}</option>)}
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Format</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Format</span>
               <select className="field" value={draft.format} onChange={(event) => set('format', event.target.value as TournamentFormat)}>
                 {(['single-elimination', 'double-elimination', 'round-robin', 'battle-royale', 'league', 'squad', 'team-deathmatch'] as TournamentFormat[]).map((format) => (
                   <option key={format} value={format}>{format.replace(/-/g, ' ')}</option>
@@ -380,66 +380,66 @@ export function TournamentsScreen() {
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Scope</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Scope</span>
               <select className="field" value={draft.scope} onChange={(event) => set('scope', event.target.value as CompetitionScope)}>
                 <option value="solo">Solo</option><option value="team">Team</option><option value="both">Both</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Entry type</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Entry type</span>
               <select className="field" value={draft.entryType} onChange={(event) => set('entryType', event.target.value as 'free' | 'paid')}>
                 <option value="free">Free</option><option value="paid">Paid</option>
               </select>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Entry fee (UGX)</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Entry fee (UGX)</span>
               <input className="field" type="number" min="0" value={draft.entryFee} onChange={(event) => set('entryFee', event.target.value)} disabled={draft.entryType === 'free'} placeholder="0" />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Prize pool (UGX)</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Prize pool (UGX)</span>
               <input className="field" type="number" min="0" value={draft.prizePool} onChange={(event) => set('prizePool', event.target.value)} placeholder="0" />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Max participants</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Max participants</span>
               <input className="field" type="number" min="1" value={draft.maxParticipants} onChange={(event) => set('maxParticipants', event.target.value)} required />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Region</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Region</span>
               <input className="field" value={draft.region} onChange={(event) => set('region', event.target.value)} />
             </label>
             <label className="block md:col-span-2">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Description</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Description</span>
               <textarea className="field min-h-[92px] resize-y" value={draft.description} onChange={(event) => set('description', event.target.value)} placeholder="Tell players what this event is about." />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Registration deadline</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Registration deadline</span>
               <input className="field" type="datetime-local" value={draft.registrationDeadline} onChange={(event) => set('registrationDeadline', event.target.value)} required />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Starts</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Starts</span>
               <input className="field" type="datetime-local" value={draft.startDate} onChange={(event) => set('startDate', event.target.value)} required />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Ends</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Ends</span>
               <input className="field" type="datetime-local" value={draft.endDate} onChange={(event) => set('endDate', event.target.value)} required />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Rules (one per line)</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Rules (one per line)</span>
               <textarea className="field min-h-[80px] resize-y" value={draft.rulesText} onChange={(event) => set('rulesText', event.target.value)} />
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-white/60">Eligibility (one per line)</span>
+              <span className="mb-1.5 block text-xs font-medium text-muted">Eligibility (one per line)</span>
               <textarea className="field min-h-[80px] resize-y" value={draft.eligibilityText} onChange={(event) => set('eligibilityText', event.target.value)} />
             </label>
             {editingId && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/60">Expected version</span>
+                <span className="mb-1.5 block text-xs font-medium text-muted">Expected version</span>
                 <input className="field numeric" readOnly aria-readonly="true" value={draft.expectedVersion} />
               </label>
             )}
             {editingId && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-white/60">Capacity reduction reason</span>
+                <span className="mb-1.5 block text-xs font-medium text-muted">Capacity reduction reason</span>
                 <input
                   className="field"
                   value={draft.capacityReductionReason}
@@ -448,13 +448,13 @@ export function TournamentsScreen() {
                 />
               </label>
             )}
-            <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
-              <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.checkInRequired} onChange={(event) => set('checkInRequired', event.target.checked)} />
+            <label className="flex items-center gap-3 rounded-r4 border border-line bg-surface px-4 py-3 text-xs text-muted md:col-span-3">
+              <input type="checkbox" className="h-4 w-4 accent-accent" checked={draft.checkInRequired} onChange={(event) => set('checkInRequired', event.target.checked)} />
               Require check-in before match day
             </label>
             {editingId && (
-              <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs text-white/70 md:col-span-3">
-                <input type="checkbox" className="h-4 w-4 accent-[#C6FF4A]" checked={draft.featured} onChange={(event) => set('featured', event.target.checked)} />
+              <label className="flex items-center gap-3 rounded-r4 border border-line bg-surface px-4 py-3 text-xs text-muted md:col-span-3">
+                <input type="checkbox" className="h-4 w-4 accent-accent" checked={draft.featured} onChange={(event) => set('featured', event.target.checked)} />
                 Featured
               </label>
             )}
@@ -466,9 +466,9 @@ export function TournamentsScreen() {
         </form>
       )}
 
-      <div className="glass overflow-hidden" data-admin-table>
-        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] px-5 py-4">
-          <label htmlFor="admin-tournament-status-filter" className="text-[10px] font-bold uppercase tracking-wider text-white/40">Filter by status</label>
+      <div className="rounded-r5 border border-line bg-panel shadow-panel overflow-hidden" data-admin-table>
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-4">
+          <label htmlFor="admin-tournament-status-filter" className="text-[10px] font-semibold text-muted">Filter by status</label>
           <select
             id="admin-tournament-status-filter"
             className="field"
@@ -478,7 +478,7 @@ export function TournamentsScreen() {
             <option value="all">All statuses</option>
             {tournamentStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
           </select>
-          <label htmlFor="admin-tournament-game-filter" className="text-[10px] font-bold uppercase tracking-wider text-white/40">Filter by game</label>
+          <label htmlFor="admin-tournament-game-filter" className="text-[10px] font-semibold text-muted">Filter by game</label>
           <select
             id="admin-tournament-game-filter"
             className="field"
@@ -491,7 +491,7 @@ export function TournamentsScreen() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-xs">
-            <thead className="border-b border-white/[0.08] bg-white/[0.03] text-[10px] uppercase tracking-wider text-white/40">
+            <thead className="border-b border-line bg-surface text-[10px] text-muted">
               <tr>
                 <th className="px-5 py-3.5 font-semibold">Tournament</th>
                 <th className="px-4 py-3.5 font-semibold">Game</th>
@@ -505,15 +505,15 @@ export function TournamentsScreen() {
               {filtered.map((event) => {
                 const capacity = event.maxParticipants > 0 ? Math.min(100, Math.round((event.currentParticipants / event.maxParticipants) * 100)) : 0
                 return (
-                  <tr key={event.id} className="border-b border-white/[0.05] last:border-0 hover:bg-white/[0.02]">
+                  <tr key={event.id} className="border-b border-line last:border-0 hover:bg-surface">
                     <td className="px-5 py-4">
-                      <p className="font-semibold text-white">{event.title}</p>
-                      <p className="mt-0.5 text-[10px] text-white/35">{event.region} · {event.id}</p>
+                      <p className="font-semibold text-text">{event.title}</p>
+                      <p className="mt-0.5 text-[10px] text-muted">{event.region} · {event.id}</p>
                     </td>
-                    <td className="px-4 py-4 text-white/60">{gameById[event.gameId]?.shortName ?? event.gameId}</td>
+                    <td className="px-4 py-4 text-muted">{gameById[event.gameId]?.shortName ?? event.gameId}</td>
                     <td className="px-4 py-4">
                       <select
-                        className="rounded-lg border border-white/10 bg-ink-900 px-2.5 py-1.5 text-[11px] text-white/80 focus:border-volt/50 focus:outline-none"
+                        className="rounded-r4 border border-line bg-elevated px-2.5 py-1.5 text-[11px] text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                         value={event.status}
                         disabled={statusMutation.isPending}
                         onChange={(selected) => statusMutation.mutate({ id: event.id, status: selected.target.value as TournamentStatus })}
@@ -524,17 +524,17 @@ export function TournamentsScreen() {
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-white/70">{event.currentParticipants}/{event.maxParticipants}</span>
-                        <span className="h-1 w-16 overflow-hidden rounded-full bg-white/10">
-                          <span className="block h-full rounded-full bg-[var(--aurora)]" style={{ width: `${capacity}%` }} />
+                        <span className="text-text">{event.currentParticipants}/{event.maxParticipants}</span>
+                        <span className="h-1 w-16 overflow-hidden rounded-full bg-line">
+                          <span className="block h-full rounded-full bg-info" style={{ width: `${capacity}%` }} />
                         </span>
-                        <MetricText className="w-8 text-right text-[11px] text-white/60">{capacity}%</MetricText>
+                        <MetricText className="w-8 text-right text-[11px] text-muted">{capacity}%</MetricText>
                       </div>
                     </td>
-                    <td className="px-4 py-4 text-white/50">{formatDateTime(event.startDate)}</td>
+                    <td className="px-4 py-4 text-muted">{formatDateTime(event.startDate)}</td>
                     <td className="px-4 py-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Button size="sm" variant="outline-volt" aria-label={`Edit ${event.title}`} onClick={() => openEdit(event)}>
+                        <Button size="sm" variant="secondary" aria-label={`Edit ${event.title}`} onClick={() => openEdit(event)}>
                           Edit
                         </Button>
                         <Button
@@ -553,7 +553,7 @@ export function TournamentsScreen() {
                         {publishedByTournament.has(event.id) ? (
                           <Link
                             to={`/standings/${publishedByTournament.get(event.id)!.id}`}
-                            className="text-xs text-volt hover:underline"
+                            className="rounded-r4 text-xs text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                           >
                             View standings
                           </Link>

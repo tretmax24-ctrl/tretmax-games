@@ -50,10 +50,10 @@ function RailLinks({ items }: { items: readonly RailItem[] }) {
           to={`/admin/${to}`}
           className={({ isActive }) =>
             cn(
-              'relative flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3.5 py-2.5 text-xs font-semibold transition-colors',
+              'relative flex shrink-0 items-center gap-2 rounded-r4 border border-line px-3.5 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas',
               isActive
-                ? 'border-champagne bg-surface-raised text-text'
-                : 'text-muted hover:bg-surface-raised hover:text-text',
+                ? 'bg-elevated text-text'
+                : 'bg-surface text-muted hover:bg-elevated hover:text-text',
             )
           }
         >
@@ -62,7 +62,7 @@ function RailLinks({ items }: { items: readonly RailItem[] }) {
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-3 bottom-0 h-px bg-champagne lg:inset-y-2 lg:bottom-auto lg:left-0 lg:right-auto lg:h-auto lg:w-0.5"
+                  className="absolute inset-x-3 bottom-0 h-px bg-muted lg:inset-y-2 lg:bottom-auto lg:left-0 lg:right-auto lg:h-auto lg:w-0.5"
                 />
               )}
               <Icon aria-hidden="true" className="h-3.5 w-3.5" />
@@ -93,13 +93,13 @@ export function AdminRail({
       data-admin-rail
       aria-label="Admin sections"
       className={cn(
-        'relative z-10 flex w-full shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2',
+        'relative z-10 flex w-full shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 py-2 shadow-panel',
         'lg:sticky lg:top-0 lg:h-screen lg:w-56 lg:flex-col lg:overflow-visible lg:border-b-0 lg:border-r lg:px-3 lg:py-6',
         className,
       )}
     >
       <div className="mb-7 hidden px-2 lg:block">
-        <p className="flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-[0.2em] text-champagne">
+        <p className="flex items-center gap-2 font-display text-[11px] font-bold text-muted">
           <Radio aria-hidden="true" className="h-3.5 w-3.5" />
           Tretmax Ops
         </p>
@@ -107,11 +107,11 @@ export function AdminRail({
       </div>
       <RailLinks items={modules} />
       {showLegacy && (
-        <div data-admin-legacy className="flex shrink-0 gap-1 border-l border-white/10 pl-1 lg:mt-3 lg:flex-col lg:border-l-0 lg:border-t lg:pl-0 lg:pt-3">
+        <div data-admin-legacy className="flex shrink-0 gap-1 border-l border-line pl-1 lg:mt-3 lg:flex-col lg:border-l-0 lg:border-t lg:pl-0 lg:pt-3">
           <RailLinks items={legacyAdminTabs} />
         </div>
       )}
-      <p className="mt-auto hidden px-2 text-[10px] leading-relaxed text-white/35 lg:block">
+      <p className="mt-auto hidden px-2 text-[10px] leading-relaxed text-muted lg:block">
         Operations console · local data
       </p>
     </nav>

@@ -70,7 +70,7 @@ export function OverviewScreen() {
           title="Activity pulse"
           subtitle="Registrations, submissions and disputes from the same seven-day series"
           span="lg:col-span-8"
-          className="border-t-champagne/50"
+          className="rounded-r5 border border-t-line border-line bg-panel shadow-panel text-muted"
         >
           <PulseChart trend={trend.data ?? []} summary={analytics.trendSummary} loading={loading} />
         </AdminPanel>

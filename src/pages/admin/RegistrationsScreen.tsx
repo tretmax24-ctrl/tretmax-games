@@ -126,14 +126,14 @@ export function RegistrationsScreen() {
         )}
       </ControlNote>
 
-      <div className="glass-gradient flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-r5 border border-line bg-surface p-5 shadow-panel sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-aqua/15 text-aqua"><Users className="h-5 w-5" /></span>
+          <span className="grid h-11 w-11 place-items-center rounded-r4 border border-line bg-elevated text-info"><Users className="h-5 w-5" /></span>
           <div>
-            <label htmlFor="admin-event-select" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Selected event</label>
+            <label htmlFor="admin-event-select" className="block text-[10px] font-semibold text-muted">Selected event</label>
             <select
               id="admin-event-select"
-              className="mt-1 max-w-xs rounded-lg border border-white/10 bg-ink-900 px-3 py-1.5 text-sm font-semibold text-white focus:border-volt/50 focus:outline-none"
+              className="mt-1 max-w-xs rounded-r4 border border-line bg-elevated px-3 py-1.5 text-sm font-semibold text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
               value={selected.id}
               onChange={(event) => setSelectedId(event.target.value)}
             >
@@ -143,22 +143,22 @@ export function RegistrationsScreen() {
         </div>
         <div className="flex flex-wrap gap-3 text-xs">
           <span className="chip" data-admin-stat>{registered.length} registered</span>
-          <span className="chip border-aqua/30 text-aqua" data-admin-stat>{checkedIn} checked in</span>
-          <span className="chip border-ember/30 text-ember" data-admin-stat>{pendingCheckIn} pending</span>
-          <span className="chip border-violet/30 text-violet" data-admin-stat>{waitlisted.length} waitlisted</span>
+          <span className="chip border-info text-info" data-admin-stat>{checkedIn} checked in</span>
+          <span className="chip border-danger text-danger" data-admin-stat>{pendingCheckIn} pending</span>
+          <span className="chip border-line text-muted" data-admin-stat>{waitlisted.length} waitlisted</span>
         </div>
       </div>
 
       <ActionMessage message={message} error={error} />
       <p role="status" aria-live="polite" className="sr-only">{message ?? error ?? ''}</p>
 
-      <div className="glass overflow-hidden">
-        <div className="flex flex-wrap items-end gap-3 border-b border-white/[0.08] px-5 py-4">
+      <div className="rounded-r5 border border-line bg-panel shadow-panel overflow-hidden">
+        <div className="flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
           <div>
-            <label htmlFor="admin-add-player" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Add player</label>
+            <label htmlFor="admin-add-player" className="block text-[10px] font-semibold text-muted">Add player</label>
             <select
               id="admin-add-player"
-              className="field mt-1 min-w-[200px]"
+              className="field mt-1 min-w-[200px] rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
               value={addPlayerId}
               onChange={(event) => setAddPlayerId(event.target.value)}
             >
@@ -166,10 +166,10 @@ export function RegistrationsScreen() {
               {availablePlayers.map((player) => <option key={player.id} value={player.id}>@{player.handle}</option>)}
             </select>
           </div>
-          <label className="flex items-center gap-2 pb-2 text-xs text-white/70">
+          <label className="flex items-center gap-2 pb-2 text-xs text-muted">
             <input
               type="checkbox"
-              className="h-4 w-4 accent-[#C6FF4A]"
+              className="h-4 w-4 accent-accent"
               checked={overrideCapacity}
               onChange={(event) => setOverrideCapacity(event.target.checked)}
             />
@@ -194,26 +194,26 @@ export function RegistrationsScreen() {
           </Button>
         </div>
 
-        <div className="border-b border-white/[0.08] px-5 py-4">
-          <label htmlFor="admin-participant-search" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Search participants</label>
+        <div className="border-b border-line px-5 py-4">
+          <label htmlFor="admin-participant-search" className="block text-[10px] font-semibold text-muted">Search participants</label>
           <input
             id="admin-participant-search"
-            className="mt-1.5 max-w-sm field"
+            className="field mt-1.5 max-w-sm rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Handle, player ID or city"
           />
         </div>
 
-        <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-3">
+        <div className="flex items-center gap-3 border-b border-line px-5 py-3">
           {confirmBulk ? (
             <div role="group" aria-label="Confirm bulk check-in" className="flex flex-wrap items-center gap-3">
-              <span className="text-[11px] text-white/70">
+              <span className="text-[11px] text-muted">
                 Check in {checkedIds.length} selected player{checkedIds.length === 1 ? '' : 's'}?
               </span>
               <Button
                 size="sm"
-                variant="outline-volt"
+                variant="secondary"
                 aria-label="Confirm check-in for selected players"
                 loading={bulkMutation.isPending}
                 disabled={checkedIds.length === 0}
@@ -239,7 +239,7 @@ export function RegistrationsScreen() {
           ) : (
             <Button
               size="sm"
-              variant="outline-volt"
+              variant="secondary"
               loading={bulkMutation.isPending}
               onClick={() => {
                 if (!checkedIds.length) return fail(new Error('Select at least one player'))
@@ -250,13 +250,13 @@ export function RegistrationsScreen() {
               Check in selected
             </Button>
           )}
-          <span className="text-[11px] text-white/40">{checkedIds.length} selected</span>
+          <span className="text-[11px] text-muted">{checkedIds.length} selected</span>
         </div>
 
         {visibleParticipants.length === 0 ? (
           <div className="p-8"><EmptyState title="No participants match" description="Try a different search term or add a registration." /></div>
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {visibleParticipants.map((row) => {
               const player = playerMap[row.playerId]
               const isCheckedIn = selected.checkedInPlayerIds.includes(row.playerId)
@@ -265,27 +265,27 @@ export function RegistrationsScreen() {
                   <div className="flex items-center gap-3">
                     <input
                       type="checkbox"
-                      className="h-4 w-4 accent-[#C6FF4A]"
+                      className="h-4 w-4 accent-accent"
                       aria-label={`Select ${row.playerId} for check-in`}
                       checked={checkedIds.includes(row.playerId)}
                       onChange={() => toggleChecked(row.playerId)}
                     />
-                    <span className="grid h-9 w-9 place-items-center rounded-xl text-xs font-bold text-white" style={{ background: player?.avatarGradient ?? 'var(--aurora)' }}>
+                    <span className="grid h-9 w-9 place-items-center rounded-r4 text-xs font-bold text-text" style={{ background: player?.avatarGradient ?? 'var(--line)' }}>
                       {(player?.handle ?? row.playerId).slice(0, 2).toUpperCase()}
                     </span>
                     <div>
-                      <p className="text-sm font-semibold text-white">@{player?.handle ?? row.playerId}</p>
-                      <p className="text-[10px] text-white/35">{player?.city ?? 'Uganda'} · {row.playerId}</p>
+                      <p className="text-sm font-semibold text-text">@{player?.handle ?? row.playerId}</p>
+                      <p className="text-[10px] text-muted">{player?.city ?? 'Uganda'} · {row.playerId}</p>
                     </div>
-                    <Badge tone={row.status === 'waitlisted' ? 'violet' : 'aqua'}>{row.status === 'waitlisted' ? 'Waitlisted' : 'Registered'}</Badge>
+                    <Badge tone={row.status === 'waitlisted' ? 'neutral' : 'info'}>{row.status === 'waitlisted' ? 'Waitlisted' : 'Registered'}</Badge>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {isCheckedIn ? (
-                      <Badge tone="aqua" dot>Checked in</Badge>
+                      <Badge tone="info" dot>Checked in</Badge>
                     ) : (
                       <Button
                         size="sm"
-                        variant="outline-volt"
+                        variant="secondary"
                         loading={checkInMutation.isPending}
                         onClick={() => {
                           setMessage(null)
@@ -298,7 +298,7 @@ export function RegistrationsScreen() {
                     <label className="sr-only" htmlFor={`removal-${row.playerId}`}>Removal reason</label>
                     <input
                       id={`removal-${row.playerId}`}
-                      className="field max-w-[180px]"
+                      className="field max-w-[180px] rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                       placeholder="Removal reason"
                       value={reasons[row.playerId] ?? ''}
                       onChange={(event) => setReasons({ ...reasons, [row.playerId]: event.target.value })}
@@ -325,24 +325,24 @@ export function RegistrationsScreen() {
         )}
       </div>
 
-      <div className="glass overflow-hidden">
-        <div className="border-b border-white/[0.08] px-5 py-4">
-          <h3 className="font-display text-base font-bold text-white">Waitlist</h3>
-          <p className="mt-0.5 text-[11px] text-white/40">Oldest entry first when a seat opens.</p>
+      <div className="rounded-r5 border border-line bg-panel shadow-panel overflow-hidden">
+        <div className="border-b border-line px-5 py-4">
+          <h3 className="font-display text-base font-bold text-text">Waitlist</h3>
+          <p className="mt-0.5 text-[11px] text-muted">Oldest entry first when a seat opens.</p>
         </div>
         {waitlisted.length === 0 ? (
-          <div className="p-6"><p className="text-xs text-white/40">No players are waitlisted for this event.</p></div>
+          <div className="p-6"><p className="text-xs text-muted">No players are waitlisted for this event.</p></div>
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {waitlisted.map((row) => (
               <div key={row.playerId} className="flex items-center justify-between gap-3 px-5 py-3">
                 <div>
-                  <p className="text-sm font-semibold text-white">@{playerMap[row.playerId]?.handle ?? row.playerId}</p>
-                  <p className="text-[10px] text-white/35">{row.playerId} · requested {new Date(row.createdAt).toLocaleString()}</p>
+                  <p className="text-sm font-semibold text-text">@{playerMap[row.playerId]?.handle ?? row.playerId}</p>
+                  <p className="text-[10px] text-muted">{row.playerId} · requested {new Date(row.createdAt).toLocaleString()}</p>
                 </div>
                 <Button
                   size="sm"
-                  variant="outline-volt"
+                  variant="secondary"
                   aria-label={`Promote ${row.playerId}`}
                   loading={promoteMutation.isPending}
                   onClick={() => {

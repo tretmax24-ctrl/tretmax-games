@@ -97,32 +97,32 @@ export function StaffScreen() {
       <ControlNote>Staff assignments determine operations access. Owner-only changes are recorded in the activity log.</ControlNote>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <AdminPanel title="Current access" subtitle="How your permissions are derived">
+        <AdminPanel title="Current access" subtitle="How your permissions are derived" className="rounded-r5 border-line bg-panel shadow-panel">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={roleMeta[primaryRole(access)].tone} dot>{roleMeta[primaryRole(access)].label}</Badge>
             <Badge tone="neutral">{roleMeta[primaryRole(access)].accessLevel}</Badge>
           </div>
         </AdminPanel>
 
-        <AdminPanel title="Staff assignments" subtitle="Global and tournament-scoped roles" action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-white/40" />}>
+        <AdminPanel title="Staff assignments" subtitle="Global and tournament-scoped roles" action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-muted" />}>
           {(assignments ?? []).length === 0 ? (
             <EmptyState title="No staff assigned" description="Owners can assign managers, referees and finance officers." />
           ) : (
-            <div className="divide-y divide-white/[0.05]">
+            <div className="divide-y divide-line">
               {assignments?.map((assignment) => (
                 <div key={`${assignment.userId}-${assignment.role}-${assignment.tournamentId ?? '*'}`} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <div>
-                    <p className="text-xs font-semibold text-white">{assignment.userId}</p>
-                    <p className="text-[10px] text-white/40">{assignment.tournamentId ? `Scoped to ${assignment.tournamentId}` : 'Global assignment'}</p>
+                    <p className="text-xs font-semibold text-text">{assignment.userId}</p>
+                    <p className="text-[10px] text-muted">{assignment.tournamentId ? `Scoped to ${assignment.tournamentId}` : 'Global assignment'}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone="violet">{assignment.role.replace('_', ' ')}</Badge>
+                    <Badge tone="neutral">{assignment.role.replace('_', ' ')}</Badge>
                     {assignment.expiresAt && (
-                      <Badge tone={isExpired(assignment) ? 'ember' : 'aqua'}>
+                      <Badge tone={isExpired(assignment) ? 'danger' : 'info'}>
                         {isExpired(assignment) ? 'Expired' : `Expires ${formatDate(assignment.expiresAt)}`}
                       </Badge>
                     )}
-                    <span className="text-[10px] text-white/35">{formatDateTime(assignment.createdAt)}</span>
+                    <span className="text-[10px] text-muted">{formatDateTime(assignment.createdAt)}</span>
                     {canManage && isExpired(assignment) && (
                       <Button
                         size="sm"
@@ -150,23 +150,23 @@ export function StaffScreen() {
       </div>
 
       {canManage && (
-        <AdminPanel title="Assign a staff role" subtitle="Owner-only: overwrite an existing assignment for the same scope" action={<UserPlus aria-hidden="true" className="h-4 w-4 text-white/40" />}>
+        <AdminPanel title="Assign a staff role" subtitle="Owner-only: overwrite an existing assignment for the same scope" action={<UserPlus aria-hidden="true" className="h-4 w-4 text-muted" />}>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label htmlFor="staff-user-id" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">User ID</label>
+              <label htmlFor="staff-user-id" className="block text-[10px] font-semibold text-muted">User ID</label>
               <input
                 id="staff-user-id"
-                className="field mt-1.5"
+                className="field mt-1.5 rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                 value={userId}
                 onChange={(event) => setUserId(event.target.value)}
                 placeholder="p_referee or auth user id"
               />
             </div>
             <div>
-              <label htmlFor="staff-role" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Role</label>
+              <label htmlFor="staff-role" className="block text-[10px] font-semibold text-muted">Role</label>
               <select
                 id="staff-role"
-                className="field mt-1.5"
+                className="field mt-1.5 rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                 value={role}
                 onChange={(event) => setRole(event.target.value as StaffRole)}
               >
@@ -174,26 +174,26 @@ export function StaffScreen() {
               </select>
             </div>
             <div>
-              <label htmlFor="staff-scope" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Tournament scope</label>
+              <label htmlFor="staff-scope" className="block text-[10px] font-semibold text-muted">Tournament scope</label>
               <input
                 id="staff-scope"
-                className="field mt-1.5"
+                className="field mt-1.5 rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                 value={tournamentId}
                 onChange={(event) => setTournamentId(event.target.value)}
                 placeholder="Blank = global"
               />
             </div>
             <div>
-              <label htmlFor="staff-expires-at" className="block text-[10px] font-bold uppercase tracking-wider text-white/40">Expires at</label>
+              <label htmlFor="staff-expires-at" className="block text-[10px] font-semibold text-muted">Expires at</label>
               <input
                 id="staff-expires-at"
-                className="field mt-1.5"
+                className="field mt-1.5 rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                 type="datetime-local"
                 aria-label="Expires at"
                 value={expiresAt}
                 onChange={(event) => setExpiresAt(event.target.value)}
               />
-              <p className="mt-1 text-[10px] text-white/35">Blank = permanent</p>
+              <p className="mt-1 text-[10px] text-muted">Blank = permanent</p>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -223,7 +223,7 @@ export function StaffScreen() {
             >
               Request owner approval
             </Button>
-            <p data-testid="staff-governance-status" role="status" aria-live="polite" className="text-xs text-white/50">
+            <p data-testid="staff-governance-status" role="status" aria-live="polite" className="text-xs text-muted">
               {message ?? error ?? ''}
             </p>
           </div>

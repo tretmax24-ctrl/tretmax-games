@@ -48,13 +48,14 @@ export function PlayersScreen() {
       <AdminPanel
         title="Registered players"
         subtitle="Profiles, rank points and team memberships across the platform"
-        action={<span className="chip border-aqua/30 text-aqua">{players?.length ?? 0} players</span>}
+        className="rounded-r5 border-line bg-panel shadow-panel"
+        action={<span className="chip border-info text-info">{players?.length ?? 0} players</span>}
       >
         <div className="mb-4 flex max-w-sm items-center gap-2">
-          <Search aria-hidden="true" className="h-4 w-4 text-white/40" />
+          <Search aria-hidden="true" className="h-4 w-4 text-muted" />
           <input
             aria-label="Search players"
-            className="field"
+            className="field rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
             placeholder="Handle, city or game"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -70,7 +71,7 @@ export function PlayersScreen() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-xs" data-admin-table>
               <thead>
-                <tr className="border-b border-white/10 text-[10px] uppercase tracking-wider text-white/40">
+                <tr className="border-b border-line text-[10px] text-muted">
                   <th scope="col" className="py-2 pr-4">Player</th>
                   <th scope="col" className="py-2 pr-4">Location</th>
                   <th scope="col" className="py-2 pr-4">Main game</th>
@@ -78,17 +79,17 @@ export function PlayersScreen() {
                   <th scope="col" className="py-2">Teams</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.05]">
+              <tbody className="divide-y divide-line">
                 {visible.map((player) => (
                   <tr key={player.id}>
                     <td className="py-3 pr-4">
-                      <p className="font-semibold text-white">@{player.handle}</p>
-                      <p className="text-[10px] text-white/40">{player.displayName} · {player.id}</p>
+                      <p className="font-semibold text-text">@{player.handle}</p>
+                      <p className="text-[10px] text-muted">{player.displayName} · {player.id}</p>
                     </td>
-                    <td className="py-3 pr-4 text-white/60">{player.city}, {player.country}</td>
-                    <td className="py-3 pr-4"><Badge tone="violet">{player.mainGame}</Badge></td>
-                    <td className="numeric py-3 pr-4 tabular-nums text-white/80">{formatNumber(player.stats.rankPoints)}</td>
-                    <td className="py-3 text-white/60">{player.teamIds.length}</td>
+                    <td className="py-3 pr-4 text-muted">{player.city}, {player.country}</td>
+                    <td className="py-3 pr-4"><Badge tone="neutral">{player.mainGame}</Badge></td>
+                    <td className="numeric py-3 pr-4 tabular-nums text-text">{formatNumber(player.stats.rankPoints)}</td>
+                    <td className="py-3 text-muted">{player.teamIds.length}</td>
                   </tr>
                 ))}
               </tbody>
@@ -100,14 +101,14 @@ export function PlayersScreen() {
       <AdminPanel
         title="Verification requests"
         subtitle="Text-proof references awaiting an organiser decision"
-        action={<span className="chip border-violet/30 text-violet">{requests.length} pending</span>}
+        action={<span className="chip border-line text-muted">{requests.length} pending</span>}
       >
         <ActionMessage
           message={review.isSuccess ? 'Verification request reviewed.' : null}
           error={review.isError ? (review.error as Error).message : null}
         />
         {requests.length === 0 ? (
-          <p className="py-6 text-center text-xs text-white/40">No verification requests are pending.</p>
+          <p className="py-6 text-center text-xs text-muted">No verification requests are pending.</p>
         ) : (
           <ul className="divide-y divide-line">
             {requests.map((request) => (
@@ -119,9 +120,9 @@ export function PlayersScreen() {
                 <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
                   <p className="text-xs leading-relaxed text-text">{request.proofNote}</p>
                   <label className="block">
-                    <span className="mb-1.5 block text-xs font-medium text-white/55">Review note</span>
+                    <span className="mb-1.5 block text-xs font-medium text-muted">Review note</span>
                     <input
-                      className="field"
+                      className="field rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
                       value={notes[request.id] ?? ''}
                       onChange={(event) => setNotes({ ...notes, [request.id]: event.target.value })}
                     />

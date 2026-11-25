@@ -75,11 +75,12 @@ export function AuditScreen() {
       <AdminPanel
         title="Export audit"
         subtitle="Download the filtered, read-only trail. Audit entries cannot be edited."
-        action={<Download aria-hidden="true" className="h-4 w-4 text-white/40" />}
+        className="rounded-r5 border-line bg-panel shadow-panel"
+        action={<Download aria-hidden="true" className="h-4 w-4 text-muted" />}
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">From</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">From</span>
             <input
               className="field mt-1"
               type="date"
@@ -89,7 +90,7 @@ export function AuditScreen() {
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">To</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">To</span>
             <input
               className="field mt-1"
               type="date"
@@ -99,7 +100,7 @@ export function AuditScreen() {
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by actor</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">Filter activity by actor</span>
             <select
               className="field mt-1"
               data-admin-filter
@@ -112,7 +113,7 @@ export function AuditScreen() {
             </select>
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Filter activity by action</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">Filter activity by action</span>
             <select
               className="field mt-1"
               data-admin-filter
@@ -132,7 +133,7 @@ export function AuditScreen() {
           <Button size="sm" variant="secondary" loading={exportMutation.isPending} onClick={() => exportMutation.mutate({ format: 'json' })}>
             Export JSON
           </Button>
-          <p data-testid="audit-export-status" role="status" aria-live="polite" className="text-xs text-white/50">
+          <p data-testid="audit-export-status" role="status" aria-live="polite" className="text-xs text-muted">
             {exportStatus}
           </p>
         </div>
@@ -152,38 +153,38 @@ export function AuditScreen() {
               <div className="space-y-0">
                 {visible.map((item, index) => (
                   <div key={item.id} data-admin-audit-entry className="relative flex gap-4 pb-6 last:pb-0">
-                    {index < visible.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-full w-px bg-white/[0.08]" />}
+                    {index < visible.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-full w-px bg-line" />}
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'relative z-10 mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-ink-900',
-                        item.tone === 'volt' ? 'bg-volt' : item.tone === 'ember' ? 'bg-ember' : item.tone === 'aqua' ? 'bg-aqua' : item.tone === 'violet' ? 'bg-violet' : 'bg-white/30',
+                        'relative z-10 mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-line',
+                        item.tone === 'volt' ? 'bg-success' : item.tone === 'ember' ? 'bg-danger' : item.tone === 'aqua' ? 'bg-info' : 'bg-line',
                       )}
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-white">{item.action}</p>
-                        <span className="text-[10px] text-white/30">· {item.actor}</span>
+                        <p className="text-sm font-semibold text-text">{item.action}</p>
+                        <span className="text-[10px] text-muted">· {item.actor}</span>
                       </div>
-                      <p className="mt-0.5 text-xs text-white/55">{item.target}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-white/40">{item.detail}</p>
-                      <p className="mt-1.5 flex items-center gap-1 text-[10px] text-white/30">
+                      <p className="mt-0.5 text-xs text-muted">{item.target}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-muted">{item.detail}</p>
+                      <p className="mt-1.5 flex items-center gap-1 text-[10px] text-muted">
                         <Clock3 aria-hidden="true" className="h-2.5 w-2.5" />{formatDateTime(item.at)}
                       </p>
                     </div>
-                    <Gamepad2 aria-hidden="true" className="hidden h-4 w-4 text-white/10 sm:block" />
+                    <Gamepad2 aria-hidden="true" className="hidden h-4 w-4 text-muted sm:block" />
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          <div className="xl:col-span-3 xl:border-l xl:border-white/[0.08] xl:pl-6">
+          <div className="xl:col-span-3 xl:border-l xl:border-line xl:pl-6">
             <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h3 className="font-display text-sm font-semibold text-white">Event types</h3>
-              <MetricText className="text-[10px] text-white/40">{distribution.length} kinds</MetricText>
+              <h3 className="font-display text-sm font-semibold text-text">Event types</h3>
+              <MetricText className="text-[10px] text-muted">{distribution.length} kinds</MetricText>
             </div>
-            <AdminDistribution data={distribution} tone="aqua" emptyLabel="No activity yet" />
+            <AdminDistribution data={distribution} tone="info" emptyLabel="No activity yet" />
           </div>
         </div>
       </AdminPanel>

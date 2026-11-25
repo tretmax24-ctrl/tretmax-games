@@ -74,13 +74,14 @@ export function ApprovalsScreen() {
       <AdminPanel
         title="Owner approvals"
         subtitle="Pending and decided requests from operators"
-        action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-white/40" />}
+        className="rounded-r5 border-line bg-panel shadow-panel"
+        action={<ShieldCheck aria-hidden="true" className="h-4 w-4 text-muted" />}
       >
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Decision status</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">Decision status</span>
             <select
-              className="field"
+              className="field rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
               value={queueFilter}
               onChange={(event) => setQueueFilter(event.target.value as QueueFilter)}
             >
@@ -90,9 +91,9 @@ export function ApprovalsScreen() {
             </select>
           </label>
           <label className="min-w-[220px] flex-1 block">
-            <span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-white/40">Decision note</span>
+            <span className="mb-1.5 block text-[10px] font-semibold text-muted">Decision note</span>
             <input
-              className="field"
+              className="field rounded-r4 border-line bg-elevated focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 ring-offset-canvas"
               aria-label="Decision note"
               value={note}
               onChange={(event) => setNote(event.target.value)}
@@ -108,10 +109,10 @@ export function ApprovalsScreen() {
             className={cn(
               'text-xs',
               error
-                ? 'rounded-lg border border-ember/30 bg-ember/10 px-3 py-2 text-ember'
+                ? 'rounded-r4 border border-danger bg-danger/10 px-3 py-2 text-danger text-ember'
                 : message
-                  ? 'rounded-lg border border-volt/30 bg-volt/10 px-3 py-2 text-volt'
-                  : 'text-white/50',
+                  ? 'rounded-r4 border border-success bg-success/10 px-3 py-2 text-success text-volt'
+                  : 'text-muted',
             )}
           >
             {message ?? error ?? ''}
@@ -123,7 +124,7 @@ export function ApprovalsScreen() {
         ) : (
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[800px] text-left text-xs">
-              <thead className="border-b border-white/[0.08] bg-white/[0.03] text-[10px] uppercase tracking-wider text-white/40">
+              <thead className="border-b border-line bg-surface text-[10px] text-muted">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Action</th>
                   <th className="px-4 py-3 font-semibold">Target</th>
@@ -137,16 +138,16 @@ export function ApprovalsScreen() {
                 {visible.map((request) => {
                   const canDelete = request.action === 'tournament-deletion' && request.status === 'approved'
                   return (
-                    <tr key={request.id} className="border-b border-white/[0.05] last:border-0">
-                      <td className="px-4 py-3 text-white/75">{request.action}</td>
-                      <td className="px-4 py-3 text-white/75">
-                        <span className="font-semibold text-white">{request.detail}</span>
-                        <span className="mt-0.5 block text-[10px] text-white/35">{request.id} · {request.targetRef}</span>
+                    <tr key={request.id} className="border-b border-line last:border-0">
+                      <td className="px-4 py-3 text-muted">{request.action}</td>
+                      <td className="px-4 py-3 text-muted">
+                        <span className="font-semibold text-text">{request.detail}</span>
+                        <span className="mt-0.5 block text-[10px] text-muted">{request.id} · {request.targetRef}</span>
                       </td>
-                      <td className="px-4 py-3 text-white/55">{request.requestedBy}</td>
-                      <td className="px-4 py-3 text-white/45">{formatDateTime(request.createdAt)}</td>
+                      <td className="px-4 py-3 text-muted">{request.requestedBy}</td>
+                      <td className="px-4 py-3 text-muted">{formatDateTime(request.createdAt)}</td>
                       <td className="px-4 py-3">
-                        <Badge tone={request.status === 'approved' ? 'volt' : request.status === 'rejected' ? 'ember' : 'violet'}>
+                        <Badge tone={request.status === 'approved' ? 'success' : request.status === 'rejected' ? 'danger' : 'warning'}>
                           {request.status}
                         </Badge>
                       </td>
@@ -163,7 +164,7 @@ export function ApprovalsScreen() {
                               </Button>
                               <Button
                                 size="sm"
-                                variant="ember"
+                                variant="danger"
                                 loading={decisionMutation.isPending && decisionMutation.variables?.id === request.id}
                                 onClick={() => decisionMutation.mutate({ id: request.id, decision: 'rejected' })}
                               >
@@ -171,7 +172,7 @@ export function ApprovalsScreen() {
                               </Button>
                             </>
                           ) : (
-                            <span className="text-[11px] text-white/40">
+                            <span className="text-[11px] text-muted">
                               {request.decisionNote || `Decided by ${request.decidedBy ?? 'owner'}`}
                             </span>
                           )}
@@ -190,7 +191,7 @@ export function ApprovalsScreen() {
                             </Button>
                           )}
                           {request.action === 'tournament-deletion' && !canDelete && (
-                            <span className="text-[11px] text-white/40">Awaiting owner approval</span>
+                            <span className="text-[11px] text-muted">Awaiting owner approval</span>
                           )}
                         </div>
                       </td>
