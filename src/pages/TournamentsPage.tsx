@@ -77,10 +77,10 @@ export function TournamentsPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line">
+      <section className="border-b border-line bg-canvas">
         <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <Reveal>
-            <StatusChip tone="accent">Competition hub</StatusChip>
+            <StatusChip>Competition hub</StatusChip>
             <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
               Find your next event
             </h1>
@@ -95,27 +95,27 @@ export function TournamentsPage() {
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <h2 className="sr-only">Tournament results</h2>
-        <Panel className="mb-8 p-4">
+        <Panel className="mb-8 rounded-r5 border-line bg-panel p-4">
           <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <label className="relative">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
               <input
-                className="field pl-10"
+                className="field rounded-r4 border-line pl-10"
                 placeholder="Search tournaments..."
                 aria-label="Search tournaments"
                 value={filters.search ?? ''}
                 onChange={(event) => updateFilter('search', event.target.value)}
               />
             </label>
-            <select className="field" aria-label="Filter by game" value={filters.gameId ?? ''} onChange={(event) => updateFilter('game', event.target.value)}>
+            <select className="field rounded-r4 border-line" aria-label="Filter by game" value={filters.gameId ?? ''} onChange={(event) => updateFilter('game', event.target.value)}>
               <option value="">All games</option>
               {games?.map((game) => <option key={game.id} value={game.id}>{game.name}</option>)}
             </select>
-            <select className="field" aria-label="Filter by format" value={filters.format ?? ''} onChange={(event) => updateFilter('format', event.target.value)}>
+            <select className="field rounded-r4 border-line" aria-label="Filter by format" value={filters.format ?? ''} onChange={(event) => updateFilter('format', event.target.value)}>
               <option value="">All formats</option>
               {Object.entries(formatLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
-            <select className="field" aria-label="Filter by entry type" value={filters.entryType ?? ''} onChange={(event) => updateFilter('entry', event.target.value)}>
+            <select className="field rounded-r4 border-line" aria-label="Filter by entry type" value={filters.entryType ?? ''} onChange={(event) => updateFilter('entry', event.target.value)}>
               <option value="">Any entry</option>
               <option value="free">Free entry</option>
               <option value="paid">Paid entry</option>
@@ -128,10 +128,10 @@ export function TournamentsPage() {
                 onClick={() => updateFilter('status', option.value === 'all' ? '' : option.value)}
                 aria-pressed={status === option.value}
                 className={cn(
-                  'border px-3.5 py-1.5 text-xs font-semibold transition',
+                  'rounded-r4 border px-3.5 py-1.5 text-xs font-semibold transition',
                   status === option.value
-                    ? 'border-accent/50 bg-accent/10 text-accent'
-                    : 'border-line bg-surface text-muted hover:border-muted hover:text-text',
+                    ? 'border-line bg-surface text-text'
+                    : 'border-line bg-panel text-muted hover:text-text',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                 )}
               >
@@ -164,7 +164,7 @@ export function TournamentsPage() {
           <EmptyState
             title="No tournaments match those filters"
             description="Try clearing a filter or exploring a different game."
-            action={<Button variant="ghost" onClick={() => setSearchParams(new URLSearchParams())}>Clear filters</Button>}
+            action={<Button variant="ghost" className="rounded-r4" onClick={() => setSearchParams(new URLSearchParams())}>Clear filters</Button>}
           />
         )}
       </section>
@@ -373,11 +373,15 @@ export function TournamentDetailPage() {
 
   return (
     <PageTransition>
-      <section className="relative overflow-hidden border-b border-line">
-        <GameArtBackdrop gameId={tournament.gameId} eager className="absolute inset-0" />
-        <div className="absolute inset-0 bg-canvas/85" />
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <Link to="/tournaments" className="mb-8 inline-flex items-center gap-2 text-xs text-muted transition hover:text-accent">
+      <section className="border-b border-line bg-panel">
+        <div className="relative h-28 overflow-hidden border-b border-line">
+          <GameArtBackdrop gameId={tournament.gameId} eager className="absolute inset-0" />
+        </div>
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          <Link
+            to="/tournaments"
+            className="mb-6 inline-flex items-center gap-2 rounded-r4 text-xs text-muted transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+          >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             All tournaments
           </Link>
@@ -386,7 +390,7 @@ export function TournamentDetailPage() {
               {tournamentStatusCopy[tournament.status]}
             </StatusChip>
             <StatusChip>{game?.name ?? tournament.gameId}</StatusChip>
-            {tournament.featured && <StatusChip tone="accent">Featured</StatusChip>}
+            {tournament.featured && <StatusChip>Featured</StatusChip>}
             <StatusChip tone={tournament.entryType === 'free' ? 'success' : 'warning'}>
               {tournament.entryType === 'free' ? 'Free entry' : 'Paid entry'}
             </StatusChip>
@@ -408,8 +412,8 @@ export function TournamentDetailPage() {
                 { icon: CalendarDays, label: 'Starts', value: formatDate(tournament.startDate, { year: undefined }) },
                 { icon: Swords, label: 'Format', value: formatLabels[tournament.format] ?? tournament.format },
               ].map(({ icon: Icon, label, value }) => (
-                <Panel key={label} tight>
-                  <Icon className="mb-3 h-4 w-4 text-accent" aria-hidden="true" />
+                <Panel key={label} tight className="rounded-r4 border-line bg-surface">
+                  <Icon className="mb-3 h-4 w-4 text-muted" aria-hidden="true" />
                   <p className="text-[10px] uppercase tracking-wider text-muted">{label}</p>
                   <p className="numeric mt-1 text-sm font-semibold tabular-nums text-text">{value}</p>
                 </Panel>
@@ -426,23 +430,23 @@ export function TournamentDetailPage() {
                   aria-controls={`tabpanel-${item.id}`}
                   onClick={() => setTab(item.id)}
                   className={cn(
-                    'relative px-4 py-3 text-xs font-semibold transition',
-                    tab === item.id ? 'text-accent' : 'text-muted hover:text-text',
+                    'relative rounded-r4 px-4 py-3 text-xs font-semibold transition',
+                    tab === item.id ? 'text-text' : 'text-muted hover:text-text',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
                   )}
                 >
                   {item.label}
-                  {tab === item.id && <span className="absolute inset-x-2 bottom-0 h-0.5 bg-accent" />}
+                  {tab === item.id && <span className="absolute inset-x-2 bottom-0 h-0.5 bg-muted" />}
                 </button>
               ))}
             </div>
 
             <div role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview" hidden={tab !== 'overview'} className="space-y-4">
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">About this event</h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted">{tournament.description}</p>
               </Panel>
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">Event facts</h2>
                 <div className="mt-4">
                   <DataRow label="Region" value={tournament.region} />
@@ -452,7 +456,7 @@ export function TournamentDetailPage() {
                   <DataRow label="Scope" value={tournament.scope === 'both' ? 'Solo and team' : `${tournament.scope} only`} />
                 </div>
               </Panel>
-              <Panel className="p-6" data-room-details>
+              <Panel className="rounded-r5 border-line bg-panel p-6" data-room-details>
                 <h2 className="font-display text-base font-semibold text-text">Room &amp; join details</h2>
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                   Password is held by the organiser — use the official channel
@@ -472,6 +476,7 @@ export function TournamentDetailPage() {
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="rounded-r4"
                     disabled={!joinDetails?.available || !joinDetails.joinLink}
                     onClick={() => copyText(joinDetails?.joinLink ?? '', setLinkStatus)}
                   >
@@ -480,7 +485,7 @@ export function TournamentDetailPage() {
                   <p role="status" aria-live="polite" className="text-xs text-muted">{linkStatus}</p>
                 </div>
               </Panel>
-              <Panel className="p-6" data-checkin-receipt>
+              <Panel className="rounded-r5 border-line bg-panel p-6" data-checkin-receipt>
                 <h2 className="font-display text-base font-semibold text-text">Check-in receipt</h2>
                 {checkInReceipt ? (
                   <>
@@ -492,6 +497,7 @@ export function TournamentDetailPage() {
                       <Button
                         size="sm"
                         variant="secondary"
+                        className="rounded-r4"
                         onClick={() => copyText(checkInReceipt.code, setReceiptStatus)}
                       >
                         Copy receipt code
@@ -504,22 +510,30 @@ export function TournamentDetailPage() {
                 )}
               </Panel>
               {tournament.standings.length > 0 && (
-                <Panel className="p-6">
+                <Panel className="rounded-r5 border-line bg-panel p-6">
                   <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 className="font-display text-base font-semibold text-text">Current standings</h2>
-                    <button onClick={() => setTab('participants')} className="text-xs text-accent hover:underline">Full table</button>
+                    <button
+                      onClick={() => setTab('participants')}
+                      className="rounded-r4 text-xs text-muted transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                    >
+                      Full table
+                    </button>
                   </div>
                   <StandingsTable standings={tournament.standings.slice(0, 3)} />
                 </Panel>
               )}
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">Published standings</h2>
                 {publishedSnapshot ? (
                   <div className="mt-4 flex flex-wrap items-center gap-4">
-                    <Link to={`/standings/${publishedSnapshot.id}`} className="text-sm text-accent hover:underline">
+                    <Link
+                      to={`/standings/${publishedSnapshot.id}`}
+                      className="rounded-r4 text-sm text-muted transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                    >
                       View published table
                     </Link>
-                    <Button size="sm" variant="secondary" onClick={() => void downloadStandings(publishedSnapshot.id)}>
+                    <Button size="sm" variant="secondary" className="rounded-r4" onClick={() => void downloadStandings(publishedSnapshot.id)}>
                       Export standings CSV
                     </Button>
                   </div>
@@ -530,7 +544,7 @@ export function TournamentDetailPage() {
             </div>
 
             <div role="tabpanel" id="tabpanel-stages" aria-labelledby="tab-stages" hidden={tab !== 'stages'}>
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">Stage schedule</h2>
                 <p className="mt-2 text-xs text-muted">Times include your local zone: {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
                 {rounds.length ? (
@@ -538,10 +552,10 @@ export function TournamentDetailPage() {
                     {rounds.map((round, index) => {
                       const stageMatches = allMatches.filter((match) => match.round === round)
                       return (
-                        <div key={round} className="border border-line bg-raised p-4">
+                        <div key={round} className="rounded-r4 border border-line bg-surface p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <StatusChip tone={index === rounds.length - 1 ? 'accent' : 'neutral'}>Round {round}</StatusChip>
+                              <StatusChip tone="neutral">Round {round}</StatusChip>
                               <span className="text-sm font-medium text-text">
                                 {index === rounds.length - 1 ? 'Final stage' : formatLabels[tournament.format] ?? tournament.format}
                               </span>
@@ -566,7 +580,7 @@ export function TournamentDetailPage() {
             </div>
 
             <div role="tabpanel" id="tabpanel-participants" aria-labelledby="tab-participants" hidden={tab !== 'participants'}>
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
                   <h2 className="font-display text-base font-semibold text-text">Registered players</h2>
                   <AnimatedNumber value={tournament.currentParticipants} className="text-sm font-semibold text-text" />
@@ -576,7 +590,7 @@ export function TournamentDetailPage() {
                     const player = players?.find((item) => item.id === id)
                     const isCheckedIn = tournament.checkedInPlayerIds.includes(id)
                     return (
-                      <div key={id} className="flex flex-wrap items-center justify-between gap-3 border border-line bg-raised p-3">
+                      <div key={id} className="flex flex-wrap items-center justify-between gap-3 rounded-r4 border border-line bg-surface p-3">
                         <div className="flex min-w-0 items-center gap-3">
                           <Avatar name={player?.handle ?? id} avatarUrl={player?.avatarUrl} size="xs" />
                           <span className="min-w-0 truncate text-sm text-text">@{player?.handle ?? id}</span>
@@ -593,7 +607,7 @@ export function TournamentDetailPage() {
                 </div>
               </Panel>
               {tournament.standings.length > 0 && (
-                <Panel className="mt-4 p-6">
+                <Panel className="mt-4 rounded-r5 border-line bg-panel p-6">
                   <h2 className="font-display text-base font-semibold text-text">Published standings</h2>
                   <div className="mt-4"><StandingsTable standings={tournament.standings} showPrize /></div>
                 </Panel>
@@ -601,18 +615,18 @@ export function TournamentDetailPage() {
             </div>
 
             <div role="tabpanel" id="tabpanel-rules" aria-labelledby="tab-rules" hidden={tab !== 'rules'} className="space-y-4">
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">Tournament rules</h2>
                 <ol className="rules mt-4 space-y-3">
                   {tournament.rules.map((rule, index) => (
                     <li key={rule} className="flex gap-3 text-sm text-muted">
-                      <span className="numeric text-xs font-bold text-accent">{String(index + 1).padStart(2, '0')}</span>
+                      <span className="numeric text-xs font-bold text-muted">{String(index + 1).padStart(2, '0')}</span>
                       {rule}
                     </li>
                   ))}
                 </ol>
               </Panel>
-              <Panel className="p-6">
+              <Panel className="rounded-r5 border-line bg-panel p-6">
                 <h2 className="font-display text-base font-semibold text-text">Eligibility</h2>
                 <ul className="mt-4 space-y-3">
                   {tournament.eligibility.map((item) => (
@@ -627,9 +641,9 @@ export function TournamentDetailPage() {
           </div>
 
           <aside className="space-y-5">
-            <Panel className="sticky top-24 p-6">
+            <Panel className="sticky top-24 rounded-r5 border-line bg-panel p-6">
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-accent">
+                <p className="text-xs font-bold uppercase tracking-wider text-muted">
                   {tournament.status === 'completed' ? 'Event completed' : 'Entry'}
                 </p>
                 <div className="mt-2 flex items-baseline gap-2">
@@ -648,13 +662,13 @@ export function TournamentDetailPage() {
                     value={tournament.currentParticipants}
                     max={tournament.maxParticipants}
                     label={`${tournament.title} capacity`}
-                    tone={slotsLeft > 0 ? 'accent' : 'warning'}
+                    tone={slotsLeft > 0 ? 'success' : 'warning'}
                   />
                 </div>
 
                 {message && (
                   <div className={cn(
-                    'relative mt-5 overflow-hidden border p-3 text-xs leading-relaxed',
+                    'relative mt-5 overflow-hidden rounded-r4 border p-3 text-xs leading-relaxed',
                     message.type === 'success' ? 'border-success/40 bg-success/10 text-success' : 'border-danger/40 bg-danger/10 text-danger',
                   )}>
                     {message.type === 'success' && (
@@ -674,7 +688,7 @@ export function TournamentDetailPage() {
                       role={entryFeeStatus.type === 'error' ? 'alert' : 'status'}
                       aria-live="polite"
                       className={cn(
-                        'border px-4 py-3 text-xs leading-relaxed',
+                        'rounded-r4 border px-4 py-3 text-xs leading-relaxed',
                         entryFeeStatus.type === 'success'
                           ? 'border-success/40 bg-success/10 text-success'
                           : 'border-danger/40 bg-danger/10 text-danger',
@@ -685,17 +699,17 @@ export function TournamentDetailPage() {
                   )}
                   {!playerId ? (
                     <Link to="/auth" className="block">
-                      <Button className="w-full" size="lg">Sign in to register</Button>
+                      <Button className="w-full rounded-r4" size="lg">Sign in to register</Button>
                     </Link>
                   ) : registered ? (
                     <>
-                      <div className="flex items-center gap-2 border border-success/40 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
+                      <div className="flex items-center gap-2 rounded-r4 border border-success/40 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
                         <Check className="h-4 w-4" aria-hidden="true" />
                         You are registered
                       </div>
                       {tournament.checkInRequired && !checkedIn && tournament.status === 'check-in' && (
                         <Button
-                          className="w-full"
+                          className="w-full rounded-r4"
                           variant="ghost"
                           size="lg"
                           loading={checkIn.isPending}
@@ -705,7 +719,7 @@ export function TournamentDetailPage() {
                         </Button>
                       )}
                       {checkedIn && (
-                        <div data-checkin-summary className="border border-info/40 bg-info/10 p-4 text-sm text-info">
+                        <div data-checkin-summary className="rounded-r4 border border-info/40 bg-info/10 p-4 text-sm text-info">
                           <div className="flex items-center gap-2 font-semibold">
                             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             Checked in
@@ -730,6 +744,7 @@ export function TournamentDetailPage() {
                             <Button
                               size="sm"
                               variant="secondary"
+                              className="rounded-r4"
                               disabled={!joinDetails?.available || !joinDetails.joinLink}
                               onClick={() => copyText(joinDetails?.joinLink ?? '', setLinkStatus)}
                             >
@@ -747,6 +762,7 @@ export function TournamentDetailPage() {
                                 <Button
                                   size="sm"
                                   variant="secondary"
+                                  className="rounded-r4"
                                   onClick={() => copyText(checkInReceipt.code, setReceiptStatus)}
                                 >
                                   Copy receipt code
@@ -762,7 +778,7 @@ export function TournamentDetailPage() {
                     tournament.entryType === 'paid' && tournament.entryFee > 0 ? (
                       <>
                         <Button
-                          className="w-full"
+                          className="w-full rounded-r4"
                           size="lg"
                           loading={payEntryFee.isPending}
                           onClick={() => payEntryFee.mutate()}
@@ -774,7 +790,7 @@ export function TournamentDetailPage() {
                             data-deposit-prompt
                             role="status"
                             aria-live="polite"
-                            className="border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-warning"
+                            className="rounded-r4 border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed text-warning"
                           >
                             <p className="font-semibold">
                               Demo balance is short by {formatCurrency(entryShortfall, tournament.currency)}.
@@ -786,6 +802,7 @@ export function TournamentDetailPage() {
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                className="rounded-r4"
                                 disabled={depositShortfall.isPending}
                                 onClick={() => depositShortfall.mutate('mtn')}
                               >
@@ -794,6 +811,7 @@ export function TournamentDetailPage() {
                               <Button
                                 size="sm"
                                 variant="secondary"
+                                className="rounded-r4"
                                 disabled={depositShortfall.isPending}
                                 onClick={() => depositShortfall.mutate('airtel')}
                               >
@@ -807,21 +825,21 @@ export function TournamentDetailPage() {
                             data-deposit-status
                             role="status"
                             aria-live="polite"
-                            className="border border-success/40 bg-success/10 px-4 py-3 text-xs leading-relaxed text-success"
+                            className="rounded-r4 border border-success/40 bg-success/10 px-4 py-3 text-xs leading-relaxed text-success"
                           >
                             {depositStatus}
                           </p>
                         )}
                         <Link
                           to="/wallet"
-                          className="block text-center text-xs text-accent transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                          className="block rounded-r4 text-center text-xs text-muted transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
                         >
                           View demo wallet
                         </Link>
                       </>
                     ) : (
                       <Button
-                        className="w-full"
+                        className="w-full rounded-r4"
                         size="lg"
                         loading={register.isPending}
                         onClick={() => register.mutate()}
@@ -830,7 +848,7 @@ export function TournamentDetailPage() {
                       </Button>
                     )
                   ) : (
-                    <Button className="w-full" size="lg" disabled>
+                    <Button className="w-full rounded-r4" size="lg" disabled>
                       {tournament.status === 'completed' ? 'Event completed' : 'Registration closed'}
                     </Button>
                   )}
@@ -843,7 +861,7 @@ export function TournamentDetailPage() {
                   </p>
                 </div>
 
-                <div className="divider-gradient mt-6" />
+                <div className="mt-6 border-t border-line" aria-hidden="true" />
                 <div className="mt-5">
                   <p className="mb-3 text-xs font-semibold text-text">Participants</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -867,7 +885,7 @@ export function TournamentDetailPage() {
 function ParticipantChip({ id, players }: { id: string; players?: Array<{ id: string; handle: string; avatarUrl?: string }> }) {
   const player = players?.find((item) => item.id === id)
   return (
-    <span className="flex items-center gap-1.5 border border-line bg-raised py-0.5 pl-0.5 pr-2.5">
+    <span className="flex items-center gap-1.5 rounded-r4 border border-line bg-surface py-0.5 pl-0.5 pr-2.5">
       <Avatar name={player?.handle ?? id} avatarUrl={player?.avatarUrl} size="xs" />
       <span className="text-[10px] text-muted">{player?.handle ?? id}</span>
     </span>
@@ -893,7 +911,7 @@ export function StandingsTable({ standings, showPrize }: { standings: Standing[]
               <td className="py-3">
                 <span className={cn(
                   'numeric grid h-7 w-7 place-items-center text-xs font-bold tabular-nums',
-                  entry.rank === 1 ? 'bg-accent text-canvas' : entry.rank <= 3 ? 'bg-raised text-accent' : 'bg-raised text-muted',
+                  entry.rank === 1 ? 'bg-success/10 text-success' : entry.rank <= 3 ? 'bg-surface text-text' : 'bg-surface text-muted',
                 )}>
                   {entry.rank}
                 </span>
@@ -903,7 +921,7 @@ export function StandingsTable({ standings, showPrize }: { standings: Standing[]
               <td className="py-3 text-right">
                 <AnimatedNumber value={entry.points} className="text-sm font-semibold text-text" />
               </td>
-              {showPrize && <td className="numeric py-3 text-right text-xs font-semibold tabular-nums text-accent">{entry.prize ?? '—'}</td>}
+              {showPrize && <td className="numeric py-3 text-right text-xs font-semibold tabular-nums text-text">{entry.prize ?? '—'}</td>}
             </tr>
           ))}
         </tbody>
@@ -932,7 +950,7 @@ function BracketView({
   }
 
   return (
-    <Panel className="overflow-hidden p-5">
+    <Panel className="overflow-hidden rounded-r5 border-line bg-panel p-5">
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
         <div>
           <h2 className="font-display text-base font-semibold text-text">Tournament bracket</h2>
@@ -949,7 +967,7 @@ function BracketView({
           <div className="relative z-10 flex gap-4 pl-4">
             {rounds.map((round) => (
               <div key={round} className="w-52 shrink-0">
-                <div className="sticky top-0 z-20 border border-line bg-canvas px-3 py-2">
+                <div className="sticky top-0 z-20 rounded-r4 border border-line bg-surface px-3 py-2">
                   <p className="numeric text-xs font-semibold text-text">Round {round}</p>
                   <p className="text-[10px] uppercase tracking-wider text-muted">{stageName(round)}</p>
                 </div>
