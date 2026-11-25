@@ -69,14 +69,14 @@ export function LandingPage() {
 
   return (
     <PageTransition>
-      <section className="border-b border-line">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-16">
-          <div className="min-w-0">
-            <StatusChip tone="accent">Competition control</StatusChip>
+      <section data-landing-hero className="border-b border-line bg-canvas">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-20">
+          <div data-landing-intro className="min-w-0">
+            <StatusChip>Competition control</StatusChip>
             <h1 className="mt-5 font-display text-4xl font-semibold leading-tight tracking-tight text-text">
               Every event, bracket and result in one operations view.
             </h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted">
+            <p className="mt-5 max-w-prose text-sm leading-relaxed text-muted">
               Register for published events, check in with your roster, follow each round and submit results for
               review. Rank points only move when a result is confirmed.
             </p>
@@ -87,45 +87,58 @@ export function LandingPage() {
                 value={<AnimatedNumber value={liveCount} />}
                 hint="Events in progress"
                 icon={<Activity className="h-4 w-4" aria-hidden="true" />}
+                className="rounded-r5 bg-panel"
               />
               <Metric
                 label="Registration open"
                 value={<AnimatedNumber value={registrationCount} />}
                 hint="Events accepting entries"
                 icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
+                className="rounded-r5 bg-panel"
               />
               <Metric
                 label="Events listed"
                 value={<AnimatedNumber value={allEvents.length} />}
                 hint="Published in this workspace"
                 icon={<Trophy className="h-4 w-4" aria-hidden="true" />}
+                className="rounded-r5 bg-panel"
               />
               <Metric
                 label="Players ranked"
                 value={<AnimatedNumber value={players?.length ?? 0} />}
                 hint="Profiles on the board"
                 icon={<Users className="h-4 w-4" aria-hidden="true" />}
+                className="rounded-r5 bg-panel"
               />
             </div>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link to="/tournaments">
-                <Button size="lg">
+                <Button
+                  size="lg"
+                  className="rounded-r5 bg-accent focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                >
                   Browse events
                   <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </Link>
               <Link to="/leaderboards">
-                <Button size="lg" variant="ghost">View standings</Button>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  className="rounded-r5 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                >
+                  View standings
+                </Button>
               </Link>
             </div>
           </div>
 
           <Reveal className="min-w-0">
-            <Panel className="p-6">
+            <Panel data-landing-featured className="rounded-r6 border-line bg-panel p-6">
               <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
                 <div>
-                  <p className="eyebrow">Featured fixture</p>
+                  <p className="text-xs font-medium text-muted">Featured fixture</p>
                   <p className="mt-1 text-xs text-muted">Selected from published event records</p>
                 </div>
                 <Swords className="h-5 w-5 text-muted" aria-hidden="true" />
@@ -143,7 +156,7 @@ export function LandingPage() {
               ) : (
                 <div>
                   <h2 className="font-display text-xl font-semibold text-text">No events published</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                  <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
                     New events will appear here as soon as they are opened for registration.
                   </p>
                 </div>
@@ -155,10 +168,10 @@ export function LandingPage() {
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-5 px-4 py-12 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
-        <Panel className="p-6">
+        <Panel className="rounded-r5 bg-panel p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
             <div>
-              <p className="eyebrow">Competition status</p>
+              <p className="text-xs font-medium text-muted">Competition status</p>
               <h2 className="mt-1 font-display text-xl font-semibold text-text">Board at a glance</h2>
             </div>
             <ShieldCheck className="h-5 w-5 text-muted" aria-hidden="true" />
@@ -176,10 +189,10 @@ export function LandingPage() {
           </div>
         </Panel>
 
-        <Panel className="p-6">
+        <Panel className="rounded-r5 bg-panel p-6">
           <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
             <div>
-              <p className="eyebrow">Next fixture</p>
+              <p className="text-xs font-medium text-muted">Next fixture</p>
               <h2 className="mt-1 font-display text-xl font-semibold text-text">Up next on the calendar</h2>
             </div>
             <CalendarDays className="h-5 w-5 text-muted" aria-hidden="true" />
@@ -206,11 +219,17 @@ export function LandingPage() {
                 label={`${nextFixture.title} capacity`}
               />
               <Link to={`/tournaments/${nextFixture.id}`} className="inline-flex">
-                <Button variant="secondary" size="sm">Open event brief</Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-r4 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
+                >
+                  Open event brief
+                </Button>
               </Link>
             </div>
           ) : (
-            <p className="text-sm leading-relaxed text-muted">No active fixture is scheduled right now.</p>
+            <p className="max-w-prose text-sm leading-relaxed text-muted">No active fixture is scheduled right now.</p>
           )}
         </Panel>
       </section>
@@ -221,7 +240,10 @@ export function LandingPage() {
           title="Featured competitions"
           description="Event status, entry and capacity come from the current event records."
           action={
-            <Link to="/tournaments" className="flex items-center gap-1 text-sm font-semibold text-accent">
+            <Link
+              to="/tournaments"
+              className="flex items-center gap-1 rounded-r3 text-sm font-semibold text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            >
               All events
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -248,7 +270,10 @@ export function LandingPage() {
           title="Supported titles"
           description="Counts are derived from the published event records."
           action={
-            <Link to="/games" className="flex items-center gap-1 text-sm font-semibold text-accent">
+            <Link
+              to="/games"
+              className="flex items-center gap-1 rounded-r3 text-sm font-semibold text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            >
               All games
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -298,11 +323,14 @@ export function LandingPage() {
               action: 'Track competitions',
             },
           ].map((item) => (
-            <Panel key={item.title} className="flex h-full flex-col p-5">
+            <Panel key={item.title} className="flex h-full flex-col rounded-r5 bg-panel p-5">
               <item.icon className="h-5 w-5 text-muted" aria-hidden="true" />
               <h2 className="mt-4 font-display text-lg font-semibold text-text">{item.title}</h2>
               <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{item.text}</p>
-              <Link to={item.to} className="mt-5 inline-flex items-center gap-1 text-xs font-semibold text-accent">
+              <Link
+                to={item.to}
+                className="mt-5 inline-flex items-center gap-1 rounded-r3 text-xs font-semibold text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+              >
                 {item.action}
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
