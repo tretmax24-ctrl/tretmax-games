@@ -175,7 +175,10 @@ export const useAuth = create<AuthState>()((set, get) => ({
       set({ authError: 'Google sign-in requires Supabase mode.' })
       return
     }
-    await supabaseSignInWithGoogle(supabaseAuthClient, `${window.location.origin}/dashboard`)
+    await supabaseSignInWithGoogle(
+      supabaseAuthClient,
+      `${window.location.origin}${import.meta.env.BASE_URL}dashboard`,
+    )
     if (epoch !== actionEpoch) return
   },
 
