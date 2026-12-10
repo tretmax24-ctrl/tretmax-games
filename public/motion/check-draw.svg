@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5FD1A1" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="check-draw-title">
+  <title id="check-draw-title">Check draw</title>
+  <!-- Source: Motive Originals, "Check draw" (https://freeicon.dev/icons/check-draw/) — CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Adapted to a one-shot 260 ms draw. -->
+  <style>
+    @keyframes check-draw { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+    svg [data-motion] { animation: check-draw 260ms ease-out both; }
+    @media (prefers-reduced-motion: reduce) {
+      svg [data-motion] { animation: none; stroke-dashoffset: 0; }
+    }
+  </style>
+  <g data-motion="motion" stroke-dasharray="60" stroke-dashoffset="0">
+    <path d="M5 12 10 17 20 6" pathLength="60" />
+  </g>
+</svg>

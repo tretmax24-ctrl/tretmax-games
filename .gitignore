@@ -1,0 +1,14 @@
+node_modules
+dist
+*.tsbuildinfo
+graphify-out/
+.superpowers/
+.agents/
+test-results
+playwright-report
+blob-report
+.DS_Store
+*.local
+.env
+.env.*
+!.env.example

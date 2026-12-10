@@ -1,0 +1,77 @@
+:root {
+  /* Neutral-first tonal palette. */
+  --canvas: #0E1014;
+  --panel: #171B22;
+  --surface: #161A22;
+  --elevated: #1E2430;
+  --line: #3A424F;
+  --muted: #8DA0B8;
+  --text: #F2F4F8;
+
+  /* Accent and status. Light mint on dark, dark ink on mint: both directions
+     clear WCAG AA (guarded in src/test/designTokens.test.ts). */
+  --accent: #6FE0B0;
+  --accent-dim: #2B7458;
+  --accent-strong: #A6F0D0;
+  --accent-ink: #0E1014;
+  --accent-alt: #FF8A8F;
+  --success: #5FD1A1;
+  --warning: #E5B567;
+  --danger: var(--accent-alt);
+  --info: #7BAFD4;
+
+  --status-live: var(--success);
+  --status-pending: var(--warning);
+  --status-blocked: var(--danger);
+  --status-info: var(--info);
+
+  /* Radius scale: meaning, not one radius everywhere. */
+  --r1: 2px;
+  --r2: 4px;
+  --r3: 6px;
+  --r4: 8px;
+  --r5: 12px;
+  --r6: 16px;
+
+  /* Type: system UI first, self-hosted fallbacks only. */
+  --display: system-ui, -apple-system, 'Segoe UI', Inter, 'Noto Sans', sans-serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Inter, 'Noto Sans', sans-serif;
+
+  /* Depth: reserved for real elevation changes. */
+  --shadow-panel: 0 1px 2px rgba(0,0,0,.28);
+  --shadow-dialog: 0 18px 48px -28px rgba(0,0,0,.8);
+
+  /* Legacy aliases: unmigrated call sites resolve to the canonical palette. */
+  --obsidian: var(--canvas);
+  --deep: var(--surface);
+  --glass: var(--panel);
+  --ice: var(--info);
+  --champagne: var(--accent);
+  --platinum: var(--text);
+  --ink-950: var(--canvas);
+  --ink-900: var(--surface);
+  --ink-800: var(--elevated);
+  --ink-700: var(--line);
+  --ink-600: var(--muted);
+  --volt: var(--accent);
+  --aqua: var(--info);
+  --ember: var(--danger);
+  --violet: var(--muted);
+  --magenta: var(--danger);
+  --text-strong: var(--text);
+  --text-muted: var(--muted);
+
+  --aurora: var(--accent);
+  --aurora-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --ember-grad: var(--danger);
+  --ice-grad: var(--info);
+  --mint-grad: var(--accent);
+  --surface-1: var(--elevated);
+  --surface-2: var(--surface);
+  --surface-raised: var(--elevated);
+  --raised: var(--elevated);
+  --border: var(--line);
+  --glass-border: var(--line);
+  --glass-border-soft: var(--line);
+  --border-hairline: var(--line);
+}

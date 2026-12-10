@@ -1,0 +1,411 @@
+@import './styles/design-tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: Inter;
+  src: url('/fonts/InterVariable.woff2') format('woff2-variations');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Oxanium;
+  src: url('/fonts/Oxanium[wght].ttf') format('truetype-variations');
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-dim);
+  color: var(--text);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--canvas);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+  border: 2px solid var(--canvas);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+@layer components {
+  .landing-headline.font-display {
+    font-family: Oxanium, var(--display);
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  .skip-link {
+    position: fixed;
+    left: 1rem;
+    top: -5rem;
+    z-index: 100;
+    border-radius: 6px;
+    background: var(--accent);
+    padding: 0.75rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+  .skip-link:focus {
+    top: 1rem;
+  }
+
+  .aurora-mesh {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+  }
+
+  .glass,
+  .glass-gradient,
+  .surface {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: none;
+  }
+
+  .menu-panel {
+    position: relative;
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-dialog);
+  }
+
+  .gradient-border::before,
+  .gradient-border-soft::before {
+    content: none;
+  }
+
+  .interactive {
+    transition: opacity 140ms ease;
+  }
+  .interactive:hover {
+    opacity: 0.88;
+  }
+  .interactive:active {
+    opacity: 0.76;
+  }
+
+  .holo {
+    position: relative;
+  }
+
+  .gradient-text,
+  .gradient-text-ember,
+  .gradient-text-ice,
+  .gradient-text-mint {
+    background: none;
+    color: var(--text);
+    -webkit-text-fill-color: currentColor;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .panel-tight {
+    padding: 1rem;
+  }
+
+  .data-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--line);
+  }
+  .data-row:first-child {
+    border-top: 0;
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--raised);
+    padding: 0.2rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1rem;
+    color: var(--muted);
+  }
+  .status-chip[data-tone='accent'] {
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    color: var(--accent);
+  }
+  .status-chip[data-tone='success'] {
+    border-color: rgba(95, 209, 161, 0.35);
+    background: rgba(95, 209, 161, 0.08);
+    color: var(--status-live);
+  }
+  .status-chip[data-tone='warning'] {
+    border-color: rgba(229, 181, 103, 0.35);
+    background: rgba(229, 181, 103, 0.08);
+    color: var(--status-pending);
+  }
+  .status-chip[data-tone='danger'] {
+    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+    background: color-mix(in srgb, var(--danger) 8%, transparent);
+    color: var(--status-blocked);
+  }
+  .status-chip[data-tone='info'] {
+    border-color: rgba(123, 175, 212, 0.35);
+    background: rgba(123, 175, 212, 0.08);
+    color: var(--status-info);
+  }
+
+  .rules {
+    border-top: 1px solid var(--line);
+  }
+
+  .progress-track {
+    height: 6px;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--raised);
+  }
+  .progress-track > span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 200ms ease;
+  }
+  .progress-track > span[data-tone='success'] { background: var(--status-live); }
+  .progress-track > span[data-tone='warning'] { background: var(--status-pending); }
+  .progress-track > span[data-tone='danger'] { background: var(--status-blocked); }
+  .progress-track > span[data-tone='info'] { background: var(--status-info); }
+
+  .bracket-rail {
+    position: relative;
+    border-left: 1px solid var(--line);
+  }
+  .bracket-rail::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: 1.25rem;
+    width: 1px;
+    height: calc(100% - 2.5rem);
+    background: var(--line);
+  }
+
+  .motion-surface {
+    position: relative;
+    transition: opacity 200ms ease, transform 200ms ease;
+  }
+
+  .gradient-rule {
+    height: 1px;
+    width: 100%;
+    background: var(--border);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-opacity duration-150 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn:active:not(:disabled) {
+    opacity: 0.82;
+  }
+  .btn-aurora {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 1px solid var(--accent);
+    box-shadow: none;
+  }
+  .btn-aurora:hover {
+    opacity: 0.9;
+  }
+  .btn-ghost {
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover {
+    background: var(--surface-raised);
+    opacity: 1;
+  }
+
+  .field {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 0.625rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--text);
+    transition: opacity 140ms ease;
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:hover:not(:disabled) {
+    border-color: var(--muted);
+  }
+  .field:focus {
+    background: var(--surface-raised);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface-raised);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .live-ring {
+    position: relative;
+  }
+
+  .skeleton {
+    background: var(--surface-raised);
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+
+  .scanlines::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 1px solid var(--border);
+    border-radius: inherit;
+  }
+
+  .crystal-scan {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .clip-angle {
+    clip-path: none;
+  }
+
+  .divider-gradient {
+    height: 1px;
+    background: var(--border);
+  }
+
+  .numeric {
+    font-family: var(--display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Minimum-contrast ramp for muted white text on the dark surfaces.
+   These intentionally override Tailwind's literal opacity values (so /30
+   renders at 52%, not 30%) to keep helper copy above WCAG AA. The real-browser
+   axe audit in e2e/accessibility.spec.ts enforces this — do not lower these
+   values without re-running it. Centralised here rather than per-component so
+   the contrast floor cannot drift between screens. */
+@layer utilities {
+  /* Mint is a light surface: a legacy `text-text` label on `bg-accent` is only
+     1.47:1. Keep the class contract but paint it with the dark accent ink
+     (11.76:1). Scoped to the exact pairing so `bg-accent-dim text-text` stays
+     light-on-dark. */
+  .bg-accent.text-text { color: var(--accent-ink); }
+
+  .text-white\/25 { color: rgb(255 255 255 / 0.5); }
+  .text-white\/30 { color: rgb(255 255 255 / 0.52); }
+  .text-white\/35 { color: rgb(255 255 255 / 0.56); }
+  .text-white\/40 { color: rgb(255 255 255 / 0.6); }
+  .text-white\/45 { color: rgb(255 255 255 / 0.64); }
+  .text-white\/50 { color: rgb(255 255 255 / 0.68); }
+  .text-white\/55 { color: rgb(255 255 255 / 0.72); }
+
+  .rounded-lg { border-radius: 6px; }
+  .rounded-xl { border-radius: 8px; }
+  .rounded-2xl { border-radius: 8px; }
+  .rounded-3xl { border-radius: 12px; }
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 0.9; }
+}
+
+.animate-pulse-glow {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
