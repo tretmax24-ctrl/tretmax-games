@@ -3,7 +3,7 @@ import { Trophy } from 'lucide-react'
 import { ProgressBar } from '@/components/ui/primitives'
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatLabels } from '@/data/fixtures/games'
-import { tournamentStatusCopy } from '@/lib/statusCopy'
+import { tournamentStatusDisplay } from '@/lib/statusCopy'
 import type { Game, Tournament } from '@/types'
 
 const ease = 'cubic-bezier(0.22, 1, 0.36, 1)'
@@ -209,6 +209,7 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
   const capacity = Math.max(1, tournament.maxParticipants)
   const fill = Math.min(1, Math.max(0, tournament.currentParticipants / capacity))
   const full = tournament.currentParticipants >= tournament.maxParticipants
+  const status = tournamentStatusDisplay(tournament)
 
   return (
     <article data-crystal-live-card className="relative min-w-0">
@@ -220,7 +221,7 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
               {tournament.status === 'live' && <LivePulse />}
-              <span className="truncate">{tournamentStatusCopy[tournament.status]}</span>
+              <span className="truncate">{status.label}</span>
             </p>
             <p className="truncate text-sm font-semibold text-text">
               {game?.shortName ?? tournament.gameId}
@@ -228,7 +229,7 @@ export function CrystalLiveCard({ tournament, game }: CrystalLiveCardProps) {
           </div>
         </div>
         <span className="inline-flex shrink-0 items-center rounded border border-line px-2 py-1 text-xs font-medium text-muted">
-          {tournament.featured ? 'Featured' : 'Open'}
+          {status.registrationClosed ? 'Registration closed' : tournament.featured ? 'Featured' : 'Open'}
         </span>
       </div>
 

@@ -25,7 +25,11 @@ Object.defineProperty(globalThis, 'ResizeObserver', { value: ResizeObserverStub,
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const source = readFileSync(path.join(repoRoot, 'src/pages/TournamentsPage.tsx'), 'utf8')
 
-const paid = tournamentFixtures.find((item) => item.id === 't_inferno')!
+// Registration must still be open when this suite runs against the real clock.
+const paid = {
+  ...tournamentFixtures.find((item) => item.id === 't_inferno')!,
+  registrationDeadline: '2035-01-01T18:00:00Z',
+}
 const checkInTournament = tournamentFixtures.find((item) => item.id === 't_kraken')!
 const PLAYER = 'p_redesign'
 

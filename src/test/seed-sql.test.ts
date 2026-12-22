@@ -10,7 +10,7 @@ const seedSql = readFileSync(
 )
 
 const teamMembersInsert = seedSql.match(
-  /insert into public\.team_members \(([^)]*)\) values\n([\s\S]*?);/,
+  /insert into public\.team_members \(([^)]*)\) values\r?\n([\s\S]*?);/,
 )
 
 // Captains are inserted automatically by trg_ensure_team_captain when each

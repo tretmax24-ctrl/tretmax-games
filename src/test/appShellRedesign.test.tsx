@@ -118,4 +118,18 @@ describe('shell redesign', () => {
     const menu = screen.getByRole('menu')
     expect(menu).toHaveClass('bg-elevated', 'border-line', 'shadow-dialog')
   })
+
+  it('shows Sign in in the footer only while signed out, and Account settings once signed in', () => {
+    const signedOut = renderShell()
+    const signedOutFooter = document.querySelector('footer') as HTMLElement
+    expect(within(signedOutFooter).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth')
+    signedOut.unmount()
+
+    useAuth.setState({ playerId: 'p_you', email: 'you@tretmax.local', role: 'player', handle: 'you' })
+    renderShell()
+
+    const signedInFooter = document.querySelector('footer') as HTMLElement
+    expect(within(signedInFooter).queryByRole('link', { name: 'Sign in' })).toBeNull()
+    expect(within(signedInFooter).getByRole('link', { name: 'Account settings' })).toHaveAttribute('href', '/settings')
+  })
 })

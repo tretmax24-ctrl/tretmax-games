@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import { CalendarDays, MapPin, Swords, Users } from 'lucide-react'
 import { gameById, formatLabels } from '@/data/fixtures/games'
 import { formatCurrency, formatDate, timeUntil } from '@/lib/utils'
-import { tournamentStatusCopy, tournamentStatusTone } from '@/lib/statusCopy'
+import { isRegistrationOpen } from '@/lib/scheduling'
+import { tournamentStatusDisplay } from '@/lib/statusCopy'
 import { GameArtBackdrop } from '@/components/art/GameArt'
 import { StatusChip } from '@/components/ui/primitives'
 import { HoloCard, ProgressTrack } from '@/components/motion/Motion'
@@ -11,7 +12,8 @@ import type { Tournament } from '@/types'
 export function TournamentCard({ tournament }: { tournament: Tournament }) {
   const game = gameById[tournament.gameId]
   const full = tournament.currentParticipants >= tournament.maxParticipants
-  const status = tournamentStatusCopy[tournament.status]
+  const status = tournamentStatusDisplay(tournament)
+  const registrationOpen = isRegistrationOpen(tournament)
   const registrationCountdown = timeUntil(tournament.registrationDeadline)
 
   return (
@@ -23,8 +25,8 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
         <div className="relative h-36 overflow-hidden rounded-t-r5 border-b border-line">
           <GameArtBackdrop gameId={tournament.gameId} className="absolute inset-0" />
           <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-            <StatusChip tone={tournamentStatusTone[tournament.status]} dot={tournament.status === 'live'}>
-              {status}
+            <StatusChip tone={status.tone} dot={tournament.status === 'live'}>
+              {status.label}
             </StatusChip>
             {tournament.featured && <StatusChip>Featured</StatusChip>}
           </div>
@@ -84,9 +86,7 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
             </span>
             <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-text">
               <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {tournament.status === 'registering'
-                ? registrationCountdown === 'Started' ? 'Check event status' : `${registrationCountdown} left`
-                : 'View event'}
+              {registrationOpen ? `${registrationCountdown} left` : 'View event'}
             </span>
           </div>
         </div>

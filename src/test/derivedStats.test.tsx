@@ -22,6 +22,7 @@ const testTournaments = tournamentFixtures.slice(0, 3).map((tournament, index) =
   ...tournament,
   gameId: testGames[index % testGames.length].id,
   status: statuses[index],
+  registrationDeadline: '2035-01-01T18:00:00Z',
 }))
 
 const testPlayers = playerFixtures.slice(0, 4)
@@ -36,11 +37,13 @@ function renderPage(element: ReactNode) {
 }
 
 async function expectKpi(label: string, value: string) {
-  const matches = await screen.findAllByText(label)
-  const heading = matches.find((node) => node.closest('.panel'))
-  expect(heading, `expected a KPI panel labelled ${label}`).toBeTruthy()
-  const panel = heading!.closest('.panel') as HTMLElement
-  await waitFor(() => expect(within(panel).getByText(value)).toBeInTheDocument())
+  await waitFor(() => {
+    const metrics = document.querySelector('[data-landing-metrics]') as HTMLElement | null
+    expect(metrics, 'expected the landing hero KPI strip').not.toBeNull()
+    const labelNode = within(metrics!).getByText(label)
+    const cell = labelNode.parentElement?.parentElement as HTMLElement
+    expect(within(cell).getByText(value)).toBeInTheDocument()
+  })
 }
 
 beforeEach(() => {

@@ -17,8 +17,16 @@ class ResizeObserverStub {
 }
 Object.defineProperty(globalThis, 'ResizeObserver', { value: ResizeObserverStub, writable: true })
 
-const paid = tournamentFixtures.find((item) => item.id === 't_inferno')!
-const free = tournamentFixtures.find((item) => item.id === 't_kampala')!
+// Keep the open-registration cases ahead of the real clock so the suite does not
+// start failing once the seed fixture dates pass.
+const openForRegistration = (tournament: Tournament): Tournament => ({
+  ...tournament,
+  registrationDeadline: '2035-01-01T18:00:00Z',
+  startDate: '2035-01-02T10:00:00Z',
+  endDate: '2035-01-03T20:00:00Z',
+})
+const paid = openForRegistration(tournamentFixtures.find((item) => item.id === 't_inferno')!)
+const free = openForRegistration(tournamentFixtures.find((item) => item.id === 't_kampala')!)
 const registered = tournamentFixtures.find((item) => item.id === 't_kraken')!
 const PLAYER = 'p_9'
 
@@ -269,6 +277,16 @@ describe('tournament demo entry fee', () => {
     expect(screen.queryByRole('button', { name: /Deposit UGX .* \(demo\)/ })).not.toBeInTheDocument()
   })
 
+  it('shows registration closed up front when the deadline has passed, without offering register', async () => {
+    currentTournament = { ...free, registrationDeadline: '2020-01-01T18:00:00Z' }
+    signIn(PLAYER)
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Registration closed' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Register now' })).not.toBeInTheDocument()
+  })
+
   it('offers sign-in instead of pay or deposit controls to a visitor', async () => {
     useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
 
@@ -277,5 +295,36 @@ describe('tournament demo entry fee', () => {
     expect(await screen.findByRole('link', { name: 'Sign in to register' })).toHaveAttribute('href', '/auth')
     expect(screen.queryByRole('button', { name: 'Pay entry fee (demo)' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Deposit UGX .* \(demo\)/ })).not.toBeInTheDocument()
+  })
+
+  it('labels the detail header Registration closed once the deadline has passed', async () => {
+    currentTournament = { ...free, registrationDeadline: '2020-01-01T18:00:00Z' }
+    signIn(PLAYER)
+
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { name: currentTournament.title })).toBeInTheDocument()
+    expect(screen.queryByText('Registration open')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Registration closed').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('shows the closed state instead of sign-in to a visitor when registration has ended', async () => {
+    currentTournament = { ...free, registrationDeadline: '2020-01-01T18:00:00Z' }
+    useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Registration closed' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Sign in to register' })).not.toBeInTheDocument()
+  })
+
+  it('shows Event completed instead of sign-in to a visitor on a completed event', async () => {
+    currentTournament = tournamentFixtures.find((item) => item.id === 't_legacy')!
+    useAuth.setState({ playerId: null, email: null, role: 'player', handle: null })
+
+    renderDetail()
+
+    expect(await screen.findByRole('button', { name: 'Event completed' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: 'Sign in to register' })).not.toBeInTheDocument()
   })
 })

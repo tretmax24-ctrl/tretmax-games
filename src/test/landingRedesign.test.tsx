@@ -67,7 +67,7 @@ describe('landing page redesign', () => {
     const headings = section.querySelectorAll('h1')
     expect(headings).toHaveLength(1)
     const headline = headings[0] as HTMLElement
-    expect(headline).toHaveClass('font-display', 'text-4xl', 'text-text')
+    expect(headline).toHaveClass('font-display', 'text-3xl', 'sm:text-4xl', 'text-text')
     expect(headline).toHaveTextContent('Find a tournament. Climb the board.')
 
     // The headline lives in plain text, not inside an all-over glass card.
@@ -104,7 +104,9 @@ describe('landing page redesign', () => {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
 
-    expect(document.querySelectorAll('[data-game-art]').length).toBeGreaterThan(0)
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-game-art]').length).toBeGreaterThan(0),
+    )
 
     for (const title of ['Volt Kraken Clash', 'Dust Storm Invitational', 'Blitz Masters Cup']) {
       // The first title also appears in the hero fixture, so allow both.

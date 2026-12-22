@@ -388,28 +388,28 @@ function Header() {
   )
 }
 
-const footerColumns = [
-  {
-    title: 'Platform',
-    links: [
-      { label: 'Games', to: '/games' },
-      { label: 'Tournaments', to: '/tournaments' },
-      { label: 'Leaderboards', to: '/leaderboards' },
-      { label: 'Dashboard', to: '/dashboard' },
-    ],
-  },
-  {
-    title: 'Account',
-    links: [
-      { label: 'Teams', to: '/teams' },
-      { label: 'Notifications', to: '/notifications' },
-      { label: 'Profile', to: '/profile' },
-      { label: 'Sign in', to: '/auth' },
-    ],
-  },
+const platformFooterLinks = [
+  { label: 'Games', to: '/games' },
+  { label: 'Tournaments', to: '/tournaments' },
+  { label: 'Leaderboards', to: '/leaderboards' },
+  { label: 'Dashboard', to: '/dashboard' },
 ]
 
 function Footer() {
+  const { playerId } = useAuth()
+  const footerColumns = [
+    { title: 'Platform', links: platformFooterLinks },
+    {
+      title: 'Account',
+      links: [
+        { label: 'Teams', to: '/teams' },
+        { label: 'Notifications', to: '/notifications' },
+        { label: 'Profile', to: '/profile' },
+        playerId ? { label: 'Account settings', to: '/settings' } : { label: 'Sign in', to: '/auth' },
+      ],
+    },
+  ]
+
   return (
     <footer className="mt-24 border-t border-line bg-canvas">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

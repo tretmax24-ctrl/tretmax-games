@@ -15,11 +15,9 @@ import { repository } from '@/data'
 import { formatLabels, gameById } from '@/data/fixtures/games'
 import { queryKeys } from '@/lib/query'
 import { parseTournamentFilters } from '@/lib/filters'
+import { isRegistrationOpen } from '@/lib/scheduling'
 import { cn, formatCurrency, formatDate, formatDateTime } from '@/lib/utils'
-import {
-  tournamentStatusCopy,
-  tournamentStatusTone,
-} from '@/lib/statusCopy'
+import { tournamentStatusDisplay } from '@/lib/statusCopy'
 import { TournamentCard } from '@/components/cards/TournamentCard'
 import { GameArtBackdrop } from '@/components/art/GameArt'
 import {
@@ -354,6 +352,8 @@ export function TournamentDetailPage() {
   const checkedIn = playerId ? tournament.checkedInPlayerIds.includes(playerId) : false
   const publishedRoom = joinDetails?.available && joinDetails.roomId ? joinDetails : null
   const slotsLeft = tournament.maxParticipants - tournament.currentParticipants
+  const registrationOpen = isRegistrationOpen(tournament)
+  const statusDisplay = tournamentStatusDisplay(tournament)
   const walletBalance = playerId ? getDemoWallet(playerId).balance : 0
   const entryShortfall = Math.max(tournament.entryFee - walletBalance, 0)
   const allMatches: Array<Match | BracketMatch> = generatedMatches?.length
@@ -384,8 +384,8 @@ export function TournamentDetailPage() {
             All tournaments
           </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <StatusChip tone={tournamentStatusTone[tournament.status]} dot={tournament.status === 'live'}>
-              {tournamentStatusCopy[tournament.status]}
+            <StatusChip tone={statusDisplay.tone} dot={tournament.status === 'live'}>
+              {statusDisplay.label}
             </StatusChip>
             <StatusChip>{game?.name ?? tournament.gameId}</StatusChip>
             {tournament.featured && <StatusChip>Featured</StatusChip>}
@@ -695,11 +695,7 @@ export function TournamentDetailPage() {
                       {entryFeeStatus.text}
                     </div>
                   )}
-                  {!playerId ? (
-                    <Link to="/auth" className="block">
-                      <Button className="w-full rounded-r4" size="lg">Sign in to register</Button>
-                    </Link>
-                  ) : registered ? (
+                  {registered ? (
                     <>
                       <div className="flex items-center gap-2 rounded-r4 border border-success/40 bg-success/10 px-4 py-3 text-sm font-semibold text-success">
                         <Check className="h-4 w-4" aria-hidden="true" />
@@ -772,8 +768,15 @@ export function TournamentDetailPage() {
                         </div>
                       )}
                     </>
-                  ) : tournament.status === 'registering' && slotsLeft > 0 ? (
-                    tournament.entryType === 'paid' && tournament.entryFee > 0 ? (
+                  ) : !registrationOpen || slotsLeft <= 0 ? (
+                    <Button className="w-full rounded-r4" size="lg" disabled>
+                      {tournament.status === 'completed' ? 'Event completed' : 'Registration closed'}
+                    </Button>
+                  ) : !playerId ? (
+                    <Link to="/auth" className="block">
+                      <Button className="w-full rounded-r4" size="lg">Sign in to register</Button>
+                    </Link>
+                  ) : tournament.entryType === 'paid' && tournament.entryFee > 0 ? (
                       <>
                         <Button
                           className="w-full rounded-r4"
@@ -844,12 +847,7 @@ export function TournamentDetailPage() {
                       >
                         Register now
                       </Button>
-                    )
-                  ) : (
-                    <Button className="w-full rounded-r4" size="lg" disabled>
-                      {tournament.status === 'completed' ? 'Event completed' : 'Registration closed'}
-                    </Button>
-                  )}
+                    )}
                   <p className="text-center text-[11px] leading-relaxed text-muted">
                     {tournament.entryType === 'paid' && tournament.entryFee > 0
                       ? 'Pay entry fee (demo) uses your demo wallet. Demo deposits are simulated locally. No real charge is made and no payment provider is connected.'

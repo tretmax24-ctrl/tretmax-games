@@ -1,4 +1,5 @@
-import type { BracketMatch, Match, MatchStatus, TournamentStatus } from '@/types'
+import type { BracketMatch, Match, MatchStatus, Tournament, TournamentStatus } from '@/types'
+import { isRegistrationOpen } from '@/lib/scheduling'
 
 export type StatusTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 
@@ -16,6 +17,30 @@ export const tournamentStatusTone: Record<TournamentStatus, StatusTone> = {
   'check-in': 'warning',
   upcoming: 'info',
   completed: 'neutral',
+}
+
+export type TournamentStatusDisplay = {
+  status: TournamentStatus
+  label: string
+  tone: StatusTone
+  registrationClosed: boolean
+}
+
+/**
+ * Chip copy for an event. A registering event whose deadline has passed has
+ * closed registration even if its stored status has not been moved on yet.
+ */
+export function tournamentStatusDisplay(
+  tournament: Pick<Tournament, 'status' | 'registrationDeadline'>,
+  now: number = Date.now(),
+): TournamentStatusDisplay {
+  const registrationClosed = tournament.status === 'registering' && !isRegistrationOpen(tournament, now)
+  return {
+    status: tournament.status,
+    label: registrationClosed ? 'Registration closed' : tournamentStatusCopy[tournament.status],
+    tone: registrationClosed ? 'neutral' : tournamentStatusTone[tournament.status],
+    registrationClosed,
+  }
 }
 
 export const matchStatusCopy: Record<MatchStatus | BracketMatch['status'], string> = {

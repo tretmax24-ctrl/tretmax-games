@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AdminRail } from '@/components/admin/AdminRail'
 import { HelpPage } from '@/pages/HelpPage'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -63,6 +64,26 @@ describe('shared empty states and tokens', () => {
     for (const className of classes) {
       expect(tailwindConfig, `${className} should map to a theme colour`).toContain(`${className.slice(5)}:`)
     }
+  })
+})
+
+describe('workspace chrome copy', () => {
+  afterEach(() => {
+    mode.isSupabaseMode = false
+  })
+
+  it('labels the admin rail with the data source actually in use', () => {
+    mode.isSupabaseMode = true
+    const supabaseView = render(
+      <MemoryRouter><AdminRail visibleModules={['overview']} /></MemoryRouter>,
+    )
+    expect(screen.getByText('Operations console · Supabase')).toBeInTheDocument()
+    expect(screen.queryByText('Operations console · local data')).not.toBeInTheDocument()
+    supabaseView.unmount()
+
+    mode.isSupabaseMode = false
+    render(<MemoryRouter><AdminRail visibleModules={['overview']} /></MemoryRouter>)
+    expect(screen.getByText('Operations console · local data')).toBeInTheDocument()
   })
 })
 

@@ -14,6 +14,7 @@ import {
   Wallet,
   Newspaper,
 } from 'lucide-react'
+import { isSupabaseMode } from '@/data'
 import type { AdminModule } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
 
@@ -112,7 +113,7 @@ export function AdminRail({
         </div>
       )}
       <p className="mt-auto hidden px-2 text-[10px] leading-relaxed text-muted lg:block">
-        Operations console · local data
+        {isSupabaseMode ? 'Operations console · Supabase' : 'Operations console · local data'}
       </p>
     </nav>
   )

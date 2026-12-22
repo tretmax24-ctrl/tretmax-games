@@ -21,6 +21,20 @@ export function intervalsOverlap(aStart: string, aEnd: string, bStart: string, b
   return aFrom < bTo && bFrom < aTo
 }
 
+/**
+ * Registration is offered only while the event is in the registering stage and
+ * its deadline has not passed. The database enforces the same rule on insert, so
+ * the UI must not advertise a Register button the server will refuse.
+ */
+export function isRegistrationOpen(
+  tournament: Pick<Tournament, 'status' | 'registrationDeadline'>,
+  now: number = Date.now(),
+): boolean {
+  if (tournament.status !== 'registering') return false
+  const deadline = Date.parse(tournament.registrationDeadline)
+  return Number.isFinite(deadline) && now <= deadline
+}
+
 export function findTournamentConflicts(
   tournaments: Tournament[],
   input: {

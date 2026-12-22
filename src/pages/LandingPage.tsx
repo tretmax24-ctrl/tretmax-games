@@ -12,7 +12,8 @@ import {
 } from 'lucide-react'
 import { repository } from '@/data'
 import { queryKeys } from '@/lib/query'
-import { tournamentStatusCopy, tournamentStatusTone } from '@/lib/statusCopy'
+import { isRegistrationOpen } from '@/lib/scheduling'
+import { tournamentStatusCopy, tournamentStatusDisplay, tournamentStatusTone } from '@/lib/statusCopy'
 import { formatDate } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
@@ -49,12 +50,13 @@ export function LandingPage() {
 
   const allEvents = tournaments ?? []
   const liveCount = allEvents.filter((item) => item.status === 'live').length
-  const registrationCount = allEvents.filter((item) => item.status === 'registering').length
+  const registrationCount = allEvents.filter((item) => isRegistrationOpen(item)).length
   const featured = allEvents.filter((item) => item.featured || item.status === 'live').slice(0, 3)
   const nextFixture = allEvents
     .filter((item) => activeStatuses.includes(item.status))
     .slice()
     .sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate))[0]
+  const nextFixtureStatus = nextFixture ? tournamentStatusDisplay(nextFixture) : null
   const heroTournament = featured[0] ?? nextFixture ?? allEvents[0]
   const heroGame = heroTournament ? games?.find((game) => game.id === heroTournament.gameId) : undefined
 
@@ -178,15 +180,20 @@ export function LandingPage() {
             <ShieldCheck className="h-5 w-5 text-muted" aria-hidden="true" />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {statusRail.map((status) => (
-              <div key={status} className="flex items-center justify-between gap-3 border-t border-line pt-3">
-                <StatusChip tone={tournamentStatusTone[status]}>{tournamentStatusCopy[status]}</StatusChip>
-                <AnimatedNumber
-                  value={allEvents.filter((item) => item.status === status).length}
-                  className="text-sm font-semibold text-text"
-                />
-              </div>
-            ))}
+            {statusRail.map((status) => {
+              const count = status === 'registering'
+                ? registrationCount
+                : allEvents.filter((item) => item.status === status).length
+              return (
+                <div key={status} className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                  <StatusChip tone={tournamentStatusTone[status]}>{tournamentStatusCopy[status]}</StatusChip>
+                  <AnimatedNumber
+                    value={count}
+                    className="text-sm font-semibold text-text"
+                  />
+                </div>
+              )
+            })}
           </div>
         </Panel>
 
@@ -198,11 +205,11 @@ export function LandingPage() {
             </div>
             <CalendarDays className="h-5 w-5 text-muted" aria-hidden="true" />
           </div>
-          {nextFixture ? (
+          {nextFixture && nextFixtureStatus ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusChip tone={tournamentStatusTone[nextFixture.status]} dot={nextFixture.status === 'live'}>
-                  {tournamentStatusCopy[nextFixture.status]}
+                <StatusChip tone={nextFixtureStatus.tone} dot={nextFixture.status === 'live'}>
+                  {nextFixtureStatus.label}
                 </StatusChip>
                 <StatusChip>{nextFixture.region}</StatusChip>
               </div>
