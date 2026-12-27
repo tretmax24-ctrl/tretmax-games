@@ -4,6 +4,7 @@ import { visualizer } from 'rollup-plugin-visualizer'
 import path from 'node:path'
 
 export default defineConfig(({ mode }) => ({
+  base: process.env.GITHUB_PAGES === 'true' ? '/tretmax-games/' : '/',
   plugins: [
     react(),
     ...(mode === 'analyze'

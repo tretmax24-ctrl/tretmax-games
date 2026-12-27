@@ -245,6 +245,21 @@ const testTournamentRow = (overrides: Row = {}): Row => ({
 })
 
 describe('Supabase repository mapping', () => {
+  it('loads public tournaments without reading private registration records for signed-out visitors', async () => {
+    const tables: Tables = {
+      tournaments: [testTournamentRow()],
+      tournament_registrations: [],
+    }
+    const operations: Operation[] = []
+    const repository = createSupabaseRepository(fakeClient(tables, { userId: null, log: operations }))
+
+    const tournaments = await repository.getTournaments()
+
+    expect(tournaments).toHaveLength(1)
+    expect(tournaments[0].currentParticipants).toBe(0)
+    expect(operations.some((operation) => operation.table === 'tournament_registration_records')).toBe(false)
+  })
+
   it('maps catalogue rows using view-derived counters', () => {
     const game = mapGame(gameRow({ active_tournaments: 4, total_players: 27 }))
 

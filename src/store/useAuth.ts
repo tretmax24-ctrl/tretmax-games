@@ -130,6 +130,10 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
     try {
       const result = await supabaseAuthClient.auth.getUser()
+      if (result.error?.name === 'AuthSessionMissingError') {
+        if (epoch === actionEpoch) set({ ...emptyAuth, loading: false, initialized: true })
+        return
+      }
       if (result.error) throw new Error(result.error.message)
       const user = result.data.user
       const profile: AuthProfile | null = user ? await loadAuthProfile(supabaseAuthClient, user) : null
@@ -171,7 +175,10 @@ export const useAuth = create<AuthState>()((set, get) => ({
       set({ authError: 'Google sign-in requires Supabase mode.' })
       return
     }
-    await supabaseSignInWithGoogle(supabaseAuthClient, `${window.location.origin}/dashboard`)
+    await supabaseSignInWithGoogle(
+      supabaseAuthClient,
+      `${window.location.origin}${import.meta.env.BASE_URL}dashboard`,
+    )
     if (epoch !== actionEpoch) return
   },
 

@@ -1,4 +1,4 @@
--- Task 9 — account privacy and verification requests.
+-- Task 9 - account privacy and verification requests.
 --
 -- Privacy columns are additive and default to the existing public behaviour.
 -- Handle uniqueness is case-insensitive: cleanup duplicate seed rows first

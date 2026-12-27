@@ -24,6 +24,7 @@ export interface SignUpResult {
 
 interface QueryError {
   message: string
+  name?: string
 }
 
 interface SingleResult<T> {

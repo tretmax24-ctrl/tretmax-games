@@ -1,4 +1,4 @@
--- Task 9 — data rights, soft delete and onboarding progress.
+-- Task 9 - data rights, soft delete and onboarding progress.
 --
 -- Account deletion is a soft delete: the player row is anonymised in place and
 -- the auth user row is deliberately retained because this phase has no

@@ -650,9 +650,13 @@ export function createSupabaseRepository(client: RepositoryClient): Repository {
   }
 
   const loadTournamentContext = async (): Promise<TournamentContext> => {
+    const viewer = await client.auth.getUser()
+    const recordsQuery = viewer.data
+      ? client.from('tournament_registration_records').select('*')
+      : Promise.resolve({ data: [], error: null })
     const [registrations, records, checkIns, brackets, standings] = await Promise.all([
       client.from('tournament_registrations').select('*'),
-      client.from('tournament_registration_records').select('*'),
+      recordsQuery,
       client.from('tournament_check_ins').select('*'),
       client.from('bracket_matches').select('*'),
       client.from('standings').select('*'),

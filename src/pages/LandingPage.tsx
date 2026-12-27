@@ -16,11 +16,10 @@ import { tournamentStatusCopy, tournamentStatusTone } from '@/lib/statusCopy'
 import { formatDate } from '@/lib/utils'
 import { GameCard } from '@/components/cards/GameCard'
 import { TournamentCard } from '@/components/cards/TournamentCard'
-import { GameArtStrip } from '@/components/art/GameArt'
+import { GameArtBackdrop } from '@/components/art/GameArt'
 import {
   Button,
   CardSkeleton,
-  Metric,
   Panel,
   SectionHeading,
   Skeleton,
@@ -70,49 +69,18 @@ export function LandingPage() {
   return (
     <PageTransition>
       <section data-landing-hero className="border-b border-line bg-canvas">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-20">
+        <div className="mx-auto grid max-w-7xl gap-7 px-4 py-9 sm:px-6 sm:py-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10 lg:px-8 lg:py-12">
           <div data-landing-intro className="min-w-0">
-            <StatusChip>Competition control</StatusChip>
-            <h1 className="mt-5 font-display text-4xl font-semibold leading-tight tracking-tight text-text">
-              Every event, bracket and result in one operations view.
+            <StatusChip>Uganda's competition hub</StatusChip>
+            <h1 className="landing-headline mt-4 max-w-xl font-display text-3xl font-semibold leading-[1.08] tracking-tight text-text sm:text-4xl sm:leading-tight">
+              Find a tournament. Climb the board.
             </h1>
-            <p className="mt-5 max-w-prose text-sm leading-relaxed text-muted">
-              Register for published events, check in with your roster, follow each round and submit results for
-              review. Rank points only move when a result is confirmed.
+            <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted">
+              Register for published events, check in on time, follow each round, and see verified standings after
+              results are approved.
             </p>
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              <Metric
-                label="Live now"
-                value={<AnimatedNumber value={liveCount} />}
-                hint="Events in progress"
-                icon={<Activity className="h-4 w-4" aria-hidden="true" />}
-                className="rounded-r5 bg-panel"
-              />
-              <Metric
-                label="Registration open"
-                value={<AnimatedNumber value={registrationCount} />}
-                hint="Events accepting entries"
-                icon={<ClipboardList className="h-4 w-4" aria-hidden="true" />}
-                className="rounded-r5 bg-panel"
-              />
-              <Metric
-                label="Events listed"
-                value={<AnimatedNumber value={allEvents.length} />}
-                hint="Published in this workspace"
-                icon={<Trophy className="h-4 w-4" aria-hidden="true" />}
-                className="rounded-r5 bg-panel"
-              />
-              <Metric
-                label="Players ranked"
-                value={<AnimatedNumber value={players?.length ?? 0} />}
-                hint="Profiles on the board"
-                icon={<Users className="h-4 w-4" aria-hidden="true" />}
-                className="rounded-r5 bg-panel"
-              />
-            </div>
-
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
               <Link to="/tournaments">
                 <Button
                   size="lg"
@@ -132,14 +100,39 @@ export function LandingPage() {
                 </Button>
               </Link>
             </div>
+
+            <div data-landing-metrics className="mt-6 grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+              {[
+                { label: 'Live now', value: liveCount, icon: <Activity className="h-4 w-4" aria-hidden="true" /> },
+                { label: 'Registration open', value: registrationCount, icon: <ClipboardList className="h-4 w-4" aria-hidden="true" /> },
+                { label: 'Events listed', value: allEvents.length, icon: <Trophy className="h-4 w-4" aria-hidden="true" /> },
+                { label: 'Players ranked', value: players?.length ?? 0, icon: <Users className="h-4 w-4" aria-hidden="true" /> },
+              ].map((item) => (
+                <div key={item.label} className="flex min-w-0 items-center gap-2.5 border-t border-line py-3 sm:gap-3">
+                  <span className="shrink-0 text-muted">{item.icon}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs text-muted">{item.label}</span>
+                    <span className="numeric block text-xl font-semibold leading-tight text-text">
+                      <AnimatedNumber value={item.value} />
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
 
           <Reveal className="min-w-0">
-            <Panel data-landing-featured className="rounded-r6 border-line bg-panel p-6">
-              <div className="mb-5 flex items-center justify-between gap-3 border-b border-line pb-4">
+            <Panel data-landing-featured className="rounded-r6 border-line bg-panel p-4 sm:p-5">
+              {heroTournament && (
+                <GameArtBackdrop
+                  gameId={heroTournament.gameId}
+                  className="mb-4 h-24 border border-line sm:h-28"
+                />
+              )}
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3">
                 <div>
-                  <p className="text-xs font-medium text-muted">Featured fixture</p>
-                  <p className="mt-1 text-xs text-muted">Selected from published event records</p>
+                  <p className="text-xs font-medium text-muted">Featured event</p>
+                  <p className="mt-1 text-xs text-muted">A live look at the competition board</p>
                 </div>
                 <Swords className="h-5 w-5 text-muted" aria-hidden="true" />
               </div>
@@ -157,11 +150,19 @@ export function LandingPage() {
                 <div>
                   <h2 className="font-display text-xl font-semibold text-text">No events published</h2>
                   <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted">
-                    New events will appear here as soon as they are opened for registration.
+                    New events will appear here when registration opens.
                   </p>
                 </div>
               )}
-              <GameArtStrip className="mt-6" />
+              {heroTournament && (
+                <Link
+                  to={`/tournaments/${heroTournament.id}`}
+                  className="mt-4 inline-flex items-center gap-1 rounded-r3 text-xs font-semibold text-muted hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  View event details
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              )}
             </Panel>
           </Reveal>
         </div>

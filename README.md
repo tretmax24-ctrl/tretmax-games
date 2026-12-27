@@ -55,6 +55,17 @@ npm run e2e        # Playwright responsive + axe a11y + visual snapshots at 3 vi
 npm run analyze    # build with an interactive bundle report in dist/stats.html
 ```
 
+## GitHub Pages
+
+The `Deploy to GitHub Pages` workflow publishes this repository to
+`https://tretmax24-ctrl.github.io/tretmax-games/` after each push to `main`.
+In the repository settings, set **Pages → Build and deployment → Source** to
+**GitHub Actions**. The workflow builds in local-demo mode until both repository
+Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are
+configured; these are public client configuration values, never service-role
+keys. Add the Pages URL (including `/settings`) to Supabase Auth's allowed
+redirect URLs before using password recovery or OAuth on the Pages site.
+
 Screens are route-level code-split. Playwright runs against real Chromium at 390px, 768px and 1440px (install browsers with `npx playwright install chromium`). The E2E suite covers responsive layout, runs axe-core with colour-contrast enabled, and compares full-page screenshots against committed baselines. Regenerate baselines deliberately with `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test e2e/visual.spec.ts --update-snapshots"` on Windows — screenshots are platform-specific (`*-win32.png` here), so re-baseline when changing OS or Chromium version. E2E runs against the local workspace.
 
 Full verification, in order: `npm test`, `npm run typecheck`, `npm run build`, `git diff --check`, `git diff --check e491cdc..HEAD`, `npm audit --omit=dev`, then `cmd /c "set VITE_DATA_SOURCE=local && npx playwright test --config=playwright.debug.config.ts --reporter=line"` (isolated port 5174, no stale-server reuse). `npm run e2e` above is a convenience script; the full gate uses the debug config. There is no `lint` script in this repository.

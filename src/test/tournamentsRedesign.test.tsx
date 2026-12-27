@@ -217,7 +217,7 @@ describe('tournaments list redesign', () => {
     renderList()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Find your next event' })).toHaveClass('font-display', 'text-text')
-    expect(screen.getByText(/Filter the published events by status/)).toHaveClass('text-muted')
+    expect(screen.getByText(/Compare entry costs, schedules and open slots/)).toHaveClass('text-muted')
     expect(screen.getByText('Competition hub')).toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByText(/tournaments found/)).toBeInTheDocument())

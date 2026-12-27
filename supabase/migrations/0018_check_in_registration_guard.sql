@@ -1,4 +1,4 @@
--- Task 2.2 — server-side check-in registration invariant.
+-- Task 2.2 - server-side check-in registration invariant.
 --
 -- Forward fix for databases that already applied 0001: replace the check-in
 -- function in place so the existing trg_enforce_check_in trigger keeps calling

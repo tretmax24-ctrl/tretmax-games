@@ -131,7 +131,7 @@ export function App() {
       {/* Entrance hooks, number updates and Framer Motion all follow the OS
           reduced-motion preference. */}
       <MotionConfig reducedMotion="user">
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <ErrorBoundary>
             <AppRoutes />
           </ErrorBoundary>

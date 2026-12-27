@@ -68,7 +68,7 @@ describe('landing page redesign', () => {
     expect(headings).toHaveLength(1)
     const headline = headings[0] as HTMLElement
     expect(headline).toHaveClass('font-display', 'text-4xl', 'text-text')
-    expect(headline).toHaveTextContent('Every event, bracket and result in one operations view.')
+    expect(headline).toHaveTextContent('Find a tournament. Climb the board.')
 
     // The headline lives in plain text, not inside an all-over glass card.
     const intro = section.querySelector('[data-landing-intro]') as HTMLElement

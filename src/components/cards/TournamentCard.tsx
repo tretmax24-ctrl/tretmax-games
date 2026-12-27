@@ -12,6 +12,7 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
   const game = gameById[tournament.gameId]
   const full = tournament.currentParticipants >= tournament.maxParticipants
   const status = tournamentStatusCopy[tournament.status]
+  const registrationCountdown = timeUntil(tournament.registrationDeadline)
 
   return (
     <HoloCard className="panel h-full overflow-hidden rounded-r5 border-line bg-panel shadow-panel">
@@ -83,7 +84,9 @@ export function TournamentCard({ tournament }: { tournament: Tournament }) {
             </span>
             <span className="flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums text-text">
               <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {tournament.status === 'registering' ? `${timeUntil(tournament.registrationDeadline)} left` : 'View event'}
+              {tournament.status === 'registering'
+                ? registrationCountdown === 'Started' ? 'Check event status' : `${registrationCountdown} left`
+                : 'View event'}
             </span>
           </div>
         </div>

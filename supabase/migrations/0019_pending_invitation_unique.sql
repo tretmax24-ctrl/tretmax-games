@@ -1,4 +1,4 @@
--- Task 2.2 — at most one pending invitation per (team, invitee).
+-- Task 2.2 - at most one pending invitation per (team, invitee).
 --
 -- Operator cleanup of duplicate pending rows is required before applying this
 -- migration: keep one pending invitation per (team_id, invitee_id) pair. The

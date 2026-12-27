@@ -21,7 +21,7 @@ import {
   tournamentStatusTone,
 } from '@/lib/statusCopy'
 import { TournamentCard } from '@/components/cards/TournamentCard'
-import { GameArtBackdrop, GameArtStrip } from '@/components/art/GameArt'
+import { GameArtBackdrop } from '@/components/art/GameArt'
 import {
   Avatar,
   Button,
@@ -78,24 +78,22 @@ export function TournamentsPage() {
   return (
     <PageTransition>
       <section className="border-b border-line bg-canvas">
-        <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           <Reveal>
             <StatusChip>Competition hub</StatusChip>
-            <h1 className="mt-5 font-display text-4xl font-semibold tracking-tight text-text">
+            <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-text">
               Find your next event
             </h1>
-            <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">
-              Filter the published events by status, title, format and entry type. Each brief carries its own
-              schedule, capacity and result state.
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted">
+              Compare entry costs, schedules and open slots, then check the event brief before you join.
             </p>
-            <GameArtStrip className="mt-8" />
           </Reveal>
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pb-12 pt-7 sm:px-6 lg:px-8">
         <h2 className="sr-only">Tournament results</h2>
-        <Panel className="mb-8 rounded-r5 border-line bg-panel p-4">
+        <Panel className="mb-6 rounded-r5 border-line bg-panel p-4">
           <div className="grid gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
             <label className="relative">
               <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
@@ -128,7 +126,7 @@ export function TournamentsPage() {
                 onClick={() => updateFilter('status', option.value === 'all' ? '' : option.value)}
                 aria-pressed={status === option.value}
                 className={cn(
-                  'rounded-r4 border px-3.5 py-1.5 text-xs font-semibold transition',
+                  'min-h-11 rounded-r4 border px-4 py-2 text-xs font-semibold transition',
                   status === option.value
                     ? 'border-line bg-surface text-text'
                     : 'border-line bg-panel text-muted hover:text-text',

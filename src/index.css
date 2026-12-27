@@ -65,6 +65,12 @@ body {
 }
 
 @layer components {
+  .landing-headline.font-display {
+    font-family: Oxanium, var(--display);
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
   .skip-link {
     position: fixed;
     left: 1rem;

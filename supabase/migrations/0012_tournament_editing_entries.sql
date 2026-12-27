@@ -151,7 +151,7 @@ begin
   );
   if tg_table_name = 'tournaments' and tg_op = 'UPDATE'
      and coalesce(new.max_participants, 0) < coalesce(old.max_participants, 0) then
-    audit_detail := audit_detail || ' · capacity reduction reason: ' || coalesce(new.capacity_reduction_reason, '');
+    audit_detail := audit_detail || ' - capacity reduction reason: ' || coalesce(new.capacity_reduction_reason, '');
   end if;
 
   insert into public.audit_entries (id, at, actor, action, target, detail, tone)
@@ -169,13 +169,15 @@ begin
       when 'tournament_registration_records' then 'Registration changed'
       else tg_op
     end,
-    coalesce(payload ->> 'tournament_id', payload ->> 'team_id', payload ->> 'id', '—'),
+    coalesce(payload ->> 'tournament_id', payload ->> 'team_id', payload ->> 'id', '-'),
     audit_detail,
     case tg_table_name
       when 'disputes' then 'ember'
       when 'result_submissions' then 'volt'
       when 'matches' then 'violet'
-      when 'staff_assignments', 'team_members', 'tournament_registration_records' then 'aqua'
+      when 'staff_assignments' then 'aqua'
+      when 'team_members' then 'aqua'
+      when 'tournament_registration_records' then 'aqua'
       else 'neutral'
     end
   );

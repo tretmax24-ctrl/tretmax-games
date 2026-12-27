@@ -247,7 +247,8 @@ begin
       when 'disputes' then 'ember'
       when 'result_submissions' then 'volt'
       when 'matches' then 'violet'
-      when 'staff_assignments', 'team_members' then 'aqua'
+      when 'staff_assignments' then 'aqua'
+      when 'team_members' then 'aqua'
       else 'neutral'
     end
   );

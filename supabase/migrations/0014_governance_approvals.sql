@@ -118,7 +118,7 @@ begin
          when new.status = 'approved' then 'Approval approved'
          else 'Approval rejected' end,
     new.target_ref,
-    new.id || ' · ' || new.action || ' · ' || coalesce(new.decision_note, new.detail),
+    new.id || ' - ' || new.action || ' - ' || coalesce(new.decision_note, new.detail),
     case when tg_op = 'INSERT' then 'violet'
          when new.status = 'approved' then 'volt'
          else 'ember' end

@@ -95,6 +95,25 @@ describe('auth store', () => {
     expect(useAuth.getState().initialized).toBe(false)
   })
 
+  it('treats Supabase AuthSessionMissingError as a signed-out session', async () => {
+    setSupabaseEnv(true)
+    authMocks.getUser.mockResolvedValue({
+      data: { user: null },
+      error: { message: 'Auth session missing!', name: 'AuthSessionMissingError' },
+    })
+    const { useAuth } = await import('@/store/useAuth')
+
+    await useAuth.getState().initialize()
+
+    expect(useAuth.getState()).toMatchObject({
+      playerId: null,
+      role: 'player',
+      loading: false,
+      initialized: true,
+      authError: null,
+    })
+  })
+
   it('installs the auth listener before the first lookup and allows retry after failure', async () => {
     setSupabaseEnv(true)
     authMocks.getUser.mockRejectedValue(new Error('offline'))
